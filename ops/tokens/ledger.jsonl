@@ -1,0 +1,1 @@
+{"actor": "agent", "input_tokens": 13560, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 4520, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-13T15:27:39Z", "unit": "init-project"}
