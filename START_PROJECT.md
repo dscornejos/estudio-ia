@@ -39,6 +39,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:40:00Z }
 - Presupuesto bajo, uso personal o pequeño grupo al inicio **(supuesto)**.
 - Idioma: español primero **(supuesto)**.
 - Datos personales: cuentas de estudiantes y su material. Libros con copyright: el material es del propio usuario y no se comparte entre cuentas.
+- Lanzamiento en Perú, edad mínima 16, nunca entrenar modelos con lo subido, LLM sin retención de datos **(supuesto, de la spec SDD de cuentas)**.
 - "Cero invención": toda pregunta o respuesta generada debe trazarse a un pasaje del material.
 
 ## Qué pasa después

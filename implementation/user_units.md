@@ -16,7 +16,7 @@ Completitud (perfil software-app): backend + frontend, flujo de punta a punta co
 | ID | Unidad | Modo | Aceptación |
 |---|---|---|---|
 | FU-01 | Scaffolding del stack elegido, contenedores, CI con `./abm check` | IDD | La app arranca en local con un comando; CI en verde. |
-| FU-02 | Cuentas y aislamiento por usuario (auth, políticas por fila) | SDD + revisión humana | Un usuario no puede leer material de otro (test); sin datos sensibles en logs. |
+| FU-02 | Cuentas y aislamiento por usuario (auth, políticas por fila); spec en `docs/spec/cuentas-archivos/` | SDD + revisión humana | Un usuario no puede leer material de otro (test); sin datos sensibles en logs. |
 | FU-03 | Modelo de datos e ingesta: cursos, documentos, trozos con embeddings, almacenamiento de archivos | IDD | Migraciones reversibles; un PDF de ejemplo queda indexado y buscable. |
 | FU-04 | Gateway LLM + generación con citas verificadas + ledger de tokens + tope de gasto | IDD | Cada ítem generado trae cita a un trozo existente; los ítems sin respaldo se descartan; tokens registrados. |
 | FU-05 | Superficie agéntica base (ads.yaml, skill operate, MCP) | IDD | `./abm ads-check` y `./abm agent-conformance` en verde. |
