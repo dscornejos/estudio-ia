@@ -38,6 +38,7 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
 
 ## 2026-12-14 · Pantallas de estudio (UI sobre datos simulados)
+
 - Rutas `/estudio` (mis cursos) y `/estudio/[cursoId]/{material,flashcards,simulacro,ejercicios}`; datos tras la interfaz `StudyRepository` (`web/lib/study/`), hoy `mockRepository`. Repetición espaciada SM-2 simplificada en `scheduler.ts` (con tests).
 - Verificado: lint, tipos, build, 5 tests nuevos; recorrido con Playwright (repaso con atajos, estado vacío, simulacro con corrección y cita, sin errores de consola).
 - No verificado: lector de pantalla real; auditoría de contraste automatizada. Pendiente: `/estudio/<id inexistente>` devuelve 200 con la página no-encontrada (streaming); el progreso del repaso no se guarda (sin API de reviews).
