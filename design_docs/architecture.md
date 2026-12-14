@@ -30,10 +30,10 @@ flowchart LR
 | Componente | Responsabilidad |
 |---|---|
 | Web (`web/app`) | UI en español, Route Handlers `/api`, sesión por cookie. |
-| Pasarela LLM (`web/lib/llm`) | Único punto de salida al modelo: elige modelo por rol, valida salida con esquema, registra tokens en `llm_usage`, aplica tope de gasto. Sin logs de contenido. |
+| Pasarela LLM (`web/lib/llm`) | Único punto de salida al modelo: elige modelo por rol, pide salida estructurada (JSON Schema) con fallback del servidor ante rechazos, registra tokens en `llm_usage` (también de llamadas fallidas), aplica tope mensual por cuenta (`LLM_MONTHLY_TOKEN_CAP`, 429). Sin logs de contenido. Errores con código estable (`LlmError.code`). |
 | Ingesta | Extrae texto por página de PDF; imágenes y escaneos vía visión del modelo; trocea (≈ 800-1200 tokens con solape) y guarda `chunks` con su página. |
 | Recuperación | Búsqueda de texto completo (`spanish`) por curso y tema en el MVP; híbrida con embeddings cuando se elija proveedor (P-014). |
-| Generador | Arma el prompt con trozos delimitados como dato (nunca instrucciones), pide salida estructurada, verifica cita contra el trozo y descarta lo no respaldado. |
+| Generador (`web/lib/study`) | Entrada: texto por página. Clasifica la materia, elige metodología por tabla, genera flashcards, ejercicios y simulacros (formato inferido de exámenes pasados) por bloques de páginas; material delimitado como dato, salida validada con zod, cita literal verificada en la página y descarte de lo no respaldado o copiado > 50 palabras. |
 | Metodología | Clasifica la materia y elige técnicas de un catálogo basado en evidencia (recuperación activa, repetición espaciada, intercalado, ejemplos resueltos, casos clínicos, práctica con exámenes). El catálogo es código y datos, no texto libre del modelo. |
 | Worker | Consume `jobs` con reintentos. En el MVP corre como proceso Node aparte del mismo repo; plataforma de despliegue por decidir en `deploy`. |
 

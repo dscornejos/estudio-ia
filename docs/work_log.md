@@ -36,3 +36,11 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: tests SQL en Postgres 16 (14 bloques: alta, menor sin rastro, RLS 404, rol no editable, consentimientos, auditoría inmutable, concesiones, límite por par y global, operador con aal2, cascada); reversión y reaplicación; 18 tests unitarios; lint, tipos y build; humo con Playwright (validación, menor de 16 sin llamar al proveedor, servicio caído, /cuenta sin sesión → /entrar, enlace inválido, redirección abierta bloqueada).
 - No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
+
+## 2026-12-14 — FU-04 pasarela LLM + núcleo de estudio con IA
+
+- Producido: `web/lib/llm/{types,anthropic,metered,usage-store,fake}.ts` (Claude por SDK oficial, `claude-opus-5-5` por rol y configurable, structured outputs, fallback del servidor, tope mensual por cuenta, registro de tokens); `web/lib/study/` (port a TypeScript del prototipo `examples/estudio-nucleo-ia`: clasificación, tabla dominio→metodología, flashcards, ejercicios, simulacros con formato de exámenes pasados, gate de citas por página); migración `llm_usage` + `llm_tokens_this_month()` con RLS, reversión y tests SQL.
+- Interfaz de entrada: `SourcePage { sourceId, kind, page, text }` (texto por página). Sin escritura de ítems en la base: la hacen DU-03/04/05.
+- Verificado: 68 tests unitarios con modelo simulado (`FakeLlm`), typecheck, lint; tests SQL en Postgres 16 (cuentas + llm_usage) y reversión/reaplicación. Revisión independiente (rol reviewer, contexto limpio): 12 hallazgos (4 medios), todos aplicados con test.
+- No verificado: llamadas reales al modelo (no hay API key en el entorno); calidad pedagógica de la salida; forma exacta de `usage.iterations` con fallback (tomada de los tipos del SDK 1.20).
+- Riesgos residuales: el tope de gasto no es atómico (puede pasarse por unas pocas llamadas en paralelo); cuotas reales por cuenta y precio por modelo pendientes de P-011.

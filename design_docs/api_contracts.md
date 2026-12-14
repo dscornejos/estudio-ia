@@ -4,7 +4,7 @@ title: Contratos de API — Estudio IA
 description: Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
 tags: [diseño, api]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:40:00Z }
 ---
 
 # Contratos de API
@@ -50,15 +50,19 @@ Todo ítem que devuelve el generador cumple este contrato (validado antes de gua
 ```json
 {
   "type": "flashcard | exercise | mcq | open",
+  "format": "caso_clinico | problema | completar_hueco | ...",
+  "origin": "extraido | inspirado",
   "front": "string",
-  "back": "string",
+  "back": "string (en mcq, igual a una de las opciones)",
   "options": ["string"],
   "solution_steps": ["string"],
-  "source": { "chunk_id": "uuid", "quote": "≤ 300 caracteres del trozo" }
+  "source": { "chunk_id": "uuid", "page": 12, "quote": "5-50 palabras y ≤ 300 caracteres de esa página" }
 }
 ```
 
-`source.chunk_id` debe ser un trozo del mismo dueño y curso, y `quote` debe aparecer en ese trozo; si no, el ítem se descarta.
+`source.chunk_id` debe ser un trozo del mismo dueño y curso, y `quote` debe aparecer en ese trozo; si no, el ítem se descarta. Ningún campo del ítem copia más de 50 palabras seguidas del material (REQ-032).
+
+El generador (`web/lib/study`, FU-04) recibe texto por página (`SourcePage { sourceId, kind, page, text }`) y devuelve `source.source_id` con el `sourceId` que recibió; quien persiste lo guarda como `chunk_id` (o lo resuelve desde la página). Detalle en `web/lib/study/README.md`.
 
 ## Superficie agéntica
 
