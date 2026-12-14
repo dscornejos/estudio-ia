@@ -1,4 +1,4 @@
--- Revierte 20261214040000_material.sql (borra materias, archivos, texto, trozos y trabajos).
+-- Revierte 20261214060000_material.sql (borra materias, archivos, texto, trozos y trabajos).
 -- Los objetos de los buckets se borran aparte con la API de almacenamiento antes de quitar los buckets.
 drop policy if exists support_grants_insert_own on public.support_grants;
 create policy support_grants_insert_own on public.support_grants

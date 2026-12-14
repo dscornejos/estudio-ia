@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { KINDS_REQUIRING_RIGHTS, UPLOAD_KINDS } from "./kinds";
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 // 50 MB en plan gratuito de Supabase; 100 MB (REQ-011) al pasar a Pro;
-export const UPLOAD_KINDS = ["apuntes", "libro", "silabo", "examen", "otro"] as const;
 
 export const createCourseSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -28,7 +28,7 @@ export const createUploadSchema = z
     kind: z.enum(UPLOAD_KINDS),
     rights_accepted: z.boolean().optional().default(false),
   })
-  .refine((v) => !(v.kind === "libro" || v.kind === "examen") || v.rights_accepted, {
+  .refine((v) => !KINDS_REQUIRING_RIGHTS.includes(v.kind) || v.rights_accepted, {
     message: "falta la declaración de acceso legítimo",
     path: ["rights_accepted"],
   });

@@ -1,6 +1,6 @@
 -- FU-03 · Materias, archivos subidos, texto por página, trozos con búsqueda y cola de trabajos.
 -- Spec: docs/spec/cuentas-archivos (REQ-006, 007, 010-016, 018, 030). Diseño: design_docs/data_model.md.
--- Reversión: supabase/rollbacks/20261214040000_material.down.sql
+-- Reversión: supabase/rollbacks/20261214060000_material.down.sql
 --
 -- Escrituras del estudiante: materias y temas directamente (RLS); archivos solo por las funciones
 -- create_upload / mark_uploaded (cuota atómica, estado controlado). El texto, los trozos y los

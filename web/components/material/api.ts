@@ -1,5 +1,6 @@
 export type Course = { id: string; name: string; subject_area: string | null; language: string | null; created_at: string };
-export type UploadKind = "apuntes" | "libro" | "silabo" | "examen" | "otro";
+import type { UploadKind } from "@/lib/material/kinds";
+export { KIND_LABELS, type UploadKind } from "@/lib/material/kinds";
 export type UploadStatus = "pendiente" | "recibido" | "procesando" | "listo" | "error" | "cuarentena" | "bloqueado";
 export type Upload = {
   id: string;
@@ -15,14 +16,6 @@ export type Upload = {
 
 export const MAX_BYTES = 50 * 1024 * 1024; // plan gratuito de Supabase; 100 MB al pasar a Pro
 export const ACCEPT = ".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg";
-
-export const KIND_LABELS: Record<UploadKind, string> = {
-  apuntes: "Apuntes propios",
-  libro: "Libro o material publicado",
-  silabo: "Sílabo",
-  examen: "Examen pasado",
-  otro: "Otro",
-};
 
 export const STATUS_LABELS: Record<UploadStatus, string> = {
   pendiente: "Esperando archivo",

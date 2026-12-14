@@ -20,7 +20,7 @@ stale_after: 2027-03-14T00:00:00Z
 
 # Ingesta de material (FU-03)
 
-Implementa REQ-010 a 016, 018 y 030 de la spec [cuentas-archivos](../docs/spec/cuentas-archivos/requirements.md). Código: `web/lib/ingest/`, `web/lib/material/`, `web/worker/ingest.ts`, `web/app/api/`, migración `web/supabase/migrations/20261214040000_material.sql`.
+Implementa REQ-010 a 016, 018 y 030 de la spec [cuentas-archivos](../docs/spec/cuentas-archivos/requirements.md). Código: `web/lib/ingest/`, `web/lib/material/`, `web/worker/ingest.ts`, `web/app/api/`, migración `web/supabase/migrations/20261214060000_material.sql`.
 
 ## Subida en tres pasos
 
