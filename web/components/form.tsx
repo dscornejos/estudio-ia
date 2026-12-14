@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Wordmark } from "@/components/brand";
 
 export function Field({
   label,
@@ -31,7 +32,7 @@ export function Field({
         defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className="rounded-md border border-zinc-400 bg-transparent px-3 py-2 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 aria-[invalid=true]:border-red-700"
+        className="rounded-lg border border-zinc-300 bg-white/60 px-3 py-2.5 transition focus:border-violet-500 focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 aria-[invalid=true]:border-red-700 dark:border-zinc-700 dark:bg-zinc-900/60"
       />
       {hint && (
         <p id={`${name}-hint`} className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -63,7 +64,7 @@ export function Submit({ pending, children }: { pending: boolean; children: Reac
     <button
       type="submit"
       disabled={pending}
-      className="rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 disabled:opacity-60"
+      className="rounded-lg bg-blue-700 px-4 py-2.5 font-medium text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.98] focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
     >
       {pending ? "Un momento…" : children}
     </button>
@@ -73,6 +74,7 @@ export function Submit({ pending, children }: { pending: boolean; children: Reac
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-16">
+      <Wordmark href="/" size="text-lg" />
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {children}
     </main>

@@ -4,6 +4,7 @@
  * No toca la base: recibe SourcePage[] y devuelve ítems listos para validar y guardar.
  */
 import { LlmError, type JsonRequest, type LlmClient } from "@/lib/llm/types";
+import { dedupeItems } from "./dedupe";
 import { chooseMethodology, type Domain, type Methodology } from "./methodology";
 import { chunkPages, classificationSample, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
 import {
@@ -46,6 +47,7 @@ export type GenerationStats = {
   chunks_skipped: number;
   chunks_failed: number;
   failure_codes: string[];
+  duplicates_removed?: number;
 };
 
 export type GenerationResult = { items: StudyItem[]; discarded: DiscardedItem[]; stats: GenerationStats };
@@ -115,6 +117,10 @@ export type GenerateOptions = {
   count: number;
   maxChunks?: number;
   concurrency?: number;
+  /** Ítems ya guardados: los nuevos casi idénticos a ellos se descartan. */
+  existing?: { front: string; back: string }[];
+  /** Se llama al terminar cada bloque (done de total) para mostrar progreso real. */
+  onProgress?: (done: number, total: number) => void;
 };
 
 function split(mode: GenerateMode, n: number, m: Methodology): { cards: number; exercises: number } {
@@ -218,16 +224,29 @@ async function runChunks(
   jobs: ChunkJob[],
   build: (job: ChunkJob, body: string) => Omit<JsonRequest, "schema">,
   concurrency: number,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<{ perChunk: RawItem[][]; failed: string[] }> {
   const aliases = docAliases(pages);
   const failed: string[] = [];
+  let done = 0;
+  const tick = () => {
+    done++;
+    try {
+      onProgress?.(done, jobs.length);
+    } catch {
+      /* el progreso es informativo: nunca rompe la generación */
+    }
+  };
   const perChunk = await mapPool(jobs, concurrency, async (job) => {
     try {
       const res = await llm.completeJson({ ...build(job, renderPages(job.pages, aliases)), schema: itemsJsonSchema });
-      return toRaw(res.data);
+      const raw = toRaw(res.data);
+      tick();
+      return raw;
     } catch (e) {
       if (e instanceof LlmError && !FATAL.has(e.code)) {
         failed.push(e.code);
+        tick();
         return [];
       }
       throw e;
@@ -289,13 +308,15 @@ export async function generateItems(
       effort: "medium",
     }),
     opts.concurrency ?? 3,
+    opts.onProgress,
   );
   if (failed.length === jobs.length) throw new LlmError("llm_bad_output", "Ningún bloque produjo una salida válida.");
 
   const wanted = (t: StudyItem["type"]) =>
     opts.mode === "mixed" || (opts.mode === "flashcards" ? t === "flashcard" : t !== "flashcard");
   const { ok, discarded } = verifyItems(roundRobin(perChunk).filter((r) => wanted(r.type)), new SourceIndex(pages));
-  return { items: ok.slice(0, opts.count), discarded, stats: stats(pages, jobs.length, skipped, failed) };
+  const { kept, removed } = dedupeItems(ok, opts.existing);
+  return { items: kept.slice(0, opts.count), discarded, stats: { ...stats(pages, jobs.length, skipped, failed), duplicates_removed: removed } };
 }
 
 // ---------------------------------------------------------------------------
@@ -314,7 +335,13 @@ export type MockBlueprint = {
 
 export type MockResult = GenerationResult & { blueprint: MockBlueprint; warnings: string[] };
 
-export type MockOptions = { questionCount?: number; timeLimitMin?: number; maxChunks?: number; concurrency?: number };
+export type MockOptions = {
+  questionCount?: number;
+  timeLimitMin?: number;
+  maxChunks?: number;
+  concurrency?: number;
+  onProgress?: (done: number, total: number) => void;
+};
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -382,6 +409,7 @@ export async function generateMock(
       effort: "medium",
     }),
     opts.concurrency ?? 3,
+    opts.onProgress,
   );
   if (failed.length === jobs.length) throw new LlmError("llm_bad_output", "Ningún bloque produjo una salida válida.");
 
@@ -390,9 +418,10 @@ export async function generateMock(
     roundRobin(perChunk).filter((r) => allowed.has(r.type)),
     new SourceIndex(pages),
   );
-  const items = ok.slice(0, bp.question_count);
+  const { kept, removed } = dedupeItems(ok);
+  const items = kept.slice(0, bp.question_count);
   if (items.length < bp.question_count) warnings.push("menos_preguntas_de_las_pedidas");
-  return { blueprint: bp, warnings, items, discarded, stats: stats(pages, jobs.length, skipped, failed) };
+  return { blueprint: bp, warnings, items, discarded, stats: { ...stats(pages, jobs.length, skipped, failed), duplicates_removed: removed } };
 }
 
 /** Infiere el formato de los exámenes pasados. Si la salida no sirve, devuelve undefined (se usa el default). */

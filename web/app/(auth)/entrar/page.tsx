@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AuthShell, Notice } from "@/components/form";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Entrar · Estudio IA" };
+export const metadata: Metadata = { title: "Entrar · Estudiora" };
 
 const NOTICES: Record<string, string> = {
   enlace: "El enlace no es válido o ya caducó. Pide uno nuevo.",
@@ -19,7 +19,7 @@ async function LinkNotice({ searchParams }: { searchParams: Promise<{ error?: st
 
 export default function Page(props: PageProps<"/entrar">) {
   return (
-    <AuthShell title="Entra a Estudio IA">
+    <AuthShell title="Entra a Estudiora">
       <Suspense fallback={null}>
         <LinkNotice searchParams={props.searchParams} />
       </Suspense>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { GenerationProgress } from "@/components/generation/progress";
 import { btnPrimary } from "@/components/study-ui";
 
 const ERRORS: Record<string, string> = {
@@ -14,7 +15,7 @@ const ERRORS: Record<string, string> = {
 };
 const POLL_MS = 2000;
 
-type Job = { status: string; progress: number; result: { created?: number; discarded?: number } | null; error_code: string | null };
+type Job = { status: string; progress: number; result: { created?: number; discarded?: number; duplicates?: number } | null; error_code: string | null };
 
 /** Pide tarjetas a la IA (202 + job) y sigue el trabajo con polling hasta que termina. */
 export function GenerateButton({ courseId, label = "Generar flashcards" }: { courseId: string; label?: string }) {
@@ -37,7 +38,16 @@ export function GenerateButton({ courseId, label = "Generar flashcards" }: { cou
         setProgress(job.progress ?? 0);
         if (job.status === "hecho") {
           const n = job.result?.created ?? 0;
-          setMessage({ ok: true, text: n > 0 ? `Se crearon ${n} tarjetas.` : "No se crearon tarjetas nuevas." });
+          const dup = job.result?.duplicates ?? 0;
+          setMessage({
+            ok: true,
+            text:
+              n > 0
+                ? `Se crearon ${n} tarjetas nuevas${dup > 0 ? ` (omitimos ${dup} muy parecidas a otras)` : ""}.`
+                : dup > 0
+                  ? "No hay tarjetas nuevas: lo que encontramos ya lo tenías. Sube más material para cubrir otros temas."
+                  : "No se crearon tarjetas nuevas.",
+          });
           setBusy(false);
           setJobId(null);
           router.refresh();
@@ -90,10 +100,11 @@ export function GenerateButton({ courseId, label = "Generar flashcards" }: { cou
   return (
     <div className="flex flex-col gap-2">
       <button type="button" className={`${btnPrimary} self-start`} onClick={start} disabled={busy}>
-        {busy ? `Generando… ${progress}%` : label}
+        {busy ? "Generando…" : label}
       </button>
+      {busy && <GenerationProgress progress={progress} what="tus flashcards" />}
       <p role={message?.ok === false ? "alert" : "status"} className="text-sm">
-        {busy ? "La IA está leyendo tu material; puede tardar un minuto." : (message?.text ?? "")}
+        {busy ? "" : (message?.text ?? "")}
       </p>
     </div>
   );

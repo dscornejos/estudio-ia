@@ -122,7 +122,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
 
   const errorLine = error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;
   const generator = (label: string) => (
-    <GenerateButton endpoint={`/api/courses/${cursoId}/mocks`} label={label} onDone={() => void load().then(() => setPhase("intro"))} />
+    <GenerateButton endpoint={`/api/courses/${cursoId}/mocks`} label={label} what="tu simulacro" onDone={() => void load().then(() => setPhase("intro"))} />
   );
 
   if (phase === "loading") return <p role="status">Cargando simulacro…</p>;

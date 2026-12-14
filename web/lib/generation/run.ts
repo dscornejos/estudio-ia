@@ -49,7 +49,10 @@ export type ItemRow = {
   in_mock: boolean;
 };
 
-export type JobResult = { created: number; discarded: number; warnings: string[]; pages_without_text: number };
+export type JobResult = { created: number; discarded: number; warnings: string[]; pages_without_text: number; duplicates?: number };
+
+/** Etapas visibles para la persona: el progreso (0-100) del trabajo se reparte así. */
+export const PROGRESS = { loaded: 5, planning: 10, planned: 20, generated: 90, saving: 95 } as const;
 
 export interface GenerationPort {
   /** Páginas con texto de los archivos listos de la materia (solo del dueño). */
@@ -63,6 +66,10 @@ export interface GenerationPort {
     itemIds: string[],
   ): Promise<string>;
   countMocks(ownerId: string, courseId: string): Promise<number>;
+  /** Anverso y reverso de las tarjetas/ejercicios ya guardados, para no repetirlos. */
+  existingItems(ownerId: string, courseId: string, kind: "flashcards" | "exercises"): Promise<{ front: string; back: string }[]>;
+  /** Avance del trabajo (0-100). Es informativo: un fallo aquí no debe romper la generación. */
+  setProgress(jobId: string, progress: number): Promise<void>;
   finish(jobId: string, resultRef: string | null, result: JobResult): Promise<void>;
   fail(jobId: string, errorCode: string, retryInSeconds: number | null): Promise<void>;
 }
@@ -159,8 +166,20 @@ export async function runGenerationJob(
   job: GenerationJob,
   model: string,
 ): Promise<GenerationOutcome> {
+  let last = 0;
+  const progress = (n: number) => {
+    const v = Math.min(99, Math.max(last, Math.round(n)));
+    if (v === last) return Promise.resolve();
+    last = v;
+    return port.setProgress(job.id, v).catch(() => undefined);
+  };
+  // Cada bloque del modelo que termina empuja la barra entre "plan listo" y "generado".
+  const onProgress = (done: number, total: number) => {
+    void progress(PROGRESS.planned + ((PROGRESS.generated - PROGRESS.planned) * done) / Math.max(1, total));
+  };
   try {
     const pages = await port.loadPages(job.owner_id, job.course_id, job.params.topic_id);
+    await progress(PROGRESS.loaded);
     const withText = pages.filter((p) => p.text.trim().length >= 20);
     if (withText.length === 0) {
       await port.fail(job.id, "sin_texto", null);
@@ -173,7 +192,9 @@ export async function runGenerationJob(
     if (saved) {
       plan = planFromSaved(saved);
     } else {
+      await progress(PROGRESS.planning);
       plan = await classifyMaterial(llm, pages);
+      await progress(PROGRESS.planned);
       const planId = await port.savePlan(job, plan, model);
       if (job.kind === "plan") {
         const result = { created: 1, discarded: 0, warnings: plan.fallback_used ? ["metodologia_general"] : [], pages_without_text: pages.length - withText.length };
@@ -182,12 +203,15 @@ export async function runGenerationJob(
       }
     }
 
+    await progress(PROGRESS.planned);
     const topicId = job.params.topic_id ?? null;
     if (job.kind === "mock") {
       const res = await generateMock(llm, pages, plan, {
         questionCount: job.params.count,
         timeLimitMin: job.params.time_limit_min,
+        onProgress,
       });
+      await progress(PROGRESS.saving);
       const { rows, unresolved } = toItemRows(res.items, pages, topicId, true);
       if (rows.length === 0) {
         await port.fail(job.id, "sin_items", null);
@@ -205,19 +229,25 @@ export async function runGenerationJob(
         },
         ids,
       );
-      const result = { created: rows.length, discarded: res.discarded.length + unresolved, warnings: res.warnings, pages_without_text: res.stats.pages_without_text.length };
+      const result = { created: rows.length, discarded: res.discarded.length + unresolved, warnings: res.warnings, pages_without_text: res.stats.pages_without_text.length, duplicates: res.stats.duplicates_removed ?? 0 };
       await port.finish(job.id, mockId, result);
       return { status: "hecho", resultRef: mockId, result };
     }
 
+    const kind = job.kind === "flashcards" ? "flashcards" : "exercises";
+    // Si no se pueden leer las existentes, se genera igual (la deduplicación interna sigue activa).
+    const existing = await port.existingItems(job.owner_id, job.course_id, kind).catch(() => []);
     const res = await generateItems(llm, pages, plan, {
-      mode: job.kind === "flashcards" ? "flashcards" : "exercises",
+      mode: kind,
       count: job.params.count ?? 10,
+      existing,
+      onProgress,
     });
+    await progress(PROGRESS.saving);
     const { rows, unresolved } = toItemRows(res.items, pages, topicId);
     const warnings = rows.length === 0 ? ["sin_items"] : [];
     if (rows.length) await port.saveItems(job, rows, model);
-    const result = { created: rows.length, discarded: res.discarded.length + unresolved, warnings, pages_without_text: res.stats.pages_without_text.length };
+    const result = { created: rows.length, discarded: res.discarded.length + unresolved, warnings, pages_without_text: res.stats.pages_without_text.length, duplicates: res.stats.duplicates_removed ?? 0 };
     await port.finish(job.id, null, result);
     return { status: "hecho", resultRef: null, result };
   } catch (e) {

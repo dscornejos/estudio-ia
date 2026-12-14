@@ -1,8 +1,62 @@
 @import "tailwindcss";
 
+/*
+ * Identidad Estudiora = estudio + aurora.
+ * Noche índigo de fondo y una aurora (verde agua → violeta → rosa) como acento. Se re-mapean las
+ * escalas "blue" (acento) y "zinc" (neutros) para que toda la interfaz tome la paleta sin tocar
+ * cada componente.
+ */
+@theme {
+  --color-blue-50: #f1f0ff;
+  --color-blue-100: #e3e1ff;
+  --color-blue-200: #cbc6ff;
+  --color-blue-300: #aaa0ff;
+  --color-blue-400: #9482fb;
+  --color-blue-500: #7a62f2;
+  --color-blue-600: #5f43e0;
+  --color-blue-700: #4b30bd;
+  --color-blue-800: #3c2796;
+  --color-blue-900: #2e2074;
+  --color-blue-950: #1b1346;
+
+  --color-zinc-50: #f7f7fb;
+  --color-zinc-100: #efeff6;
+  --color-zinc-200: #e1e1ec;
+  --color-zinc-300: #cfcfdf;
+  --color-zinc-400: #9a9ab3;
+  --color-zinc-500: #74748f;
+  --color-zinc-600: #55556e;
+  --color-zinc-700: #403f57;
+  --color-zinc-800: #2a2940;
+  --color-zinc-900: #1b1a2e;
+  --color-zinc-950: #10101f;
+
+  --color-aurora-teal: #2dd4bf;
+  --color-aurora-violet: #8b5cf6;
+  --color-aurora-rose: #f472b6;
+
+  --animate-fade-up: fade-up 0.35s ease-out both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  --animate-aurora: aurora-drift 14s ease-in-out infinite alternate;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+  @keyframes aurora-drift {
+    from { transform: translate3d(-4%, 0, 0) scale(1); }
+    to { transform: translate3d(4%, 2%, 0) scale(1.08); }
+  }
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fbfaff;
+  --foreground: #1b1a2e;
+  --aurora: linear-gradient(100deg, #2dd4bf 0%, #8b5cf6 55%, #f472b6 100%);
 }
 
 @theme inline {
@@ -12,13 +66,50 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #0c0b1a;
+    --foreground: #ececf6;
   }
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Resplandor de aurora muy suave arriba de todas las pantallas. */
+  background-image:
+    radial-gradient(60rem 22rem at 15% -8rem, rgb(45 212 191 / 0.13), transparent 70%),
+    radial-gradient(55rem 22rem at 85% -10rem, rgb(139 92 246 / 0.14), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+.text-aurora {
+  background: var(--aurora);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-aurora {
+  background: var(--aurora);
+}
+
+::selection {
+  background: rgb(139 92 246 / 0.28);
+}
+
+:focus-visible {
+  outline-color: #8b5cf6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TERMS_VERSION } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Términos · Estudio IA" };
+export const metadata: Metadata = { title: "Términos · Estudiora" };
 
 export default function Page() {
   const version = TERMS_VERSION;

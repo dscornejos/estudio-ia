@@ -165,6 +165,19 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       return count ?? 0;
     },
 
+    async existingItems(ownerId, courseId, kind) {
+      const rows = await all<{ body: { front?: string; back?: string } }>((from, to) => {
+        const q = db.from("study_items").select("body").eq("owner_id", ownerId).eq("course_id", courseId);
+        return (kind === "flashcards" ? q.eq("type", "flashcard") : q.neq("type", "flashcard")).eq("in_mock", false).order("created_at").range(from, to);
+      });
+      return rows.map((r) => ({ front: r.body.front ?? "", back: r.body.back ?? "" })).filter((r) => r.front);
+    },
+
+    async setProgress(jobId, progress) {
+      const { error } = await db.from("jobs").update({ progress, updated_at: new Date().toISOString() }).eq("id", jobId).eq("status", "en_curso");
+      if (error) throw new DbError("db");
+    },
+
     async finish(jobId: string, resultRef: string | null, result: JobResult) {
       const { error } = await db
         .from("jobs")

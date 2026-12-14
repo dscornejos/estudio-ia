@@ -37,7 +37,7 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
   }, [load]);
 
   const generator = (
-    <GenerateButton endpoint={`/api/courses/${cursoId}/exercises`} label="Generar 5 ejercicios" body={{ count: 5 }} onDone={() => void load()} />
+    <GenerateButton endpoint={`/api/courses/${cursoId}/exercises`} label="Generar 5 ejercicios" what="tus ejercicios" body={{ count: 5 }} onDone={() => void load()} />
   );
 
   if (error && !items) return <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;

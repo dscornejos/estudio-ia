@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Estudio IA",
+  title: { default: "Estudiora", template: "%s" },
   description: "Sube tu material y estudia con la metodología que mejor encaja con tu materia.",
 };
 

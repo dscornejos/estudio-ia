@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { NewCourseForm } from "@/components/material/new-course-form";
-import { EmptyState, PageShell } from "@/components/study-ui";
+import { EmptyState, PageShell, ListSkeleton } from "@/components/study-ui";
 import { sessionOrRedirect } from "./session";
 
-export const metadata: Metadata = { title: "Mis cursos · Estudio IA" };
+export const metadata: Metadata = { title: "Mis cursos · Estudiora" };
 
 async function Courses() {
   const sb = await sessionOrRedirect();
@@ -26,7 +26,7 @@ async function Courses() {
       {courses.data.map((c) => {
         const n = dueBy.get(c.id) ?? 0;
         return (
-          <li key={c.id} className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
+          <li key={c.id} className="animate-fade-up rounded-xl border border-zinc-200 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60">
             <h2 className="font-semibold">
               <Link href={`/estudio/${c.id}/${n > 0 ? "flashcards" : "material"}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600">
                 {c.name}
@@ -46,7 +46,7 @@ export default function Page() {
     <PageShell>
       <h1 className="text-2xl font-semibold tracking-tight">Mis cursos</h1>
       <NewCourseForm />
-      <Suspense fallback={<p role="status">Cargando tus cursos…</p>}>
+      <Suspense fallback={<ListSkeleton label="Cargando tus cursos…" />}>
         <Courses />
       </Suspense>
     </PageShell>

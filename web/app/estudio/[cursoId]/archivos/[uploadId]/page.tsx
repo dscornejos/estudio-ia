@@ -1,9 +1,10 @@
+import { ListSkeleton } from "@/components/study-ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireSession } from "@/lib/auth/page-session";
 import { TextViewer } from "./text-viewer";
 
-export const metadata: Metadata = { title: "Texto extraído · Estudio IA" };
+export const metadata: Metadata = { title: "Texto extraído · Estudiora" };
 
 async function Viewer({ params }: { params: Promise<{ cursoId: string; uploadId: string }> }) {
   await requireSession();
@@ -14,7 +15,7 @@ async function Viewer({ params }: { params: Promise<{ cursoId: string; uploadId:
 export default function Page({ params }: PageProps<"/estudio/[cursoId]/archivos/[uploadId]">) {
   return (
     <section className="flex flex-col gap-6">
-      <Suspense fallback={<p role="status">Cargando el texto…</p>}>
+      <Suspense fallback={<ListSkeleton label="Cargando el texto…" />}>
         <Viewer params={params} />
       </Suspense>
     </section>

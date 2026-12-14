@@ -7,8 +7,9 @@ export type JobState = {
   id: string;
   kind: string;
   status: "pendiente" | "en_curso" | "hecho" | "error";
+  progress?: number;
   result_ref: string | null;
-  result: { created: number; discarded: number; warnings: string[]; pages_without_text: number } | null;
+  result: { created: number; discarded: number; warnings: string[]; pages_without_text: number; duplicates?: number } | null;
   error_code: string | null;
 };
 

@@ -51,7 +51,7 @@ export function SignupForm() {
       )}
       <label className="flex items-start gap-2">
         <input type="checkbox" name="product_emails" className="mt-1" />
-        <span>Quiero recibir correos con novedades de Estudio IA (opcional).</span>
+        <span>Quiero recibir correos con novedades de Estudiora (opcional).</span>
       </label>
       <Submit pending={pending}>Crear cuenta</Submit>
       <p className="text-sm">
