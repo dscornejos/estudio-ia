@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CountSelect } from "@/components/generation/count-select";
+import { activeJob } from "@/lib/generation/client";
 import { btnPrimary } from "@/components/study-ui";
 import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, jobErrorMessage } from "@/components/study/generation";
@@ -11,7 +13,10 @@ type Props = {
   label: string;
   /** Qué se está preparando, para el aviso de progreso ("tus ejercicios"). */
   what?: string;
-  body?: Record<string, unknown>;
+  /** Si el trabajo ya estaba en marcha al abrir la página, se retoma su progreso. */
+  resume: { courseId: string; kind: "exercises" | "mock" };
+  /** Cantidades a elegir; la primera es la inicial. */
+  counts: number[];
   /** Se llama cuando el trabajo termina bien. */
   onDone: (warnings: string[]) => void;
 };
@@ -25,30 +30,28 @@ async function problemText(res: Response): Promise<string> {
 }
 
 /** Pide generar con IA y sigue el trabajo (GET /api/jobs/{id}) hasta que termine. */
-export function GenerateButton({ endpoint, label, what = "tu material de estudio", body, onDone }: Props) {
+export function GenerateButton({ endpoint, label, what = "tu material de estudio", resume, counts, onDone }: Props) {
+  const [count, setCount] = useState(counts[0]);
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [isError, setIsError] = useState(false);
   const alive = useRef(true);
+  const done = useRef(onDone);
   useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+    done.current = onDone;
+  }, [onDone]);
 
-  async function run() {
+  /** Sigue un trabajo hasta que termina. getJob lo crea o devuelve el que ya estaba en marcha. */
+  const follow = useCallback(async (getJob: () => Promise<string>) => {
     setBusy(true);
     setIsError(false);
     setMsg("");
     setProgress(0);
     setRetrying(false);
     try {
-      const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
-      if (!res.ok) throw new Error(await problemText(res));
-      const { job_id } = (await res.json()) as { job_id: string };
+      const job_id = await getJob();
       for (let i = 0; i < MAX_POLLS && alive.current; i++) {
         await new Promise((r) => setTimeout(r, POLL_MS));
         if (!alive.current) return;
@@ -60,7 +63,7 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
         if (j.status === "hecho") {
           const n = j.result?.created ?? 0;
           setMsg(n === 0 ? "No encontramos contenido nuevo en tu material. Prueba subiendo más." : `Listo: ${n} ${n === 1 ? "generado" : "generados"}.`);
-          onDone(j.result?.warnings ?? []);
+          done.current(j.result?.warnings ?? []);
           return;
         }
         if (j.status === "error") throw new Error(jobErrorMessage(j.error_code));
@@ -73,13 +76,34 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
     } finally {
       if (alive.current) setBusy(false);
     }
-  }
+  }, []);
+
+  const { courseId, kind } = resume;
+  useEffect(() => {
+    alive.current = true;
+    void activeJob(courseId, kind).then((id) => {
+      if (id && alive.current) void follow(async () => id);
+    });
+    return () => {
+      alive.current = false;
+    };
+  }, [courseId, kind, follow]);
+
+  const run = () =>
+    follow(async () => {
+      const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ count }) });
+      if (!res.ok) throw new Error(await problemText(res));
+      return ((await res.json()) as { job_id: string }).job_id;
+    });
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" className={`${btnPrimary} self-start`} onClick={run} disabled={busy} aria-busy={busy}>
-        {busy ? "Generando…" : label}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={btnPrimary} onClick={() => void run()} disabled={busy} aria-busy={busy}>
+          {busy ? "Generando…" : label}
+        </button>
+        <CountSelect value={count} options={counts} disabled={busy} onChange={setCount} />
+      </div>
       {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} />}
       {msg && (
         <p role={isError ? "alert" : "status"} className={isError ? "text-red-800 dark:text-red-300" : "text-zinc-700 dark:text-zinc-300"}>

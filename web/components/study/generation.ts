@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/material/api";
+import { activeJob } from "@/lib/generation/client";
 
 export type JobState = {
   id: string;
@@ -39,7 +40,7 @@ export function jobErrorMessage(code: string | null): string {
  * Lanza una generación (POST que responde 202 {job_id}) y consulta GET /api/jobs/{id} hasta que
  * termina. `onDone` recibe el trabajo terminado para recargar los datos.
  */
-export function useGeneration(onDone: (job: JobState) => void) {
+export function useGeneration(onDone: (job: JobState) => void, resume?: { courseId: string; kind: "plan" }) {
   const [job, setJob] = useState<JobState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -47,6 +48,20 @@ export function useGeneration(onDone: (job: JobState) => void) {
   useEffect(() => {
     done.current = onDone;
   }, [onDone]);
+
+  // Si ya había una generación en marcha (p. ej. tras recargar), se retoma su progreso.
+  const resumeId = resume?.courseId;
+  const resumeKind = resume?.kind;
+  useEffect(() => {
+    if (!resumeId || !resumeKind) return;
+    let cancelled = false;
+    void activeJob(resumeId, resumeKind).then((id) => {
+      if (id && !cancelled) setJob((cur) => cur ?? { id, kind: resumeKind, status: "en_curso", result_ref: null, result: null, error_code: null });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeId, resumeKind]);
 
   const running = !!job && (job.status === "pendiente" || job.status === "en_curso");
   useEffect(() => {

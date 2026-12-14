@@ -41,6 +41,7 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/mocks/{id}` | simulacro con `questions[{position, points, item}]`, sin respuestas ni citas (`item.source = null`); omite las preguntas bloqueadas | 404 | FU-06 |
 | `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 `{job_id}`; repetir la misma petición devuelve el mismo trabajo; otra distinta con una en curso → 409 | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
+| `GET /api/courses/{id}/jobs?kind=` | `{job_id}` de la generación activa de ese tipo, o `null` | 404, 422 | FU-06 |
 | `PATCH /api/study-items/{id}` | `{blocked}` → oculta o recupera un ítem propio | 404, 422 | DU-03 |
 | `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha; la calcula `record_review()` en la base (SM-2) | 404, 422 | DU-03 |
 | `POST /api/courses/{id}/mocks` | `{count≤60?, time_limit_min? (5-240), topic_id?}` → 202 `{job_id}`; sin examen pasado usa formato por metodología y lo avisa en `result.warnings` | 409, 422, 429 | FU-06 |

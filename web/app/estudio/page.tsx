@@ -21,9 +21,15 @@ async function Courses() {
   const dueKnown = !due.error;
   for (const r of due.data ?? []) dueBy.set(r.course_id, (dueBy.get(r.course_id) ?? 0) + 1);
   if (!courses.data?.length) {
-    return <EmptyState title="Aún no tienes cursos">Crea tu primer curso arriba y sube tu material.</EmptyState>;
+    return (
+      <>
+        <EmptyState title="Aún no tienes cursos">Crea el primero y sube tu material: apuntes, libros, sílabo o exámenes pasados.</EmptyState>
+        <NewCourseForm />
+      </>
+    );
   }
   return (
+    <>
     <ul className="grid gap-4 sm:grid-cols-2">
       {courses.data.map((c) => {
         const n = dueBy.get(c.id) ?? 0;
@@ -42,6 +48,11 @@ async function Courses() {
         );
       })}
     </ul>
+    <details className="group">
+      <summary className="cursor-pointer py-2 font-medium underline-offset-2 hover:underline">Crear otro curso</summary>
+      <div className="mt-2"><NewCourseForm /></div>
+    </details>
+    </>
   );
 }
 
@@ -49,7 +60,6 @@ export default function Page() {
   return (
     <PageShell>
       <h1 className="text-2xl font-semibold tracking-tight">Mis cursos</h1>
-      <NewCourseForm />
       <Suspense fallback={<ListSkeleton label="Cargando tus cursos…" />}>
         <Courses />
       </Suspense>

@@ -7,7 +7,7 @@ import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
 import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, useGeneration } from "@/components/study/generation";
-import { btnPrimary, btnSecondary, EmptyState } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
 
 type Plan = {
@@ -61,6 +61,7 @@ export function PlanView({ courseId }: { courseId: string }) {
       void load();
       router.refresh(); // el encabezado del curso muestra la metodología
     }, [load, router]),
+    { courseId, kind: "plan" },
   );
 
   async function onSave(e: FormEvent<HTMLFormElement>) {
@@ -113,7 +114,7 @@ export function PlanView({ courseId }: { courseId: string }) {
       </div>
     );
   }
-  if (plan === undefined) return <p role="status">Cargando el plan…</p>;
+  if (plan === undefined) return <ListSkeleton label="Cargando el plan…" rows={2} />;
 
   if (plan === null) {
     return (

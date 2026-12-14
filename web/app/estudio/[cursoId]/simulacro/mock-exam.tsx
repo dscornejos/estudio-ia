@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GenerateButton } from "@/components/generation/generate-button";
 import { SourceNote } from "@/components/generation/source-note";
 import { MathText } from "@/components/math-text";
-import { btnPrimary, EmptyState } from "@/components/study-ui";
+import { btnPrimary, EmptyState, ListSkeleton } from "@/components/study-ui";
 import { apiJson, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
 
 type Phase = "loading" | "empty" | "intro" | "running" | "done";
@@ -122,10 +122,10 @@ export function MockExam({ cursoId }: { cursoId: string }) {
 
   const errorLine = error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;
   const generator = (label: string) => (
-    <GenerateButton endpoint={`/api/courses/${cursoId}/mocks`} label={label} what="tu simulacro" onDone={() => void load().then(() => setPhase("intro"))} />
+    <GenerateButton endpoint={`/api/courses/${cursoId}/mocks`} label={label} what="tu simulacro" resume={{ courseId: cursoId, kind: "mock" }} counts={[10, 20, 40]} onDone={() => void load().then(() => setPhase("intro"))} />
   );
 
-  if (phase === "loading") return <p role="status">Cargando simulacro…</p>;
+  if (phase === "loading") return <ListSkeleton label="Cargando simulacro…" rows={1} />;
 
   if (phase === "empty") {
     return (
@@ -143,7 +143,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
     return (
       <div className="flex flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
         <h3 className="font-semibold">{mock.title}</h3>
-        <p>{mock.questions.length} preguntas · {mock.time_limit_min} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
+        <p>{mock.questions.length} {mock.questions.length === 1 ? "pregunta" : "preguntas"} · {mock.time_limit_min} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
         {mock.warnings.length > 0 && (
           <ul role="note" className="list-disc rounded-md border border-amber-700 p-3 pl-7">
             {mock.warnings.map((w) => <li key={w}>{w}</li>)}

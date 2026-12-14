@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GenerationProgress } from "@/components/generation/progress";
+import { CountSelect } from "@/components/generation/count-select";
+import { activeJob } from "@/lib/generation/client";
 import { isRetrying, jobErrorMessage } from "@/components/study/generation";
 import { btnPrimary } from "@/components/study-ui";
 
@@ -21,6 +23,19 @@ export function GenerateButton({ courseId, label = "Generar flashcards" }: { cou
   const [count, setCount] = useState(20);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Si ya había una generación en marcha (p. ej. tras recargar), se retoma su progreso.
+  useEffect(() => {
+    let cancelled = false;
+    void activeJob(courseId, "flashcards").then((id) => {
+      if (!id || cancelled) return;
+      setBusy(true);
+      setJobId(id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
 
   useEffect(() => {
     if (!jobId) return;
@@ -101,12 +116,7 @@ export function GenerateButton({ courseId, label = "Generar flashcards" }: { cou
         <button type="button" className={btnPrimary} onClick={start} disabled={busy}>
           {busy ? "Generando…" : label}
         </button>
-        <label className="flex items-center gap-2 text-sm">
-          Cantidad
-          <select value={count} onChange={(e) => setCount(Number(e.target.value))} disabled={busy} className="rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900">
-            {COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
+        <CountSelect value={count} options={COUNTS} disabled={busy} onChange={setCount} />
       </div>
       {busy && <GenerationProgress progress={progress} what="tus flashcards" retrying={retrying} />}
       <p role={message?.ok === false ? "alert" : "status"} className="text-sm">
