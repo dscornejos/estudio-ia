@@ -3,6 +3,7 @@
 import { MathText } from "@/components/math-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, card as cardBox, EmptyState, ProgressBar } from "@/components/study-ui";
+import { useStudyPrefs } from "@/components/study/use-prefs";
 import { intervalLabel } from "@/lib/study/scheduler";
 import type { Grade } from "@/lib/study/types";
 
@@ -28,7 +29,11 @@ type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
  * Repaso fluido: al calificar se pasa a la siguiente tarjeta al instante y el guardado ocurre en
  * segundo plano. Si algún guardado falla se avisa y se puede reintentar, sin perder la sesión.
  */
-export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: number }) {
+export function ReviewSession({ cards: allCards, total }: { cards: ReviewCard[]; total: number }) {
+  const [prefs] = useStudyPrefs();
+  // Se fija el tamaño al empezar: cambiar la preferencia a mitad de sesión no mueve las tarjetas.
+  const [limit] = useState(prefs.sessionSize);
+  const cards = limit > 0 ? allCards.slice(0, limit) : allCards;
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
   const [log, setLog] = useState<{ grade: Grade; days: number | null }[]>([]);
@@ -154,13 +159,13 @@ export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: nu
         onClick={() => !shown && reveal()}
         className={`${cardBox} animate-fade-up flex min-h-56 flex-col justify-center gap-4 p-6 sm:p-8 ${shown ? "" : "cursor-pointer"}`}
       >
-        <p className="text-xl leading-relaxed"><MathText text={current.front} /></p>
+        <p className={`${prefs.largeText ? "text-3xl" : "text-xl"} leading-relaxed`}><MathText text={current.front} /></p>
         <div aria-live="polite">
           {shown && (
             <div className="animate-fade-up flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
               <p className="sr-only">Respuesta</p>
-              <p className="text-xl font-medium leading-relaxed"><MathText text={current.back} /></p>
-              {current.source && (
+              <p className={`${prefs.largeText ? "text-3xl" : "text-xl"} font-medium leading-relaxed`}><MathText text={current.back} /></p>
+              {prefs.showSource && current.source && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   Fuente: <span className="font-medium">{current.source.fileName}</span>, página {current.source.page}
                 </p>

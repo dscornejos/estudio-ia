@@ -5,6 +5,7 @@ import { EmptyState, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { dueCards } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
+import { PrefsPanel } from "@/components/study/prefs-panel";
 import { GenerateButton } from "./generate-button";
 import { ReviewSession, type ReviewCard } from "./review-session";
 
@@ -35,6 +36,7 @@ async function Due({ params }: { params: Promise<{ cursoId: string }> }) {
         <ReviewSession key={cards.map((c) => c.id).join()} cards={cards} total={r.total} />
       )}
       <GenerateButton courseId={cursoId} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
+      <PrefsPanel />
     </>
   );
 }

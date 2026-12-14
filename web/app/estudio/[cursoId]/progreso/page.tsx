@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { EmptyState, ProgressBar, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { courseProgress } from "@/lib/study/queries";
+import { suggest } from "@/lib/study/suggestions";
 import { sessionOrRedirect } from "../../session";
 
 export const metadata: Metadata = { title: "Progreso · Estudiora" };
@@ -27,8 +28,20 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
       </EmptyState>
     );
   }
+  const tips = suggest(p, { mocks: p.mocks.length });
   return (
     <div className="flex flex-col gap-8">
+      <section aria-labelledby="sug" className="flex flex-col gap-3">
+        <h2 id="sug" className="text-lg font-semibold">Sugerencias para hoy</h2>
+        <ul className="flex flex-col gap-2">
+          {tips.map((t) => (
+            <li key={t.id} className={`rounded-xl border p-4 ${t.tone === "urgent" ? "border-violet-400 bg-blue-50 dark:bg-zinc-900" : "border-zinc-200 bg-white/60 dark:border-zinc-800 dark:bg-zinc-900/50"}`}>
+              <Link href={`/estudio/${cursoId}/${t.section}`} className="font-medium underline-offset-2 hover:underline">{t.title} →</Link>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
       <p>
         {p.totals.cards} tarjetas · {p.totals.mastered} dominadas · {p.totals.due} para repasar hoy
       </p>
