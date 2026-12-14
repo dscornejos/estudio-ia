@@ -39,6 +39,8 @@ export type StudyItem = {
   back: string;
   options: string[];
   solution_steps: string[];
+  /** Tema corto propuesto por el modelo, ya saneado; "" o ausente si no hay. */
+  topic?: string;
   source: ItemSource;
 };
 

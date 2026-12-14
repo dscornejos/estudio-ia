@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 const TABS = [
   { slug: "material", label: "Material" },
@@ -14,8 +15,17 @@ const TABS = [
 
 export function CourseTabs({ cursoId }: { cursoId: string }) {
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  // En pantallas angostas la pestaña activa puede quedar fuera de la vista: se centra sin mover la página.
+  useEffect(() => {
+    const nav = navRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab) return;
+    const offset = tab.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += offset - (nav.clientWidth - tab.clientWidth) / 2;
+  }, [pathname]);
   return (
-    <nav aria-label="Secciones del curso" className="-mx-4 overflow-x-auto border-b border-zinc-200 px-4 sm:mx-0 sm:px-0 dark:border-zinc-800">
+    <nav ref={navRef} aria-label="Secciones del curso" className="-mx-4 overflow-x-auto [scrollbar-width:none] border-b border-zinc-200 px-4 sm:mx-0 sm:px-0 dark:border-zinc-800">
       <ul className="flex min-w-max gap-1">
         {TABS.map((t) => {
           const href = `/estudio/${cursoId}/${t.slug}`;

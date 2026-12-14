@@ -5,6 +5,8 @@ import { PageShell, ListSkeleton } from "@/components/study-ui";
 import { requireSession } from "@/lib/auth/page-session";
 import { domainLabel } from "@/lib/study/domains";
 import { createClient } from "@/lib/supabase/server";
+import { daysUntil } from "@/lib/study/suggestions";
+import { ExamDate } from "./exam-date";
 import { CourseTabs } from "./course-tabs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +17,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
   if (!UUID.test(cursoId)) notFound();
   const supabase = await createClient();
   const [{ data: course }, { data: plan }] = await Promise.all([
-    supabase.from("courses").select("id, name, subject_area").eq("id", cursoId).maybeSingle(),
+    supabase.from("courses").select("id, name, subject_area, exam_date").eq("id", cursoId).maybeSingle(),
     supabase
       .from("study_plans")
       .select("subject, domain, methods")
@@ -37,6 +39,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
             ? `${domainLabel(plan.domain)}. Método: ${methodName ?? "por definir"}.`
             : "Sube tu material y genera el plan para que la IA elija cómo estudiar."}
         </p>
+        <ExamDate courseId={cursoId} date={course.exam_date} days={daysUntil(course.exam_date)} />
       </div>
       <CourseTabs cursoId={cursoId} />
     </>

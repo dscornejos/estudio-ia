@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UsageSink } from "../llm/metered";
 import { LlmError, type LlmUsage } from "../llm/types";
 import { toCoreKind, type UploadKind } from "../material/kinds";
+import { PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
+import { newTopics, topicKey } from "../study/core/topics";
 import type { StudyPlan } from "../study/core/pipeline";
 import { DbError, type GenerationJob, type GenerationPort, type ItemRow, type JobResult, type MaterialPage, type SavedPlan } from "./run";
 
@@ -20,6 +22,23 @@ async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: T
     out.push(...(data ?? []));
     if (!data || data.length < PAGE_SIZE) return out;
   }
+}
+
+/** Crea los temas que falten y devuelve clave → id. Sin temas se guarda igual: son una ayuda, no un requisito. */
+async function resolveTopics(db: SupabaseClient, job: GenerationJob, names: string[]): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  const { data: current, error } = await db.from("topics").select("id, name").eq("owner_id", job.owner_id).eq("course_id", job.course_id);
+  if (error) return ids;
+  for (const t of current ?? []) ids.set(topicKey(t.name), t.id);
+  const missing = newTopics(names, (current ?? []).map((t) => t.name as string));
+  if (missing.length) {
+    const { data } = await db
+      .from("topics")
+      .insert(missing.map((name, i) => ({ owner_id: job.owner_id, course_id: job.course_id, name, position: (current ?? []).length + i })))
+      .select("id, name");
+    for (const t of data ?? []) ids.set(topicKey(t.name), t.id);
+  }
+  return ids;
 }
 
 export function generationPort(db: SupabaseClient): GenerationPort {
@@ -86,6 +105,19 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       return data ? { ...data, confidence: Number(data.confidence) } : null;
     },
 
+    async topicNames(ownerId, courseId) {
+      const { data, error } = await db.from("topics").select("name").eq("owner_id", ownerId).eq("course_id", courseId).order("position").limit(100);
+      if (error) throw new DbError("db");
+      return (data ?? []).map((t) => t.name as string);
+    },
+
+    async preferences(ownerId) {
+      const { data, error } = await db.from("study_preferences").select(PREFERENCE_COLUMNS).eq("owner_id", ownerId).maybeSingle();
+      if (error) throw new DbError("db");
+      const parsed = preferencesSchema.safeParse(data);
+      return parsed.success ? parsed.data : null;
+    },
+
     async savePlan(job: GenerationJob, plan: StudyPlan, model: string) {
       const { data, error } = await db
         .from("study_plans")
@@ -125,9 +157,10 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       // Un reintento del mismo trabajo reemplaza lo que haya guardado antes (sin duplicados).
       const { error: delErr } = await db.from("study_items").delete().eq("job_id", job.id).eq("owner_id", job.owner_id);
       if (delErr) throw new DbError("db");
+      const topics = await resolveTopics(db, job, items.map((it) => it.topic_name));
       const { data, error } = await db
         .from("study_items")
-        .insert(items.map((it) => ({ ...it, owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, model: model.slice(0, 100) })))
+        .insert(items.map(({ topic_name, ...it }) => ({ ...it, topic_id: it.topic_id ?? topics.get(topicKey(topic_name)) ?? null, owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, model: model.slice(0, 100) })))
         .select("id");
       if (error || !data) throw new DbError("db");
       return data.map((r) => r.id as string);

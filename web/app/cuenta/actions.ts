@@ -6,6 +6,7 @@ import { PRIVACY_VERSION } from "@/lib/legal";
 import { log } from "@/lib/log";
 import type { FormState } from "@/lib/auth/state";
 import { fieldErrors, profileSchema } from "@/lib/auth/validation";
+import { preferencesSchema } from "@/lib/study/preferences";
 import { createClient, currentUser } from "@/lib/supabase/server";
 
 async function sessionClient() {
@@ -28,6 +29,22 @@ export async function updateProfile(_prev: FormState, form: FormData): Promise<F
   await supabase.rpc("audit", { p_action: "profile_update" });
   revalidatePath("/cuenta");
   return { ok: true, message: "Guardado." };
+}
+
+/** Preferencias de estudio: opciones cerradas que orientan lo que genera la IA. */
+export async function updatePreferences(_prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = preferencesSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { message: "Revisa las opciones elegidas." };
+  const { supabase, userId } = await sessionClient();
+  const { error } = await supabase
+    .from("study_preferences")
+    .upsert({ owner_id: userId, ...parsed.data, updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
+  if (error) {
+    log("error", { event: "preferences_update_failed", user_id: userId, error_code: error.code });
+    return { message: "No pudimos guardar tus preferencias. Inténtalo de nuevo." };
+  }
+  revalidatePath("/cuenta");
+  return { ok: true, message: "Preferencias guardadas." };
 }
 
 /** Dar o retirar el consentimiento opcional de correos (REQ-003, REQ-043). */

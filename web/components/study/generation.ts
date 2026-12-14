@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/material/api";
+import { activeJob } from "@/lib/generation/client";
 
 export type JobState = {
   id: string;
@@ -18,10 +19,18 @@ const JOB_ERRORS: Record<string, string> = {
   sin_items: "La IA no encontró en tu material frases que respalden las preguntas. Prueba con más material.",
   llm_budget_exceeded: "Alcanzaste el tope mensual de generación con IA. Se renueva el primer día del mes.",
   llm_not_configured: "La generación con IA aún no está activada en este servidor.",
+  llm_quota_day: "La IA alcanzó su límite de uso de hoy. Se renueva cada madrugada; mientras tanto puedes repasar lo que ya tienes.",
+  llm_rate_limited: "La IA llegó a su límite de uso por ahora. Espera un rato e inténtalo de nuevo; tu material está a salvo.",
+  llm_unavailable: "El servicio de IA está saturado. Inténtalo de nuevo en unos minutos.",
   llm_refusal: "La IA no pudo generar contenido con este material.",
   db_unavailable: "El servicio no respondió. Inténtalo de nuevo en unos minutos.",
   abandonado: "La generación se interrumpió varias veces. Inténtalo de nuevo más tarde.",
 };
+
+/** Trabajo en cola tras un fallo pasajero de la IA: se reintenta solo. */
+export function isRetrying(status: string | undefined, code: string | null | undefined): boolean {
+  return status === "pendiente" && !!code;
+}
 
 /** Mensaje para la persona según el código estable del trabajo (nunca muestra detalles internos). */
 export function jobErrorMessage(code: string | null): string {
@@ -32,7 +41,7 @@ export function jobErrorMessage(code: string | null): string {
  * Lanza una generación (POST que responde 202 {job_id}) y consulta GET /api/jobs/{id} hasta que
  * termina. `onDone` recibe el trabajo terminado para recargar los datos.
  */
-export function useGeneration(onDone: (job: JobState) => void) {
+export function useGeneration(onDone: (job: JobState) => void, resume?: { courseId: string; kind: "plan" }) {
   const [job, setJob] = useState<JobState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -40,6 +49,20 @@ export function useGeneration(onDone: (job: JobState) => void) {
   useEffect(() => {
     done.current = onDone;
   }, [onDone]);
+
+  // Si ya había una generación en marcha (p. ej. tras recargar), se retoma su progreso.
+  const resumeId = resume?.courseId;
+  const resumeKind = resume?.kind;
+  useEffect(() => {
+    if (!resumeId || !resumeKind) return;
+    let cancelled = false;
+    void activeJob(resumeId, resumeKind).then((id) => {
+      if (id && !cancelled) setJob((cur) => cur ?? { id, kind: resumeKind, status: "en_curso", result_ref: null, result: null, error_code: null });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeId, resumeKind]);
 
   const running = !!job && (job.status === "pendiente" || job.status === "en_curso");
   useEffect(() => {

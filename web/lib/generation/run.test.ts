@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FakeLlm } from "@/lib/llm/fake";
 import { LlmError, type JsonRequest } from "@/lib/llm/types";
 import { FARMACO } from "@/lib/study/core/__fixtures__/material";
+import { DEFAULT_PREFERENCES, type StudyPreferences } from "@/lib/study/preferences";
 import {
   planFromSaved,
   runGenerationJob,
@@ -83,6 +84,13 @@ class MemoryPort implements GenerationPort {
   async latestPlan() {
     return this.plans.at(-1)?.plan ?? null;
   }
+  prefs: StudyPreferences | null = null;
+  async preferences() {
+    return this.prefs;
+  }
+  async topicNames() {
+    return ["Antihipertensivos"];
+  }
   async savePlan(_job: GenerationJob, plan: { subject: string; domain: string; level: string; confidence: number; rationale: string }) {
     const id = `plan-${this.plans.length + 1}`;
     this.plans.push({ id, plan: { subject: plan.subject, domain: plan.domain, level: plan.level, confidence: plan.confidence, rationale: plan.rationale } });
@@ -132,6 +140,15 @@ describe("runGenerationJob", () => {
     expect(res).toMatchObject({ status: "hecho", resultRef: "plan-1" });
     expect(port.plans[0].plan.domain).toBe("medicina_salud");
     expect(port.finished[0].result.pages_without_text).toBe(1); // la página 2 está en blanco
+  });
+
+  it("flashcards: las preferencias del estudiante llegan al modelo", async () => {
+    const port = new MemoryPort();
+    port.prefs = { ...DEFAULT_PREFERENCES, answer_style: "breve" };
+    const fake = llm();
+    await runGenerationJob(port, fake, job("flashcards", { count: 5 }), "fake-model");
+    expect(fake.calls.filter((c) => c.purpose === "generate").every((c) => c.user.includes("respuestas muy breves"))).toBe(true);
+    expect(fake.calls.some((c) => c.user.includes("temas_existentes: Antihipertensivos"))).toBe(true);
   });
 
   it("flashcards: crea el plan si falta y guarda solo ítems con cita real y su trozo", async () => {

@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { GenerateButton } from "@/components/generation/generate-button";
-import { SourceNote } from "@/components/generation/source-note";
-import { MathText } from "@/components/math-text";
-import { btnSecondary, EmptyState } from "@/components/study-ui";
-import { apiJson, type ApiItem } from "@/lib/generation/client";
+import { btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { apiJson, setHidden, type ApiItem } from "@/lib/generation/client";
+import { ExerciseCard } from "./exercise-card";
 
 type Page = { items: ApiItem[]; next: string | null };
 
@@ -18,7 +17,7 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
   const load = useCallback(
     async (after?: string) => {
       try {
-        const q = new URLSearchParams({ type: "exercise", limit: "20", ...(after ? { after } : {}) });
+        const q = new URLSearchParams({ type: "practice", limit: "20", ...(after ? { after } : {}) });
         const page = await apiJson<Page>(`/api/courses/${cursoId}/items?${q}`);
         setItems((cur) => (after && cur ? [...cur, ...page.items] : page.items));
         setNext(page.next);
@@ -36,12 +35,22 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
     void load();
   }, [load]);
 
+  async function hide(id: string) {
+    try {
+      await setHidden(id, true);
+      setItems((cur) => cur?.map((e) => (e.id === id ? { ...e, blocked: true } : e)) ?? null);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo ocultar.");
+    }
+  }
+
   const generator = (
-    <GenerateButton endpoint={`/api/courses/${cursoId}/exercises`} label="Generar 5 ejercicios" what="tus ejercicios" body={{ count: 5 }} onDone={() => void load()} />
+    <GenerateButton endpoint={`/api/courses/${cursoId}/exercises`} label="Generar ejercicios" what="tus ejercicios" resume={{ courseId: cursoId, kind: "exercises" }} counts={[5, 10, 20]} onDone={() => void load()} />
   );
 
   if (error && !items) return <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;
-  if (!items) return <p role="status">Cargando ejercicios…</p>;
+  if (!items) return <ListSkeleton label="Cargando ejercicios…" />;
   const visible = items.filter((e) => !e.blocked);
 
   return (
@@ -55,20 +64,7 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
           {generator}
           <ol className="flex flex-col gap-4">
             {visible.map((e, i) => (
-              <li key={e.id} className="flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-                <h3 className="font-semibold">Ejercicio {i + 1}</h3>
-                <p className="whitespace-pre-line"><MathText text={e.front} /></p>
-                <details className="rounded-md border border-zinc-300 p-3 dark:border-zinc-700">
-                  <summary className="cursor-pointer font-medium">Solución paso a paso</summary>
-                  {e.solution_steps.length > 0 && (
-                    <ol className="mt-2 list-decimal pl-6">
-                      {e.solution_steps.map((s, si) => <li key={si}><MathText text={s} /></li>)}
-                    </ol>
-                  )}
-                  {e.back && <p className="mt-2 font-medium">Respuesta: <MathText text={e.back} /></p>}
-                </details>
-                <SourceNote source={e.source} />
-              </li>
+              <ExerciseCard key={e.id} item={e} number={i + 1} onHide={() => void hide(e.id)} />
             ))}
           </ol>
           {next && (

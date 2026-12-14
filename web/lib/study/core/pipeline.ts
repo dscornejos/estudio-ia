@@ -5,6 +5,7 @@
  */
 import { LlmError, type JsonRequest, type LlmClient } from "@/lib/llm/types";
 import { dedupeItems } from "./dedupe";
+import { preferencePrompt, type StudyPreferences } from "../preferences";
 import { chooseMethodology, type Domain, type Methodology } from "./methodology";
 import { chunkPages, classificationSample, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
 import {
@@ -38,6 +39,10 @@ export type StudyPlan = {
   rationale: string;
   methodology: Methodology;
   fallback_used: boolean;
+  /** Preferencias del estudiante (opciones cerradas); no cambian la metodología. */
+  preferences?: StudyPreferences | null;
+  /** Temas que el curso ya tiene, para reutilizarlos. */
+  topics?: string[];
 };
 
 export type GenerationStats = {
@@ -140,7 +145,9 @@ const ITEM_RULES =
   "texto exacto de la correcta), 'exercise' (problema con 'solution_steps'), 'open' (respuesta abierta; 'back' es " +
   "la respuesta modelo).\n" +
   "- 'options' vacío salvo en mcq; 'solution_steps' con los pasos cuando aplique, si no vacío.\n" +
-  "- 'format' es el formato pedagógico (p. ej. caso_clinico, problema, completar_hueco, definicion).\n";
+  "- 'format' es el formato pedagógico (p. ej. caso_clinico, problema, completar_hueco, definicion).\n" +
+  "- 'topic' es el tema del ítem dentro de la materia, en 1 a 5 palabras. Si encaja en uno de temas_existentes " +
+  "(en <contexto>), usa ese mismo nombre; agrupa: pocos temas amplios, no uno por ítem.\n";
 
 /**
  * Texto derivado del material por el modelo (materia, temas, estilo de examen): puede arrastrar una
@@ -175,9 +182,9 @@ function generationPrompt(
   if (cards > 0) asks.push(`unas ${cards} flashcards`);
   if (exercises > 0) asks.push(`unos ${exercises} ejercicios de formato ${m.exerciseFormats.join(" o ")}`);
   return (
-    contextBlock({ materia: dataField(plan.subject, 120), nivel: plan.level, ...context }) +
+    contextBlock({ materia: dataField(plan.subject, 120), nivel: plan.level, temas_existentes: dataField((plan.topics ?? []).join("; "), 1200), ...context }) +
     `Metodología: ${m.name} (${m.techniques.join(", ")}).\n` +
-    `Genera ${asks.join(" y ")} a partir SOLO de estas páginas.\n${extra}${ITEM_RULES}\n${body}`
+    `Genera ${asks.join(" y ")} a partir SOLO de estas páginas.\n${preferencePrompt(plan.preferences)}${extra}${ITEM_RULES}\n${body}`
   );
 }
 
@@ -188,7 +195,7 @@ function toRaw(data: unknown): RawItem[] {
 }
 
 /** Errores que no se arreglan con otro bloque: cortan toda la generación. llm_bad_request no está: afecta a un bloque. */
-const FATAL = new Set(["llm_auth", "llm_rate_limited", "llm_budget_exceeded", "llm_unavailable"]);
+const FATAL = new Set(["llm_auth", "llm_quota_day", "llm_rate_limited", "llm_budget_exceeded", "llm_unavailable"]);
 
 async function mapPool<T, R>(xs: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(xs.length);

@@ -326,3 +326,28 @@ do $$ begin
   assert (select count(*) from public.study_plans where owner_id = '55555555-5555-5555-5555-555555555555') = 0, 'quedaron planes';
   assert (select count(*) from public.jobs where course_id = current_setting('test.cd')::uuid) = 0, 'quedaron trabajos';
 end $$;
+
+-- test_study_preferences: cada cuenta lee y escribe solo las suyas, y solo con opciones cerradas.
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false); end $$;
+insert into public.study_preferences (difficulty, daily_cards) values ('avanzado', 20);
+do $$ begin
+  begin
+    update public.study_preferences set focus = 'texto libre';
+    raise exception 'aceptó un enfoque desconocido';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.study_preferences (owner_id) values ('44444444-4444-4444-4444-444444444444');
+    raise exception 'escribió preferencias de otra cuenta';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.courses (name) values ('Curso con examen');
+  update public.courses set exam_date = '2027-01-15' where name = 'Curso con examen';
+  if not found then raise exception 'no pudo guardar su fecha de examen'; end if;
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false); end $$;
+do $$ begin
+  if exists (select 1 from public.study_preferences) then raise exception 'leyó preferencias ajenas'; end if;
+end $$;
+reset role;

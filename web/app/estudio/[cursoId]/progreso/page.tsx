@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState, ProgressBar, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
-import { courseProgress } from "@/lib/study/queries";
+import { NextSteps } from "@/components/study/next-steps";
+import { courseProgress, courseSuggestions } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 
 export const metadata: Metadata = { title: "Progreso · Estudiora" };
@@ -17,18 +17,18 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
   const sb = await sessionOrRedirect();
   const p = await courseProgress(sb, cursoId);
   if ("error" in p) return <EmptyState title="No pudimos cargar tu progreso">Recarga la página en un momento.</EmptyState>;
+  const steps = await courseSuggestions(sb, cursoId, p);
   if (p.totals.cards === 0 && p.topics.length === 0) {
     return (
-      <EmptyState
-        title="Aún no hay progreso"
-        action={<Link href={`/estudio/${cursoId}/flashcards`} className="underline underline-offset-2">Ir a flashcards para generar tarjetas</Link>}
-      >
-        Tu dominio por tema aparecerá cuando repases tarjetas o hagas un simulacro.
-      </EmptyState>
+      <div className="flex flex-col gap-6">
+        <NextSteps courseId={cursoId} steps={steps} />
+        <EmptyState title="Aún no hay progreso">Tu dominio por tema aparecerá cuando repases tarjetas o hagas un simulacro.</EmptyState>
+      </div>
     );
   }
   return (
     <div className="flex flex-col gap-8">
+      <NextSteps courseId={cursoId} steps={steps} />
       <p>
         {p.totals.cards} tarjetas · {p.totals.mastered} dominadas · {p.totals.due} para repasar hoy
       </p>

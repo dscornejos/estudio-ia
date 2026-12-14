@@ -12,8 +12,9 @@ export const updateCourseSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     subject_area: z.string().trim().min(1).max(60).nullable().optional(),
+    exam_date: z.iso.date().nullable().optional(),
   })
-  .refine((v) => v.name !== undefined || v.subject_area !== undefined, { message: "nada que cambiar" });
+  .refine((v) => v.name !== undefined || v.subject_area !== undefined || v.exam_date !== undefined, { message: "nada que cambiar" });
 
 /** Reserva de subida (REQ-010..012, 030). El tamaño real se vuelve a comprobar en el worker. */
 export const createUploadSchema = z

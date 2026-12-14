@@ -38,6 +38,7 @@ export interface LlmClient {
 export type LlmErrorCode =
   | "llm_auth"
   | "llm_rate_limited"
+  | "llm_quota_day"
   | "llm_refusal"
   | "llm_truncated"
   | "llm_bad_output"
