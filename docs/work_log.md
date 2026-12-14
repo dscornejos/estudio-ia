@@ -50,3 +50,9 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: 68 tests unitarios con modelo simulado (`FakeLlm`), typecheck, lint; tests SQL en Postgres 16 (cuentas + llm_usage) y reversión/reaplicación. Revisión independiente (rol reviewer, contexto limpio): 12 hallazgos (4 medios), todos aplicados con test.
 - No verificado: llamadas reales al modelo (no hay API key en el entorno); calidad pedagógica de la salida; forma exacta de `usage.iterations` con fallback (tomada de los tipos del SDK 1.20).
 - Riesgos residuales: el tope de gasto no es atómico (puede pasarse por unas pocas llamadas en paralelo); cuotas reales por cuenta y precio por modelo pendientes de P-011.
+
+## 2026-12-14 — integración de hilos paralelos
+
+- Convenciones comunes enviadas a los hilos de material, IA y pantallas (tablas, RLS, migraciones, tests SQL, API, logs).
+- `docs/guia-probar-supabase.md` + `web/scripts/env-local.sh`; redirección `http://127.0.0.1:3000/auth/confirm` permitida en la config local.
+- Tracker: responsables por hilo y orden de fusión.
