@@ -79,3 +79,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Prueba en la laptop de Diego (hilo integrador): subida, texto por página, descarga, búsqueda, escaneo con aviso de OCR, .exe renombrado, > 50 MB, declaración de derechos y borrado pasan; EICAR no se probó (lo bloqueó el antivirus del equipo).
 - Arreglos: `search_chunks` devuelve `match_page` (primera página del trozo cuyo texto contiene la consulta) y la búsqueda enlaza a esa página; `connection()` antes de leer la sesión en `/materias` (aviso de `Date.now()` con Cache Components).
 - Verificado: tests SQL (incluye página exacta), reversión, 131 tests, lint, tipos, build y `next dev` sin avisos en las tres pantallas.
+
+## 2026-12-14 — FU-06: guardar lo que genera la IA
+
+- Migración `20261214080000_estudio`: `study_plans`, `study_items` (con trozo, archivo, página y cita; al borrar el archivo queda `source_deleted`), `reviews` + vista `card_schedule`, `mock_exams`/`mock_questions`/`mock_attempts` con `submit_attempt()` (corrige opción múltiple; la nota no la escribe el estudiante), y `jobs` con tipos de generación, `params`, `result` y `enqueue_generation()` (valida rangos, idempotente, 409 sin material).
+- `web/lib/generation/`: `runGenerationJob` (plan → flashcards, ejercicios o simulacro con el núcleo de FU-04; la cita se resuelve a su trozo; sin trozo no hay ítem), puerto Supabase con la clave de servicio filtrando por dueño, `OwnerUsageSink` (tope mensual por cuenta desde el worker). El worker despacha por tipo; sin `ANTHROPIC_API_KEY` la generación falla con `llm_not_configured` y la ingesta sigue.
+- API: `POST /api/courses/{id}/{plan,flashcards,exercises,mocks}` → 202 `{job_id}` (422, 409, 429 por tope), `GET/PATCH /api/courses/{id}/plan`, `GET /api/courses/{id}/items`, `GET /api/mocks/{id}` (sin respuestas), `GET /api/jobs/{id}` con `result`.
+- Decisiones: generación en el worker y no en la petición, porque tarda minutos; el plan corregido por el estudiante manda en las generaciones siguientes; la metodología siempre sale de la tabla determinista; el worker corre con `--conditions=react-server`, porque la pasarela LLM importa `server-only`.
+- Verificado: tests SQL (nuevo `study.test.sql`), reversión y reaplicación, 145 tests unitarios, lint, typecheck y build.
+- No verificado: generación con el modelo real, porque no hay API key en el entorno; el worker contra Supabase real con trabajos de generación.

@@ -1,0 +1,222 @@
+/**
+ * Puerto de generación sobre Supabase con la clave de servicio (solo el worker). Como la clave
+ * salta RLS, cada consulta filtra por owner_id y course_id del trabajo.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { UsageSink } from "../llm/metered";
+import { LlmError, type LlmUsage } from "../llm/types";
+import { toCoreKind, type UploadKind } from "../material/kinds";
+import type { StudyPlan } from "../study/core/pipeline";
+import type { GenerationJob, GenerationPort, ItemRow, JobResult, MaterialPage, SavedPlan } from "./run";
+
+const PAGE_SIZE = 1000;
+
+/** Lee todas las filas de una consulta paginada (PostgREST devuelve como máximo 1000). */
+async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await query(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error("db_error");
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) return out;
+  }
+}
+
+export function generationPort(db: SupabaseClient): GenerationPort {
+  return {
+    async loadPages(ownerId, courseId, topicId) {
+      const { data: uploads, error } = await db
+        .from("uploads")
+        .select("id, kind")
+        .eq("owner_id", ownerId)
+        .eq("course_id", courseId)
+        .eq("status", "listo");
+      if (error) throw new Error("db_error");
+      if (!uploads?.length) return [];
+      const ids = uploads.map((u) => u.id as string);
+      const kinds = new Map(uploads.map((u) => [u.id as string, toCoreKind(u.kind as UploadKind)]));
+
+      const chunks = await all<{ id: string; upload_id: string; page_start: number; page_end: number; topic_id: string | null }>(
+        (from, to) =>
+          db
+            .from("chunks")
+            .select("id, upload_id, page_start, page_end, topic_id")
+            .eq("owner_id", ownerId)
+            .in("upload_id", ids)
+            .order("upload_id")
+            .order("chunk_index")
+            .range(from, to),
+      );
+      const texts = await all<{ upload_id: string; page: number; content: string }>((from, to) =>
+        db
+          .from("upload_texts")
+          .select("upload_id, page, content")
+          .eq("owner_id", ownerId)
+          .in("upload_id", ids)
+          .order("upload_id")
+          .order("page")
+          .range(from, to),
+      );
+
+      const pages: MaterialPage[] = [];
+      for (const t of texts) {
+        const covering = chunks.filter((c) => c.upload_id === t.upload_id && c.page_start <= t.page && t.page <= c.page_end);
+        if (topicId && !covering.some((c) => c.topic_id === topicId)) continue;
+        pages.push({
+          sourceId: t.upload_id,
+          kind: kinds.get(t.upload_id) ?? "notes",
+          page: t.page,
+          text: t.content,
+          chunks: covering.map((c) => ({ id: c.id, page_start: c.page_start, page_end: c.page_end })),
+        });
+      }
+      return pages;
+    },
+
+    async latestPlan(ownerId, courseId): Promise<SavedPlan | null> {
+      const { data, error } = await db
+        .from("study_plans")
+        .select("subject, domain, level, confidence, rationale")
+        .eq("owner_id", ownerId)
+        .eq("course_id", courseId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error("db_error");
+      return data ? { ...data, confidence: Number(data.confidence) } : null;
+    },
+
+    async savePlan(job: GenerationJob, plan: StudyPlan, model: string) {
+      const { data, error } = await db
+        .from("study_plans")
+        .insert({
+          owner_id: job.owner_id,
+          course_id: job.course_id,
+          subject: plan.subject.slice(0, 200) || "Materia",
+          domain: plan.domain,
+          level: plan.level.slice(0, 60),
+          methodology_id: plan.methodology.id,
+          methods: {
+            name: plan.methodology.name,
+            techniques: plan.methodology.techniques,
+            why: plan.methodology.why,
+            flashcard_share: plan.methodology.flashcardShare,
+            exercise_formats: plan.methodology.exerciseFormats,
+          },
+          rationale: plan.rationale.slice(0, 2000),
+          confidence: Math.round(Math.min(1, Math.max(0, plan.confidence)) * 100) / 100,
+          fallback_used: plan.fallback_used,
+          model: model.slice(0, 100),
+        })
+        .select("id")
+        .single();
+      if (error || !data) throw new Error("db_error");
+      // La materia toma el dominio detectado si el estudiante aún no eligió uno.
+      await db
+        .from("courses")
+        .update({ subject_area: plan.domain })
+        .eq("id", job.course_id)
+        .eq("owner_id", job.owner_id)
+        .is("subject_area", null);
+      return data.id as string;
+    },
+
+    async saveItems(job: GenerationJob, items: ItemRow[], model: string) {
+      const { data, error } = await db
+        .from("study_items")
+        .insert(items.map((it) => ({ ...it, owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, model: model.slice(0, 100) })))
+        .select("id");
+      if (error || !data) throw new Error("db_error");
+      return data.map((r) => r.id as string);
+    },
+
+    async saveMock(job, mock, itemIds) {
+      const { data, error } = await db
+        .from("mock_exams")
+        .insert({ owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, ...mock })
+        .select("id")
+        .single();
+      if (error || !data) throw new Error("db_error");
+      const { error: qErr } = await db.from("mock_questions").insert(
+        itemIds.map((id, i) => ({ mock_exam_id: data.id, position: i + 1, owner_id: job.owner_id, study_item_id: id })),
+      );
+      if (qErr) {
+        await db.from("mock_exams").delete().eq("id", data.id);
+        throw new Error("db_error");
+      }
+      return data.id as string;
+    },
+
+    async countMocks(ownerId, courseId) {
+      const { count } = await db
+        .from("mock_exams")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", ownerId)
+        .eq("course_id", courseId);
+      return count ?? 0;
+    },
+
+    async finish(jobId: string, resultRef: string | null, result: JobResult) {
+      await db
+        .from("jobs")
+        .update({ status: "hecho", progress: 100, result_ref: resultRef, result, last_error_code: null, locked_at: null, updated_at: new Date().toISOString() })
+        .eq("id", jobId);
+    },
+
+    async fail(jobId: string, errorCode: string, retryInSeconds: number | null) {
+      const code = /^[a-z_]{1,40}$/.test(errorCode) ? errorCode : "generation_failed";
+      await db
+        .from("jobs")
+        .update(
+          retryInSeconds === null
+            ? { status: "error", last_error_code: code, locked_at: null, updated_at: new Date().toISOString() }
+            : {
+                status: "pendiente",
+                last_error_code: code,
+                locked_at: null,
+                run_after: new Date(Date.now() + retryInSeconds * 1000).toISOString(),
+                updated_at: new Date().toISOString(),
+              },
+        )
+        .eq("id", jobId);
+    },
+  };
+}
+
+/**
+ * Consumo de tokens de una cuenta, escrito por el worker (la clave de servicio no tiene auth.uid(),
+ * así que owner_id va explícito). Mismo tope mensual que SupabaseUsageSink.
+ */
+export class OwnerUsageSink implements UsageSink {
+  constructor(
+    private readonly db: SupabaseClient,
+    private readonly ownerId: string,
+  ) {}
+
+  async record(u: LlmUsage): Promise<void> {
+    const { error } = await this.db.from("llm_usage").insert({
+      owner_id: this.ownerId,
+      purpose: u.purpose,
+      model: u.model,
+      input_tokens: u.input_tokens,
+      output_tokens: u.output_tokens,
+    });
+    if (error) throw new LlmError("llm_unavailable", "No se pudo registrar el consumo de tokens.");
+  }
+
+  async tokensThisMonth(): Promise<number> {
+    const start = new Date();
+    const monthStart = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1)).toISOString();
+    const rows = await all<{ input_tokens: number; output_tokens: number }>((from, to) =>
+      this.db
+        .from("llm_usage")
+        .select("input_tokens, output_tokens")
+        .eq("owner_id", this.ownerId)
+        .gte("at", monthStart)
+        .range(from, to),
+    ).catch(() => {
+      throw new LlmError("llm_unavailable", "No se pudo leer el consumo de tokens.");
+    });
+    return rows.reduce((s, r) => s + r.input_tokens + r.output_tokens, 0);
+  }
+}

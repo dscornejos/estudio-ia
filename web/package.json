@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "db": "supabase",
-    "worker": "tsx worker/ingest.ts"
+    "worker": "tsx --conditions=react-server worker/ingest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
