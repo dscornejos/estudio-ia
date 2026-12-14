@@ -36,3 +36,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: tests SQL en Postgres 16 (14 bloques: alta, menor sin rastro, RLS 404, rol no editable, consentimientos, auditoría inmutable, concesiones, límite por par y global, operador con aal2, cascada); reversión y reaplicación; 18 tests unitarios; lint, tipos y build; humo con Playwright (validación, menor de 16 sin llamar al proveedor, servicio caído, /cuenta sin sesión → /entrar, enlace inválido, redirección abierta bloqueada).
 - No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
+
+## 2026-12-14 — FU-03 subida e ingesta de material
+
+- Migración `20261214040000_material.sql` (+ reversión): `courses`, `topics`, `uploads`, `upload_texts` por página, `chunks` con FTS en español, `jobs`; buckets privados `material-staging` y `material`; `create_upload` (cuota de 1 GB atómica), `mark_uploaded`, `claim_job`, `search_chunks`, `my_storage`. Sin delete directo del estudiante (lo hace la API con el almacenamiento).
+- Subida en 3 pasos con URL firmada a staging; worker `npm run worker`: tamaño real, duplicados por cuenta, ClamAV/EICAR, extracción aislada (PDF, DOCX, PPTX, TXT, MD, PNG, JPG), troceo con páginas, promoción, reintentos y limpieza. API de materias, archivos, texto, descarga, búsqueda y trabajos; pantallas `/materias`.
+- Verificado: 71 tests unitarios, tests SQL en Postgres 16 (cuota, 404 entre cuentas, operador sin acceso, cascada, dedup, reserva vencida, temas ajenos), reversión, lint, tipos y build. Revisión independiente: 3 altos, 3 medios y 3 bajos, todos corregidos (delete directo, reserva tardía, NUL, staging huérfano, clamd, duplicado tras fallo).
+- No verificado: contra Supabase real (sin Docker): subida firmada, `move` entre buckets y descarga firmada; ClamAV real; OCR (planificado en `design_docs/ingesta.md`).
+- Límite por archivo: 50 MB mientras Supabase esté en plan gratuito (decisión de Diego, 2026-12-14); 100 MB al pasar a Pro.
+- Riesgos residuales: el modelo de permisos de Node no funciona con tsx en el hijo, el aislamiento de red del extractor debe darlo el despliegue.

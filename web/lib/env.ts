@@ -12,6 +12,8 @@ const serverEnvSchema = z.object({
   SITE_URL: z.url(),
   /** Secreto para resumir las claves del límite de intentos (REQ-005). */
   LOGIN_THROTTLE_SECRET: z.string().min(32),
+  /** Clave secreta de Supabase: solo servidor y worker (URL firmadas del almacenamiento privado, ingesta). */
+  SUPABASE_SECRET_KEY: z.string().min(1),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

@@ -34,10 +34,10 @@ stack. Nada se construye hasta que Diego apruebe esta spec (revisión humana obl
 | TASK-024 | FU-02 | Recuperación y cambio de contraseña y correo, invalidación de sesiones, CSRF, segundo factor de operador | 007, 008 | `test_reset_token_single_use`, `test_sessions_revoked_on_change`, `test_csrf_required`, `test_operator_requires_mfa` | parcial (falta UI de cambio de correo; CSRF por verificación de origen del framework) |
 | TASK-005 | FU-02 | `audit_log` de solo inserción, eventos auditados y seudonimización al borrar cuenta | 048, 042 | `test_audit_events`, `test_audit_pseudonymized_on_delete` | hecho (estudio-ia FU-02) |
 | TASK-006 | FU-02 | Logs estructurados sin contenido ni correo | 045 | `test_logs_have_no_content` | hecho (estudio-ia FU-02) |
-| TASK-007 | DU-01 | Subida con validación por contenido, tamaño, cuota, `kind` y materia | 010, 011, 012 | `test_upload_rejects_disguised_exe`, `test_upload_size_and_quota`, `test_upload_requires_kind` | pendiente |
-| TASK-008 | DU-01 | Almacenamiento privado cifrado y URL firmada de descarga | 013, 015 | `test_signed_url_expires`, `test_no_cross_account_dedup` | pendiente |
-| TASK-009 | DU-01 | Pipeline: staging → antimalware → extracción aislada → troceo → embeddings → promoción | 011, 014, 018 | `test_eicar_quarantined`, `test_pipeline_happy_path`, `test_extractor_resource_limits` | pendiente |
-| TASK-010 | DU-01 | Borrado de archivo en cascada, citas quitadas y marca en lo generado | 016 | `test_delete_upload_cascades`, `test_generated_quotes_stripped` | pendiente |
+| TASK-007 | DU-01 | Subida con validación por contenido, tamaño, cuota, `kind` y materia | 010, 011, 012 | `test_upload_rejects_disguised_exe`, `test_upload_size_and_quota`, `test_upload_requires_kind` | hecho (estudio-ia FU-03) |
+| TASK-008 | DU-01 | Almacenamiento privado cifrado y URL firmada de descarga | 013, 015 | `test_signed_url_expires`, `test_no_cross_account_dedup` | parcial (dedup probado; caducidad de URL la da el proveedor, sin test propio) |
+| TASK-009 | DU-01 | Pipeline: staging → antimalware → extracción aislada → troceo → embeddings → promoción | 011, 014, 018 | `test_eicar_quarantined`, `test_pipeline_happy_path`, `test_extractor_resource_limits` | hecho (estudio-ia FU-03; embeddings con P-014) |
+| TASK-010 | DU-01 | Borrado de archivo en cascada, citas quitadas y marca en lo generado | 016 | `test_delete_upload_cascades`, `test_generated_quotes_stripped` | parcial (cascada hecha; citas en lo generado cuando exista study_items) |
 | TASK-011 | DU-01 | Lista cerrada `health_subjects` y aviso de datos de pacientes | 017 | E2E `upload_health_warning` | pendiente |
 | TASK-012 | DU-02 | Corregir perfil y retirar consentimientos opcionales | 043 | `test_withdraw_optional_consent` | pendiente |
 | TASK-013 | DU-02 | Exportación asíncrona (originales + JSON) | 041 | `test_export_covers_inventory` | pendiente |

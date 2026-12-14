@@ -4,7 +4,7 @@ title: Contratos de API — Estudio IA
 description: Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
 tags: [diseño, api]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-14T04:00:00Z }
 ---
 
 # Contratos de API
@@ -28,9 +28,12 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/health` | `{status, service, missing_config[]}` (status: ok o degraded) | 500 | FU-01 |
 | `GET /api/courses` · `POST /api/courses` | `{name, language?}` → curso | 422 | DU-01 |
 | `GET/PATCH/DELETE /api/courses/{id}` | curso; `PATCH {name?, subject_area?}` | 404, 422 | DU-01 |
-| `POST /api/courses/{id}/uploads` | multipart `file, kind, rights_declaration` → 202 `{upload, job_id}` | 413, 415, 422, 429 (cuota) | DU-01 |
+| `POST /api/courses/{id}/uploads` | JSON `{file_name, bytes, kind, rights_accepted}` → 201 `{upload, upload_url}` (URL firmada a staging, 2 h; ver [ingesta.md](ingesta.md)) | 404, 413, 422, 429 (cuota) | FU-03 |
+| `POST /api/uploads/{id}/complete` | tras el `PUT` del archivo → 202 `{upload, job_id}`; el tipo por contenido (antes 415) se informa como `error_code = unsupported_type` | 404, 409, 410 (reserva vencida) | FU-03 |
 | `GET /api/courses/{id}/uploads` · `GET /api/uploads/{id}` | estado, `error_code`, páginas | 404 | DU-01 |
-| `GET /api/uploads/{id}/text` | texto extraído por página | 404, 409 (aún procesando) | DU-01 |
+| `GET /api/uploads/{id}/text?page=N` | `{pages: [{page, content, source}], total_pages}` | 404, 409 (aún procesando) | FU-03 |
+| `GET /api/uploads/{id}/download` | `{url, expires_in: 300}` URL firmada (REQ-013) | 404, 409 | FU-03 |
+| `GET /api/courses/{id}/search?q=` | `{results: [{chunk_id, upload_id, file_name, page_start, page_end, snippet, snippet_parts}]}` | 404, 422 | FU-03 |
 | `DELETE /api/uploads/{id}` | 204 | 404 | DU-01 |
 | `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera plan | 409 (sin material), 429 | DU-02 |
 | `GET /api/courses/{id}/plan` · `PATCH` | `{subject_profile, methods[], rationale}` | 404, 422 | DU-02 |
