@@ -12,7 +12,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | ID | Type | Unit | Milestone | Status |
 |----|------|------|-----------|--------|
 | FU-01 | FU | Scaffolding + CI | M1 Base | done |
-| FU-02 | FU | Cuentas y aislamiento | M1 Base | pending |
+| FU-02 | FU | Cuentas y aislamiento | M1 Base | review |
 | FU-03 | FU | Datos e ingesta | M1 Base | pending |
 | FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | pending |
 | FU-05 | FU | Superficie agéntica base | M1 Base | pending |

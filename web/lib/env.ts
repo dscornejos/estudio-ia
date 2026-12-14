@@ -8,6 +8,10 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   ANTHROPIC_API_KEY: z.string().min(1),
+  /** URL pública de la app; base de los enlaces de correo (no se confía en la cabecera Host). */
+  SITE_URL: z.url(),
+  /** Secreto para resumir las claves del límite de intentos (REQ-005). */
+  LOGIN_THROTTLE_SECRET: z.string().min(32),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

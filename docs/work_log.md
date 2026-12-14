@@ -26,3 +26,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, typecheck, 7 tests, build y `npm start` → `/api/health` responde `degraded` con lo que falta; ruta inexistente 404; `./abm check` 15/15; markdownlint 0 errores.
 - Hallazgos: la CLI de Supabase intenta enviar telemetría a un host externo (bloqueado aquí); `scripts/tests` tenía 1 fallo heredado de la plantilla ABM (`ProfileFilter` asumía `active_profile: null`); corregido.
 - Riesgos residuales: Supabase local no se probó (requiere descargar imágenes de Docker); auth y migraciones van en FU-02/FU-03.
+
+## 2026-12-14 — FU-02 cuentas y aislamiento (SDD)
+
+- Spec aprobada por Diego (PR #1 de APP_Builder_MAC fusionado); copia final en `docs/spec/cuentas-archivos/`.
+- Migración `web/supabase/migrations/20261214030000_cuentas.sql` (+ reversión): `profiles`, `consents` (historial) y vista `current_consents`, `support_grants` (72 h, revocable), `audit_log` de solo inserción con `audit()`, `is_operator()` con segundo factor, alta por trigger que exige edad 16+ y términos, límite de intentos `login_retry_after`/`login_failed` con claves HMAC.
+- Web: registro, entrar, recuperar, cambiar contraseña (cierra otras sesiones), confirmar enlace, Mi cuenta (nombre y consentimiento opcional), salir, páginas legales en borrador; proxy de sesión; logs con lista blanca de campos.
+- Config de identidad: confirmación de correo obligatoria, contraseña ≥ 10 con letras y números, cambio seguro de contraseña, enlaces de 30 min, TOTP habilitado.
+- Verificado: tests SQL en Postgres 16 (14 bloques: alta, menor sin rastro, RLS 404, rol no editable, consentimientos, auditoría inmutable, concesiones, límite por par y global, operador con aal2, cascada); reversión y reaplicación; 18 tests unitarios; lint, tipos y build; humo con Playwright (validación, menor de 16 sin llamar al proveedor, servicio caído, /cuenta sin sesión → /entrar, enlace inválido, redirección abierta bloqueada).
+- No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
+- Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
