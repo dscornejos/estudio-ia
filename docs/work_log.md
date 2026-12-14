@@ -50,6 +50,7 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: 68 tests unitarios con modelo simulado (`FakeLlm`), typecheck, lint; tests SQL en Postgres 16 (cuentas + llm_usage) y reversión/reaplicación. Revisión independiente (rol reviewer, contexto limpio): 12 hallazgos (4 medios), todos aplicados con test.
 - No verificado: llamadas reales al modelo (no hay API key en el entorno); calidad pedagógica de la salida; forma exacta de `usage.iterations` con fallback (tomada de los tipos del SDK 1.20).
 - Riesgos residuales: el tope de gasto no es atómico (puede pasarse por unas pocas llamadas en paralelo); cuotas reales por cuenta y precio por modelo pendientes de P-011.
+
 ## 2026-12-14 — FU-03 subida e ingesta de material
 
 - Migración `20261214040000_material.sql` (+ reversión): `courses`, `topics`, `uploads`, `upload_texts` por página, `chunks` con FTS en español, `jobs`; buckets privados `material-staging` y `material`; `create_upload` (cuota de 1 GB atómica), `mark_uploaded`, `claim_job`, `search_chunks`, `my_storage`. Sin delete directo del estudiante (lo hace la API con el almacenamiento).
