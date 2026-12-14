@@ -173,3 +173,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Menores: 404 en simulacros de una materia ajena, errores de base de datos al iniciar un intento, fecha en hora de Lima, aviso si falla el conteo de repasos, KaTeX en las tarjetas y un solo mapa de mensajes de error de generación.
 - Verificado: SQL (4 archivos, con pruebas nuevas de plazo y bloqueo; rollback y reaplicación), typecheck, lint, 167 pruebas, build.
 - No verificado: contra Supabase real y modelo real; la UI del simulacro no se probó en navegador.
+
+## 2026-12-14 — Proveedor Gemini en la pasarela LLM
+
+- Diego pidió probar la generación con Gemini de Google en su nivel gratuito, en vez de con una API key de Claude.
+- `web/lib/llm/gemini.ts` usa el SDK oficial `@google/genai` 3.9.0: JSON con esquema (`responseJsonSchema`), `thinkingLevel` en modelos 3.x y posteriores, y reintentos ante 429 y 5xx. Los tokens de razonamiento cuentan para el tope mensual.
+- `web/lib/llm/provider.ts` (`createLlm`) elige el proveedor según `LLM_PROVIDER` (Claude por defecto); el worker lo usa. `checkServerEnv` exige la clave del proveedor elegido.
+- Claude sigue disponible sin cambios.
+- Pendiente P-051: el nivel gratuito de Gemini puede usar los datos enviados, así que solo sirve para desarrollo con material propio.
+- Verificado: pruebas unitarias con un cliente simulado (pedido, reintentos, errores, rechazos), typecheck, lint y build.
+- No verificado: llamada real a Gemini, porque no hay clave en el entorno. La prueba se hará en la laptop de Diego.

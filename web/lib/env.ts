@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { llmProvider, PROVIDER_KEY } from "./llm/models";
 
 /**
  * Configuración del servidor. Solo se informan nombres de variables ausentes,
@@ -16,7 +17,10 @@ const authEnvSchema = z.object({
 
 /** Configuración completa del servidor: cuentas + IA + material. */
 const serverEnvSchema = authEnvSchema.extend({
-  ANTHROPIC_API_KEY: z.string().min(1),
+  /** anthropic (por defecto) o gemini; la clave exigida depende de él (ver checkServerEnv). */
+  LLM_PROVIDER: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
   /** Clave secreta de Supabase: solo servidor y worker (URL firmadas del almacenamiento privado, ingesta). */
   SUPABASE_SECRET_KEY: z.string().min(1),
 });
@@ -37,7 +41,11 @@ function check<T>(schema: z.ZodType<T>, env: Record<string, string | undefined>)
 
 /** Configuración completa (salud del servicio, núcleo IA). */
 export function checkServerEnv(env: Record<string, string | undefined> = process.env): EnvCheck<ServerEnv> {
-  return check(serverEnvSchema, env);
+  const base = check(serverEnvSchema, env);
+  const key = PROVIDER_KEY[llmProvider(env)];
+  if (env[key]) return base;
+  const missing = [...new Set([...(base.ok ? [] : base.missing), key])].sort();
+  return { ok: false, missing };
 }
 
 /** Solo lo que necesitan las cuentas: sin clave de IA siguen funcionando. */

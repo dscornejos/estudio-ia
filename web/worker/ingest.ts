@@ -1,7 +1,8 @@
 /**
  * Worker de ingesta (FU-03) y de generación con IA (FU-06). Proceso Node aparte de Next: `npm run worker`.
- * La generación necesita además ANTHROPIC_API_KEY; sin ella los trabajos de generación terminan con
- * error llm_not_configured y la ingesta sigue funcionando.
+ * La generación necesita además la clave del proveedor LLM (LLM_PROVIDER: anthropic → ANTHROPIC_API_KEY,
+ * gemini → GEMINI_API_KEY); sin ella los trabajos de generación terminan con error llm_not_configured
+ * y la ingesta sigue funcionando.
  * Toma trabajos de public.jobs con claim_job() (FOR UPDATE SKIP LOCKED), así que se pueden
  * correr varias réplicas. Necesita NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SECRET_KEY; en producción
  * también CLAMAV_HOST y CLAMAV_REQUIRED=true, y debe correr en un contenedor sin red de salida salvo
@@ -15,9 +16,9 @@ import { supabasePort } from "../lib/ingest/supabase-port";
 import { log } from "../lib/log";
 import { runGenerationJob, type GenerationJob } from "../lib/generation/run";
 import { generationPort, OwnerUsageSink } from "../lib/generation/supabase-port";
-import { AnthropicLlm } from "../lib/llm/anthropic";
 import { metered } from "../lib/llm/metered";
 import { modelRoles } from "../lib/llm/models";
+import { createLlm } from "../lib/llm/provider";
 
 const IDLE_MS = 2000;
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
@@ -32,7 +33,7 @@ async function main() {
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const port = supabasePort(db);
   const genPort = generationPort(db);
-  const llmBase = process.env.ANTHROPIC_API_KEY ? new AnthropicLlm() : null;
+  const llmBase = createLlm();
   const model = modelRoles().generation;
   const scan = scanConfigFromEnv();
   let stopping = false;

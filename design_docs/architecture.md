@@ -40,6 +40,7 @@ flowchart LR
 ## Decisiones
 
 - **Modelo:** `claude-opus-5-5` para ambos roles por defecto, configurable por entorno (`LLM_GENERATION_MODEL`, `LLM_PLANNING_MODEL`). Pasar a un modelo más barato para generar lo decide Diego (P-011).
+- **Proveedor:** `LLM_PROVIDER=gemini` cambia a Gemini (`@google/genai` 3.9.0, verificado en npm el 2026-12-14) con `GEMINI_API_KEY` y `gemini-3.5-flash` por defecto, que tiene nivel gratuito. Diego lo pidió el 2026-12-14 para probar sin pagar. En el nivel gratuito Google puede usar lo enviado para mejorar sus productos, así que solo sirve para desarrollo con material propio; con material de usuarios hace falta el nivel de pago o Claude (P-051). El cliente reintenta 429 y 5xx tres veces (10, 30 y 60 s) antes de devolver `llm_rate_limited`.
 - **Embeddings:** el proveedor LLM elegido no ofrece embeddings; el MVP arranca con búsqueda de texto completo y deja la columna `embedding` lista (P-014).
 - **Fuentes tipográficas del sistema**, sin cargar fuentes de terceros (privacidad y build sin red).
 - **Cache Components activado** (por defecto en la plantilla de Next 16): rutas dinámicas usan `connection()` o APIs de request.
