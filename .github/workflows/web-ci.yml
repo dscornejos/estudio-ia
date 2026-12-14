@@ -1,10 +1,17 @@
 # CI de la app web (web/): lint, tipos, tests y build.
+# Ahorro de minutos: solo en pull requests que tocan web/ o este archivo; cancela la ejecución anterior.
 name: Web CI
 on:
-  push:
   pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/web-ci.yml"
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: web-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
