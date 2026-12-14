@@ -79,6 +79,7 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Prueba en la laptop de Diego (hilo integrador): subida, texto por página, descarga, búsqueda, escaneo con aviso de OCR, .exe renombrado, > 50 MB, declaración de derechos y borrado pasan; EICAR no se probó (lo bloqueó el antivirus del equipo).
 - Arreglos: `search_chunks` devuelve `match_page` (primera página del trozo cuyo texto contiene la consulta) y la búsqueda enlaza a esa página; `connection()` antes de leer la sesión en `/materias` (aviso de `Date.now()` con Cache Components).
 - Verificado: tests SQL (incluye página exacta), reversión, 131 tests, lint, tipos, build y `next dev` sin avisos en las tres pantallas.
+
 ## 2026-12-14 — FU-05 superficie agéntica
 
 - `ops/mcp_server.py`: cliente MCP/CLI (stdlib) sobre la API HTTP: `status`, `list_courses`, `list_uploads`, `search_material` (lectura) y `create_course` (escritura, dry_run por defecto). Autenticación con la cookie de sesión de la propia persona (`ESTUDIO_SESSION_COOKIE`, solo entorno); mismo alcance que ella por RLS.

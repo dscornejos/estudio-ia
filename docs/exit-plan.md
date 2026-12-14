@@ -4,7 +4,7 @@ title: Plan de salida por proveedor
 description: Cómo mover Estudio IA fuera de cada proveedor sin reescribir la lógica.
 status: draft
 generated: { by: claude-code/web, at: 2026-12-14T04:12:00Z }
-stale_after: 2027-03-14
+stale_after: 2027-03-14T00:00:00Z
 ---
 
 # Plan de salida
