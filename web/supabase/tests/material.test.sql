@@ -144,6 +144,11 @@ do $$ begin
     'la búsqueda no encontró el trozo';
   assert (select page_end from public.search_chunks(current_setting('test.ca')::uuid, 'pulmon')) = 2,
     'la búsqueda no devuelve las páginas';
+  -- El trozo agrupa las páginas 1-2, pero "pulmones" solo está en la 2 y "corazón" en la 1.
+  assert (select match_page from public.search_chunks(current_setting('test.ca')::uuid, 'pulmones')) = 2,
+    'la búsqueda no apunta a la página exacta';
+  assert (select match_page from public.search_chunks(current_setting('test.ca')::uuid, 'corazón')) = 1,
+    'la búsqueda no apunta a la primera página que coincide';
   assert (select snippet from public.search_chunks(current_setting('test.ca')::uuid, 'pulmones')) like '%' || U&'\E000' || 'pulmones' || U&'\E001' || '%',
     'el fragmento no resalta el término';
   assert (select count(*) from public.search_chunks(current_setting('test.ca')::uuid, 'riñón')) = 0,

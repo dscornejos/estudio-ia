@@ -73,3 +73,9 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: contra Supabase real (sin Docker): subida firmada, `move` entre buckets y descarga firmada; ClamAV real; OCR (planificado en `design_docs/ingesta.md`).
 - Límite por archivo: 50 MB mientras Supabase esté en plan gratuito (decisión de Diego, 2026-12-14); 100 MB al pasar a Pro.
 - Riesgos residuales: el modelo de permisos de Node no funciona con tsx en el hijo, el aislamiento de red del extractor debe darlo el despliegue.
+
+## 2026-12-14 — FU-03 arreglos tras probar con Supabase real
+
+- Prueba en la laptop de Diego (hilo integrador): subida, texto por página, descarga, búsqueda, escaneo con aviso de OCR, .exe renombrado, > 50 MB, declaración de derechos y borrado pasan; EICAR no se probó (lo bloqueó el antivirus del equipo).
+- Arreglos: `search_chunks` devuelve `match_page` (primera página del trozo cuyo texto contiene la consulta) y la búsqueda enlaza a esa página; `connection()` antes de leer la sesión en `/materias` (aviso de `Date.now()` con Cache Components).
+- Verificado: tests SQL (incluye página exacta), reversión, 131 tests, lint, tipos, build y `next dev` sin avisos en las tres pantallas.

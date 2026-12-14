@@ -5,7 +5,7 @@ import { Notice } from "@/components/form";
 import { api } from "./api";
 
 type Part = { text: string; hit: boolean };
-type Result = { chunk_id: string; upload_id: string; file_name: string; page_start: number; page_end: number; snippet: string; snippet_parts: Part[] };
+type Result = { chunk_id: string; upload_id: string; file_name: string; page_start: number; page_end: number; page: number; snippet: string; snippet_parts: Part[] };
 
 function Highlighted({ parts }: { parts: Part[] }) {
   // Partes ya separadas por la API; se construyen nodos React, sin HTML crudo.
@@ -78,10 +78,10 @@ export function SearchPanel({ courseId }: { courseId: string }) {
           {results.map((r) => (
             <li key={r.chunk_id} className="rounded-md border border-zinc-300 p-3 dark:border-zinc-700">
               <p className="text-sm font-medium">
-                <a href={`/materias/${courseId}/archivos/${r.upload_id}?page=${r.page_start}`} className="underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
+                <a href={`/materias/${courseId}/archivos/${r.upload_id}?page=${r.page}`} className="underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
                   {r.file_name}
                 </a>{" "}
-                · {r.page_start === r.page_end ? `página ${r.page_start}` : `páginas ${r.page_start}-${r.page_end}`}
+                · página {r.page}
               </p>
               <p className="mt-1"><Highlighted parts={r.snippet_parts} /></p>
             </li>
