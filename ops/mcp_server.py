@@ -41,16 +41,93 @@ def tool(name, description, properties=None, required=None, mode="read"):
 
 
 # ------------------------------------------------------------------ capacidades del ADS
-@tool("status", "Estado del ADS: versión y salud.")
+# Cliente fino sobre la API HTTP de la app (web/app/api). Mismo permiso que la persona: usa su sesión.
+#   ESTUDIO_API_URL         base de la app (defecto http://127.0.0.1:3000)
+#   ESTUDIO_SESSION_COOKIE  valor del encabezado Cookie de una sesión iniciada (secreto: solo por entorno)
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+class ApiError(Exception):
+    """Error de la API (application/problem+json) o de red; `detail` nunca incluye la cookie."""
+
+
+def api(method, path, body=None, auth=True):
+    base = os.environ.get("ESTUDIO_API_URL", "http://127.0.0.1:3000").rstrip("/")
+    headers = {"accept": "application/json, application/problem+json"}
+    cookie = os.environ.get("ESTUDIO_SESSION_COOKIE", "")
+    if auth:
+        if not cookie:
+            raise ApiError("Falta ESTUDIO_SESSION_COOKIE: exporta la cookie de una sesión iniciada en la app.")
+        headers["cookie"] = cookie
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["content-type"] = "application/json"
+    req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            p = json.loads(e.read().decode())
+            raise ApiError(f"{e.code} {p.get('title', '')}: {p.get('detail', '')}".strip(": ")) from None
+        except ValueError:
+            raise ApiError(f"HTTP {e.code}") from None
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise ApiError(f"No se pudo contactar la app en {base}: {getattr(e, 'reason', e)}") from None
+
+
+def need_uuid(args, key):
+    v = str(args.get(key, ""))
+    if not UUID.match(v):
+        raise ApiError(f"{key} debe ser un UUID")
+    return v
+
+
+@tool("status", "Estado de la app (GET /api/health); sin sesión.")
 def status(args):
-    return {"id": ADS_ID, "status": "ok", "ts": datetime.now(timezone.utc).isoformat()}
+    try:
+        return {"id": ADS_ID, **api("GET", "/api/health", auth=False)}
+    except ApiError as e:
+        return {"id": ADS_ID, "status": "unreachable", "detail": str(e)}
 
 
-# @tool("create_item", "Crea un registro.", {"name": {"type": "string"}}, ["name"], mode="write")
-# def create_item(args):
-#     if args.get("dry_run", True):
-#         return {"would_create": args["name"]}
-#     ...  # lógica real, idempotente
+@tool("list_courses", "Lista las materias de la persona.")
+def list_courses(args):
+    return api("GET", "/api/courses")
+
+
+@tool("list_uploads", "Lista el material subido de una materia y el espacio usado.",
+      {"course_id": {"type": "string", "description": "UUID de la materia"}}, ["course_id"])
+def list_uploads(args):
+    return api("GET", f"/api/courses/{need_uuid(args, 'course_id')}/uploads")
+
+
+@tool("search_material", "Busca texto en el material de una materia; devuelve archivo, página y fragmento.",
+      {"course_id": {"type": "string"}, "q": {"type": "string", "minLength": 2}}, ["course_id", "q"])
+def search_material(args):
+    q = urllib.parse.quote(str(args.get("q", "")))
+    return api("GET", f"/api/courses/{need_uuid(args, 'course_id')}/search?q={q}")
+
+
+@tool("create_course", "Crea una materia (nombre, idioma opcional). dry_run=true por defecto.",
+      {"name": {"type": "string", "maxLength": 120}, "language": {"type": "string", "pattern": "^[a-z]{2}$"}},
+      ["name"], mode="write")
+def create_course(args):
+    name = str(args.get("name", "")).strip()
+    lang = args.get("language")
+    if not name or len(name) > 120 or (lang is not None and not re.match(r"^[a-z]{2}$", str(lang))):
+        raise ApiError("Datos inválidos: name 1-120 caracteres; language de 2 letras minúsculas")
+    body = {"name": name, **({"language": lang} if lang else {})}
+    if args.get("dry_run", True):
+        return {"would_create": body}
+    return api("POST", "/api/courses", body)
 
 
 # ------------------------------------------------------------------ infraestructura

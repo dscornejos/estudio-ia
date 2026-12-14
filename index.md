@@ -16,6 +16,7 @@ okf_version: "0.2"
 * [Cola de pendientes](/docs/_work/PENDIENTES.md) - Decisiones no bloqueantes acumuladas para el humano, cada una con su default ya aplicado.
 * [Matriz de compatibilidad multi-herramienta](/docs/compat-matrix.md) - Cómo consume cada herramienta de IA las instrucciones, reglas, comandos, skills, subagentes, hooks, MCP, ignore, turbo y telemetría.
 * [Registro de decisiones](/docs/decision_log.md) - Decisiones significativas del ADS durante la planificación y la ejecución.
+* [Plan de salida por proveedor](/docs/exit-plan.md) - Cómo mover Estudio IA fuera de cada proveedor sin reescribir la lógica.
 * [Glosario de ABM](/docs/glossary.md) - Definiciones canónicas de ABM; ningún otro archivo redefine estos términos.
 * [Probar cuentas contra un Supabase real](/docs/guia-probar-supabase.md) - Pasos para levantar Supabase en local o en un proyecto de desarrollo y probar registro, inicio de sesión y Mi cuenta de punta a punta.
 * [Manual de ABM](/docs/manual/README.md) - Índice del manual para no programadores y cómo usarlo según lo que necesites hacer.

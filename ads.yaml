@@ -8,9 +8,11 @@ owner: "dscornejos"
 description: "App web donde el estudiante sube notas, libros, sílabos y exámenes pasados; la IA elige la metodología de estudio según la materia y genera flashcards, simulacros y ejercicios citando el material."
 
 capabilities:                               # lo que un agente puede hacer con el ADS
-  - { id: status, description: "Estado del ADS", mode: read, cli: "python3 ops/mcp_server.py --cli status", mcp_tool: status }
-  # - { id: <accion>, description: "<...>", mode: write, mcp_tool: <accion> }
-  # - { id: <borrar-algo>, description: "<...>", mode: destructive, mcp_tool: <borrar_algo> }   # exige hitl_actions
+  - { id: status, description: "Estado de la app", mode: read, cli: "python3 ops/mcp_server.py --cli status", mcp_tool: status }
+  - { id: list_courses, description: "Lista las materias", mode: read, cli: "python3 ops/mcp_server.py --cli list_courses", mcp_tool: list_courses }
+  - { id: list_uploads, description: "Lista el material de una materia", mode: read, cli: "python3 ops/mcp_server.py --cli list_uploads --arg course_id=<uuid>", mcp_tool: list_uploads }
+  - { id: search_material, description: "Busca texto en el material (archivo, página)", mode: read, cli: "python3 ops/mcp_server.py --cli search_material --arg course_id=<uuid> --arg q=<texto>", mcp_tool: search_material }
+  - { id: create_course, description: "Crea una materia", mode: write, cli: "python3 ops/mcp_server.py --cli create_course --arg name=<nombre> --apply", mcp_tool: create_course }
 
 endpoints:
   agents_md: AGENTS.md
@@ -25,8 +27,8 @@ docs:
   okf_index: index.md
   manual: docs/manual/
 
-auth: { type: <none | api-key | oauth2 | mtls>, agent_scopes: [<scope-minimo>] }
-limits: { rate: "<n req/min>", max_payload_kb: 512 }
+auth: { type: session-cookie, agent_scopes: ["sesión de la propia persona (RLS): solo su material"] }   # token de agente dedicado: pendiente
+limits: { rate: "30 req/min (sugerido; la app no lo aplica aún)", max_payload_kb: 512 }
 
 tokens:
   level: N2
@@ -39,11 +41,11 @@ tokens:
     total: { soft: 3000000, hard: 6000000 }
 
 portability:
-  languages: [<lenguaje>]
-  llm_providers: [<proveedor | none>]
-  llm_gateway: "<gateway o none>"
-  clouds: [<nube | on-prem | none>]
-  iac: <herramienta IaC | none>
+  languages: [typescript, python]
+  llm_providers: [anthropic]
+  llm_gateway: "web/lib/llm (pasarela propia)"
+  clouds: [supabase]
+  iac: none
   exit_plan: docs/exit-plan.md
 
 security:
