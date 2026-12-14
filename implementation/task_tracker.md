@@ -17,11 +17,11 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | done |
 | FU-05 | FU | Superficie agéntica base | M1 Base | done |
 | FU-06 | FU | Guardar lo generado: plan, ítems, repasos, simulacros; trabajos de generación en el worker | M1 Base | review |
-| DU-01 | DU | Biblioteca de material | M2 Material y plan | pending |
-| DU-02 | DU | Plan de estudio por materia | M2 Material y plan | pending |
+| DU-01 | DU | Biblioteca de material | M2 Material y plan | done |
+| DU-02 | DU | Plan de estudio por materia | M2 Material y plan | review |
 | DU-03 | DU | Flashcards + repaso espaciado | M3 Práctica | review |
-| DU-04 | DU | Simulacros | M3 Práctica | pending |
-| DU-05 | DU | Ejercicios | M3 Práctica | pending |
+| DU-04 | DU | Simulacros | M3 Práctica | review |
+| DU-05 | DU | Ejercicios | M3 Práctica | review |
 | DU-06 | DU | Progreso | M4 Seguimiento | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)

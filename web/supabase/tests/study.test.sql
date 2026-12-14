@@ -257,6 +257,38 @@ begin
   end;
 end $$;
 
+-- test_submit_attempt_late: el plazo lo controla el servidor (time_limit_min + 2 min de gracia).
+do $$
+declare v_att uuid; r public.mock_attempts;
+begin
+  insert into public.mock_attempts (mock_exam_id) values (current_setting('test.mock')::uuid) returning id into v_att;
+  perform set_config('test.att_late', v_att::text, false);
+  r := public.submit_attempt(v_att, '{}'::jsonb);
+  assert not r.late, 'un intento a tiempo quedó como tardío';
+  insert into public.mock_attempts (mock_exam_id) values (current_setting('test.mock')::uuid) returning id into v_att;
+  perform set_config('test.att_late', v_att::text, false);
+end $$;
+reset role;
+update public.mock_attempts set started_at = now() - interval '6 hours' where id = current_setting('test.att_late')::uuid;
+set role authenticated;
+do $$
+declare r public.mock_attempts;
+begin
+  r := public.submit_attempt(current_setting('test.att_late')::uuid, '{}'::jsonb);
+  assert r.late and r.submitted_at is not null, 'no marcó el intento fuera de plazo';
+end $$;
+
+-- test_submit_attempt_blocked: una pregunta bloqueada no se corrige ni suma al máximo.
+do $$
+declare v_att uuid; r public.mock_attempts;
+begin
+  update public.study_items set blocked = true where id = current_setting('test.mcq')::uuid;
+  insert into public.mock_attempts (mock_exam_id) values (current_setting('test.mock')::uuid) returning id into v_att;
+  r := public.submit_attempt(v_att, jsonb_build_object(current_setting('test.mcq'), 'Riñón'));
+  assert r.max_score = 0 and not (r.grading ? current_setting('test.mcq')), 'corrigió una pregunta bloqueada';
+  update public.study_items set blocked = false where id = current_setting('test.mcq')::uuid;
+end $$;
+
 -- Caro no puede enviar el intento de Dani.
 do $$ begin perform set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false); end $$;
 do $$ begin

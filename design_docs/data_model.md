@@ -49,7 +49,7 @@ erDiagram
   reviews { bigint id PK; uuid owner_id; uuid study_item_id FK; int grade; numeric ease; int interval_days; int reps; timestamptz due_at; timestamptz reviewed_at }
   mock_exams { uuid id PK; uuid owner_id; uuid course_id FK; uuid job_id; text title; jsonb blueprint; int time_limit_min; text_array warnings; timestamptz created_at }
   mock_questions { uuid id PK; uuid owner_id; uuid mock_exam_id FK; uuid study_item_id FK; int position; numeric points }
-  mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb grading; numeric score; numeric max_score; timestamptz started_at; timestamptz submitted_at }
+  mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb grading; numeric score; numeric max_score; timestamptz started_at; timestamptz submitted_at; boolean late }
   llm_usage { bigint id PK; uuid owner_id; text purpose; text model; int input_tokens; int output_tokens; timestamptz at }
   jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; uuid course_id; jsonb params; uuid result_ref; jsonb result; text status; int progress; int attempts; text last_error_code; timestamptz run_after; timestamptz locked_at }
 ```
@@ -66,7 +66,7 @@ erDiagram
 | `study_plans` | Metodología recomendada y su porqué. | El vigente es el más reciente. `methodology_id` y `methods` salen de la tabla determinista del núcleo; el estudiante corrige `subject` o `domain` y la API recalcula. Regenerar crea otro plan. |
 | `study_items` | Flashcards, ejercicios y preguntas de simulacro. | `type`: flashcard, exercise, mcq, open. `body` = `{front, back, options, solution_steps}`. Un check exige archivo, página y cita salvo que el archivo se haya borrado (cero invención); reprocesar el archivo deja el trozo en null y conserva la cita. `in_mock`: pregunta de simulacro. Solo los escribe el worker; el estudiante bloquea o borra. |
 | `reviews` | Historial de repaso espaciado. | Solo se escriben con `record_review(item, nota)`, que calcula el SM-2 simplificado de `web/lib/study/scheduler.ts`. La vista `card_schedule` da el estado vigente de cada flashcard; una nueva vence al crearse. |
-| `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados. `submit_attempt()` corrige las de opción múltiple; abiertas y ejercicios se autoevalúan con la respuesta modelo. La nota no la puede escribir el estudiante. |
+| `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados. `submit_attempt()` corrige las de opción múltiple; abiertas y ejercicios se autoevalúan con la respuesta modelo. La nota no la puede escribir el estudiante. `late`: enviado después de `time_limit_min` + 2 min (lo calcula el servidor); se corrige pero no cuenta para el progreso. Las preguntas bloqueadas no se corrigen. |
 | `llm_usage` | Tokens por usuario y propósito. | Alimenta el tope de gasto y el ledger de tokens. Sin contenido. |
 | `jobs` | Cola de trabajos: `ingest` y generación (`plan`, `flashcards`, `exercises`, `mock`). | `claim_job()` con SKIP LOCKED; reintentos con backoff; `enqueue_generation()` valida parámetros y es idempotente por materia y tipo; `result` solo cifras y códigos. |
 

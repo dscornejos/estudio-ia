@@ -1,0 +1,35 @@
+"use client";
+
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import { useMemo } from "react";
+
+/** Texto con LaTeX entre $...$ (en línea) o $$...$$ (en bloque). Lo demás se muestra como texto plano. */
+const PART = /(\$\$[^$]+\$\$|\$[^$\n]+\$)/g;
+
+export function splitMath(text: string): { math: boolean; display: boolean; value: string }[] {
+  return text
+    .split(PART)
+    .filter((p) => p !== "")
+    .map((p) =>
+      p.startsWith("$$") && p.endsWith("$$") && p.length > 4
+        ? { math: true, display: true, value: p.slice(2, -2) }
+        : p.startsWith("$") && p.endsWith("$") && p.length > 2
+          ? { math: true, display: false, value: p.slice(1, -1) }
+          : { math: false, display: false, value: p },
+    );
+}
+
+function Formula({ tex, display }: { tex: string; display: boolean }) {
+  // trust: false (por defecto) impide \href, \includegraphics y similares; el HTML lo genera KaTeX.
+  const html = useMemo(() => katex.renderToString(tex, { displayMode: display, throwOnError: false, output: "htmlAndMathml" }), [tex, display]);
+  return <span dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+export function MathText({ text }: { text: string }) {
+  return (
+    <>
+      {splitMath(text).map((p, i) => (p.math ? <Formula key={i} tex={p.value} display={p.display} /> : <span key={i}>{p.value}</span>))}
+    </>
+  );
+}

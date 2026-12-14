@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { NewCourseForm } from "@/components/material/new-course-form";
 import { EmptyState, PageShell } from "@/components/study-ui";
 import { sessionOrRedirect } from "./session";
 
@@ -14,9 +15,11 @@ async function Courses() {
   ]);
   if (courses.error) return <EmptyState title="No pudimos cargar tus cursos">Inténtalo de nuevo en un momento.</EmptyState>;
   const dueBy = new Map<string, number>();
+  // Si falla el conteo de repasos, la lista igual se muestra pero sin decir "nada pendiente".
+  const dueKnown = !due.error;
   for (const r of due.data ?? []) dueBy.set(r.course_id, (dueBy.get(r.course_id) ?? 0) + 1);
   if (!courses.data?.length) {
-    return <EmptyState title="Aún no tienes cursos">Crea un curso y sube tu primer material.</EmptyState>;
+    return <EmptyState title="Aún no tienes cursos">Crea tu primer curso arriba y sube tu material.</EmptyState>;
   }
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
@@ -25,12 +28,12 @@ async function Courses() {
         return (
           <li key={c.id} className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
             <h2 className="font-semibold">
-              <Link href={`/estudio/${c.id}/flashcards`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600">
+              <Link href={`/estudio/${c.id}/${n > 0 ? "flashcards" : "material"}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600">
                 {c.name}
               </Link>
             </h2>
             {c.subject_area && <p className="text-sm text-zinc-600 dark:text-zinc-400">{c.subject_area}</p>}
-            <p className="mt-2 text-sm">{n > 0 ? `${n} tarjetas para repasar hoy` : "Nada pendiente hoy"}</p>
+            <p className="mt-2 text-sm">{!dueKnown ? "No pudimos contar tus repasos de hoy" : n > 0 ? `${n} tarjetas para repasar hoy` : "Nada pendiente hoy"}</p>
           </li>
         );
       })}
@@ -42,7 +45,8 @@ export default function Page() {
   return (
     <PageShell>
       <h1 className="text-2xl font-semibold tracking-tight">Mis cursos</h1>
-      <Suspense fallback={<p role="status">Cargando cursos…</p>}>
+      <NewCourseForm />
+      <Suspense fallback={<p role="status">Cargando tus cursos…</p>}>
         <Courses />
       </Suspense>
     </PageShell>

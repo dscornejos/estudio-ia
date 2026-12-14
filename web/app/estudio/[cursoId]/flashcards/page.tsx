@@ -23,7 +23,7 @@ async function Due({ params }: { params: Promise<{ cursoId: string }> }) {
     front: c.front,
     back: c.back ?? "",
     topic: c.topic,
-    source: "deleted" in c.source ? null : { fileName: c.source.file_name ?? "", page: c.source.page ?? 0 },
+    source: !c.source || "deleted" in c.source ? null : { fileName: c.source.file_name ?? "", page: c.source.page ?? 0 },
   }));
   return (
     <>

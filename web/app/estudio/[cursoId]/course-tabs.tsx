@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { slug: "material", label: "Material" },
+  { slug: "plan", label: "Plan" },
   { slug: "flashcards", label: "Flashcards" },
   { slug: "progreso", label: "Progreso" },
   { slug: "simulacro", label: "Simulacros" },
@@ -18,7 +19,7 @@ export function CourseTabs({ cursoId }: { cursoId: string }) {
       <ul className="flex flex-wrap gap-1">
         {TABS.map((t) => {
           const href = `/estudio/${cursoId}/${t.slug}`;
-          const current = pathname === href;
+          const current = pathname === href || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`));
           return (
             <li key={t.slug}>
               <Link

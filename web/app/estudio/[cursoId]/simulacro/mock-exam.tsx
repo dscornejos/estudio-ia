@@ -1,80 +1,198 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { btnPrimary, CitationChip } from "@/components/study-ui";
-import type { Mock } from "@/lib/study/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GenerateButton } from "@/components/generation/generate-button";
+import { SourceNote } from "@/components/generation/source-note";
+import { MathText } from "@/components/math-text";
+import { btnPrimary, EmptyState } from "@/components/study-ui";
+import { apiJson, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
 
-type Phase = "intro" | "running" | "done";
+type Phase = "loading" | "empty" | "intro" | "running" | "done";
 
 function fmt(s: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function MockExam({ mock }: { mock: Mock }) {
-  const [phase, setPhase] = useState<Phase>("intro");
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [left, setLeft] = useState(mock.minutes * 60);
+export function MockExam({ cursoId }: { cursoId: string }) {
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [mock, setMock] = useState<ApiMock | null>(null);
+  const [attemptId, setAttemptId] = useState("");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [left, setLeft] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [correction, setCorrection] = useState<ApiCorrection | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const submitting = useRef(false);
 
-  // Un solo temporizador. Avisos de tiempo solo a 5 y 1 minutos (no cada segundo).
-  // Al agotarse el tiempo se envía lo respondido.
+  const load = useCallback(async () => {
+    try {
+      const { mocks } = await apiJson<{ mocks: ApiMockSummary[] }>(`/api/courses/${cursoId}/mocks`);
+      if (mocks.length === 0) {
+        setPhase("empty");
+        return;
+      }
+      setMock(await apiJson<ApiMock>(`/api/mocks/${mocks[0].id}`));
+      setPhase("intro");
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar el simulacro.");
+      setPhase((p) => (p === "loading" ? "empty" : p));
+    }
+  }, [cursoId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  const submit = useCallback(
+    async (expired: boolean) => {
+      if (submitting.current || !attemptId) return;
+      submitting.current = true;
+      setBusy(true);
+      setTimedOut(expired);
+      try {
+        setCorrection(await apiJson<ApiCorrection>(`/api/attempts/${attemptId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ answers }),
+        }));
+        setError("");
+        setPhase("done");
+      } catch (e) {
+        // Se conservan las respuestas para reintentar el envío.
+        setError(e instanceof Error ? e.message : "No se pudo enviar.");
+        submitting.current = false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [attemptId, answers],
+  );
+
+  // Un solo temporizador que mide contra una hora límite: si la pestaña se duerme, no se atrasa.
+  // Avisos solo a 5 y 1 minutos. Al agotarse el tiempo se envía lo respondido; el servidor también
+  // controla el plazo (intento marcado "fuera de tiempo").
+  const deadline = useRef(0);
+  const expired = phase === "running" && left <= 0;
   useEffect(() => {
     if (phase !== "running") return;
     const id = setInterval(() => {
-      setLeft((l) => {
-        const next = l - 1;
-        if (next === 300 || next === 60) setAnnounce(`Quedan ${next / 60} minuto${next === 60 ? "" : "s"}.`);
-        if (next <= 0) {
-          setTimedOut(true);
-          setPhase("done");
+      const next = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setLeft((prev) => {
+        for (const mark of [300, 60]) {
+          if (prev > mark && next <= mark && next > 0) setAnnounce(`Quedan ${mark / 60} minuto${mark === 60 ? "" : "s"}.`);
         }
-        return Math.max(0, next);
+        return next;
       });
     }, 1000);
     return () => clearInterval(id);
   }, [phase]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (expired) void submit(true);
+  }, [expired, submit]);
 
   useEffect(() => {
     if (phase === "done") headingRef.current?.focus();
   }, [phase]);
 
+  async function start() {
+    if (!mock) return;
+    setBusy(true);
+    try {
+      const a = await apiJson<{ id: string }>(`/api/mocks/${mock.id}/attempts`, { method: "POST" });
+      submitting.current = false;
+      setAttemptId(a.id);
+      setAnswers({});
+      setTimedOut(false);
+      deadline.current = Date.now() + mock.time_limit_min * 60_000;
+      setLeft(mock.time_limit_min * 60);
+      setError("");
+      setPhase("running");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo empezar el simulacro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const errorLine = error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;
+  const generator = (label: string) => (
+    <GenerateButton endpoint={`/api/courses/${cursoId}/mocks`} label={label} onDone={() => void load().then(() => setPhase("intro"))} />
+  );
+
+  if (phase === "loading") return <p role="status">Cargando simulacro…</p>;
+
+  if (phase === "empty") {
+    return (
+      <div className="flex flex-col gap-3">
+        {errorLine}
+        <EmptyState title="Aún no hay simulacros" action={generator("Generar simulacro")}>
+          Sube un examen pasado para imitar su formato; si no hay, usaremos tu material y la metodología de la materia.
+        </EmptyState>
+      </div>
+    );
+  }
+  if (!mock) return null;
+
   if (phase === "intro") {
     return (
       <div className="flex flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
         <h3 className="font-semibold">{mock.title}</h3>
-        <p>{mock.questions.length} preguntas · {mock.minutes} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
-        <button type="button" className={`${btnPrimary} self-start`} onClick={() => setPhase("running")}>Empezar</button>
+        <p>{mock.questions.length} preguntas · {mock.time_limit_min} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
+        {mock.warnings.length > 0 && (
+          <ul role="note" className="list-disc rounded-md border border-amber-700 p-3 pl-7">
+            {mock.warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        )}
+        {errorLine}
+        <div className="flex flex-wrap gap-4">
+          <button type="button" className={btnPrimary} onClick={start} disabled={busy}>{busy ? "Preparando…" : "Empezar"}</button>
+        </div>
+        {generator("Generar otro simulacro")}
       </div>
     );
   }
 
-  if (phase === "done") {
-    const score = mock.questions.filter((q) => answers[q.id] === q.correct).length;
+  if (phase === "done" && correction) {
+    const gradable = correction.questions.filter((q) => q.correct !== null).length;
+    const selfGraded = correction.questions.length - gradable;
     return (
       <div className="flex flex-col gap-4">
         <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
-          Resultado: {score} de {mock.questions.length}
+          Resultado: {correction.score ?? 0} de {correction.max_score ?? 0} puntos
         </h3>
+        {selfGraded > 0 && (
+          <p>{selfGraded} {selfGraded === 1 ? "pregunta es abierta" : "preguntas son abiertas"}: compara tu respuesta con la modelo, no suman al puntaje.</p>
+        )}
+        {correction.late && !timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
         {timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
         <ol className="flex flex-col gap-4">
-          {mock.questions.map((q, i) => {
-            const given = answers[q.id];
-            const ok = given === q.correct;
-            return (
-              <li key={q.id} className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-                <p className="font-medium">{i + 1}. {q.prompt}</p>
-                <p className={ok ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}>
-                  {given === undefined ? "Sin responder" : ok ? "Correcta" : `Incorrecta: elegiste «${q.options[given]}»`}
-                </p>
-                <p>Respuesta correcta: {q.options[q.correct]}. {q.explanation}</p>
-                <CitationChip source={q.source} />
-              </li>
-            );
-          })}
+          {correction.questions.map((q, i) => (
+            <li key={q.item.id} className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
+              <p className="font-medium">{i + 1}. <MathText text={q.item.front} /></p>
+              <p className={q.correct === null ? "" : q.correct ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}>
+                {q.answer === null || q.answer === ""
+                  ? "Sin responder"
+                  : q.correct === null
+                    ? <>Tu respuesta: <MathText text={q.answer} /></>
+                    : q.correct
+                      ? "Correcta"
+                      : <>Incorrecta: elegiste «<MathText text={q.answer} />»</>}
+              </p>
+              <p>Respuesta {q.correct === null ? "modelo" : "correcta"}: <MathText text={q.item.back ?? ""} /></p>
+              {q.item.solution_steps.length > 0 && (
+                <ol className="list-decimal pl-6">{q.item.solution_steps.map((s, si) => <li key={si}><MathText text={s} /></li>)}</ol>
+              )}
+              <SourceNote source={q.item.source} />
+            </li>
+          ))}
         </ol>
-        <button type="button" className={`${btnPrimary} self-start`} onClick={() => { setAnswers({}); setLeft(mock.minutes * 60); setTimedOut(false); setPhase("intro"); }}>
+        <button type="button" className={`${btnPrimary} self-start`} onClick={() => { setCorrection(null); setPhase("intro"); }}>
           Hacer otro intento
         </button>
       </div>
@@ -86,26 +204,40 @@ export function MockExam({ mock }: { mock: Mock }) {
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
-        setPhase("done");
+        void submit(false);
       }}
     >
       <div className="sticky top-0 flex items-center justify-between bg-[var(--background)] py-2">
         <p className="font-medium">Tiempo restante: <span>{fmt(Math.max(0, left))}</span></p>
-        <p className="text-sm">{Object.keys(answers).length} de {mock.questions.length} respondidas</p>
+        <p className="text-sm">{Object.values(answers).filter((a) => a.trim() !== "").length} de {mock.questions.length} respondidas</p>
       </div>
       <p role="status" className="sr-only">{announce}</p>
-      {mock.questions.map((q, i) => (
-        <fieldset key={q.id} className="flex flex-col gap-2">
-          <legend className="mb-2 font-medium">{i + 1}. {q.prompt}</legend>
-          {q.options.map((opt, oi) => (
-            <label key={opt} className="flex cursor-pointer items-center gap-3 rounded-md border border-zinc-300 p-3 has-[:checked]:border-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue-600 dark:border-zinc-700">
-              <input type="radio" name={q.id} checked={answers[q.id] === oi} onChange={() => setAnswers((a) => ({ ...a, [q.id]: oi }))} />
-              {opt}
-            </label>
-          ))}
+      <fieldset disabled={left <= 0 || busy} className="contents">
+      {mock.questions.map(({ item }, i) => (
+        <fieldset key={item.id} className="flex flex-col gap-2">
+          <legend className="mb-2 font-medium">{i + 1}. <MathText text={item.front} /></legend>
+          {item.type === "mcq" && item.options.length > 0 ? (
+            item.options.map((opt) => (
+              <label key={opt} className="flex cursor-pointer items-center gap-3 rounded-md border border-zinc-300 p-3 has-[:checked]:border-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue-600 dark:border-zinc-700">
+                <input type="radio" name={item.id} checked={answers[item.id] === opt} onChange={() => setAnswers((a) => ({ ...a, [item.id]: opt }))} />
+                <MathText text={opt} />
+              </label>
+            ))
+          ) : (
+            <textarea
+              aria-label={`Tu respuesta a la pregunta ${i + 1}`}
+              rows={4}
+              maxLength={4000}
+              className="rounded-md border border-zinc-400 p-3 dark:bg-transparent"
+              value={answers[item.id] ?? ""}
+              onChange={(e) => setAnswers((a) => ({ ...a, [item.id]: e.target.value }))}
+            />
+          )}
         </fieldset>
       ))}
-      <button type="submit" className={`${btnPrimary} self-start`}>Enviar respuestas</button>
+      </fieldset>
+      {errorLine}
+      <button type="submit" className={`${btnPrimary} self-start`} disabled={busy}>{busy ? "Enviando…" : "Enviar respuestas"}</button>
     </form>
   );
 }

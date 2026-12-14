@@ -38,12 +38,14 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera (o regenera) el plan | 409 (sin material), 429 (tope mensual) | FU-06 |
 | `GET /api/courses/{id}/plan` · `PATCH` | plan vigente `{subject, domain, level, methodology_id, methods, rationale, confidence, fallback_used, edited_at}`; `PATCH {subject?, domain?}` recalcula la metodología con la tabla, sin llamar al modelo | 404, 422 | FU-06 |
 | `GET /api/courses/{id}/items?type=&limit=&after=` | `{items: [ítem], next}` (forma de abajo, con `source.file_name`); `after` = `next` de la página anterior; sin las preguntas de simulacro | 404, 422 | FU-06 |
-| `GET /api/mocks/{id}` | simulacro con `questions[{position, points, item}]`, sin respuestas ni citas | 404 | FU-06 |
+| `GET /api/mocks/{id}` | simulacro con `questions[{position, points, item}]`, sin respuestas ni citas (`item.source = null`); omite las preguntas bloqueadas | 404 | FU-06 |
 | `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 `{job_id}`; repetir la misma petición devuelve el mismo trabajo; otra distinta con una en curso → 409 | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
 | `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha; la calcula `record_review()` en la base (SM-2) | 404, 422 | DU-03 |
 | `POST /api/courses/{id}/mocks` | `{count≤60?, time_limit_min? (5-240), topic_id?}` → 202 `{job_id}`; sin examen pasado usa formato por metodología y lo avisa en `result.warnings` | 409, 422, 429 | FU-06 |
-| `POST /api/mocks/{id}/attempts` · `PUT /api/attempts/{id}` | inicia; envía respuestas → corrección | 404, 409 (ya enviado), 422 | DU-04 |
+| `GET /api/courses/{id}/mocks` | `{mocks: [{id, title, time_limit_min, warnings, created_at}]}`, el más nuevo primero | 404 | DU-04 |
+| `POST /api/mocks/{id}/attempts` | → 201 `{id, mock_exam_id, started_at}` | 404 | DU-04 |
+| `PUT /api/attempts/{id}` · `GET /api/attempts/{id}` | `PUT {answers: {<id ítem>: texto elegido o respuesta libre}}` (≤ 100) corrige y devuelve `{score, max_score, questions[{position, points, answer, correct (null = autoevaluar), item con back, solution_steps y source.quote}]}`; GET repite la corrección de un intento enviado | 404, 409 (ya enviado / aún no enviado), 422 | DU-04 |
 | `POST /api/courses/{id}/exercises` | `{topic_id?, count≤20}` → 202 `{job_id}` | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/progress` | dominio por tema, próximos repasos | 404 | DU-06 |
 | `GET /api/jobs/{id}` | `{kind, status, progress, result_ref?, result?, error_code?}`; en generación `result = {created, discarded, warnings[], pages_without_text}` y `error_code` estable (`sin_texto`, `sin_items`, `llm_budget_exceeded`, `llm_not_configured`, `llm_*`, `db_unavailable` (se reintenta), `generation_failed`, `abandonado` (el worker cayó 5 veces)) | 404 | FU-03, FU-06 |
