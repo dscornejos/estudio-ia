@@ -4,7 +4,7 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-14T04:25:14Z }
+generated: { by: process:abm-tokens, at: 2026-12-14T04:25:35Z }
 ---
 
 # Reporte de tokens

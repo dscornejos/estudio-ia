@@ -80,6 +80,15 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Arreglos: `search_chunks` devuelve `match_page` (primera página del trozo cuyo texto contiene la consulta) y la búsqueda enlaza a esa página; `connection()` antes de leer la sesión en `/materias` (aviso de `Date.now()` con Cache Components).
 - Verificado: tests SQL (incluye página exacta), reversión, 131 tests, lint, tipos, build y `next dev` sin avisos en las tres pantallas.
 
+## 2026-12-14 — FU-05 superficie agéntica
+
+- `ops/mcp_server.py`: cliente MCP/CLI (stdlib) sobre la API HTTP: `status`, `list_courses`, `list_uploads`, `search_material` (lectura) y `create_course` (escritura, dry_run por defecto). Autenticación con la cookie de sesión de la propia persona (`ESTUDIO_SESSION_COOKIE`, solo entorno); mismo alcance que ella por RLS.
+- `ads.yaml` completado (capacidades, auth, portabilidad), skill `operate-estudio-ia`, `docs/exit-plan.md`; `abm sync` regeneró los adaptadores.
+- Verificado: `./abm ads-check` 0 errores; `./abm agent-conformance` 12 pasos, 0 fallan; CLI contra un servidor HTTP simulado (200, 401, falta de cookie, UUID inválido).
+- No verificado: contra la app real con Supabase (sin Docker en este entorno).
+- Decisión: sin migraciones ni cambios de auth en la app. Subir/borrar archivos no se expone (la subida es en dos pasos con URL firmada; sin capacidades destructivas).
+- Riesgo residual: la cookie de sesión es un secreto de larga vida; un token de agente con alcance limitado (cambio de auth, SDD) queda como propuesta P-050.
+
 ## 2026-12-14 — FU-06: guardar lo que genera la IA
 
 - Migración `20261214080000_estudio`: `study_plans`, `study_items` (con trozo, archivo, página y cita; al borrar el archivo queda `source_deleted`), `reviews` + vista `card_schedule`, `mock_exams`/`mock_questions`/`mock_attempts` con `submit_attempt()` (corrige opción múltiple; la nota no la escribe el estudiante), y `jobs` con tipos de generación, `params`, `result` y `enqueue_generation()` (valida rangos, idempotente, 409 sin material).
