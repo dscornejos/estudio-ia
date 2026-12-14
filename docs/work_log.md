@@ -64,3 +64,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, typecheck, 77 tests y build.
 - No verificado: repetición de las 12 pruebas en la laptop (pendiente tras el merge).
 - Riesgo residual: PostgREST acepta el JWT anterior hasta que caduca (1 h) si se le llama directamente con él; la app ya no lo usa tras validar con `getUser()`.
+
+## 2026-12-14 — FU-03 subida e ingesta de material
+
+- Migración `20261214060000_material.sql` (+ reversión): `courses`, `topics`, `uploads`, `upload_texts` por página, `chunks` con FTS en español, `jobs`; buckets privados `material-staging` y `material`; `create_upload` (cuota de 1 GB atómica), `mark_uploaded`, `claim_job`, `search_chunks`, `my_storage`. Sin delete directo del estudiante (lo hace la API con el almacenamiento).
+- Subida en 3 pasos con URL firmada a staging; worker `npm run worker`: tamaño real, duplicados por cuenta, ClamAV/EICAR, extracción aislada (PDF, DOCX, PPTX, TXT, MD, PNG, JPG), troceo con páginas, promoción, reintentos y limpieza. API de materias, archivos, texto, descarga, búsqueda y trabajos; pantallas `/materias`.
+- Verificado: 71 tests unitarios, tests SQL en Postgres 16 (cuota, 404 entre cuentas, operador sin acceso, cascada, dedup, reserva vencida, temas ajenos), reversión, lint, tipos y build. Revisión independiente: 3 altos, 3 medios y 3 bajos, todos corregidos (delete directo, reserva tardía, NUL, staging huérfano, clamd, duplicado tras fallo).
+- No verificado: contra Supabase real (sin Docker): subida firmada, `move` entre buckets y descarga firmada; ClamAV real; OCR (planificado en `design_docs/ingesta.md`).
+- Límite por archivo: 50 MB mientras Supabase esté en plan gratuito (decisión de Diego, 2026-12-14); 100 MB al pasar a Pro.
+- Riesgos residuales: el modelo de permisos de Node no funciona con tsx en el hijo, el aislamiento de red del extractor debe darlo el despliegue.

@@ -9,6 +9,7 @@ describe("checkServerEnv", () => {
       ANTHROPIC_API_KEY: "k",
       SITE_URL: "http://localhost:3000",
       LOGIN_THROTTLE_SECRET: "x".repeat(32),
+      SUPABASE_SECRET_KEY: "sk",
     });
     expect(r.ok).toBe(true);
   });
@@ -22,6 +23,7 @@ describe("checkServerEnv", () => {
         "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
         "NEXT_PUBLIC_SUPABASE_URL",
         "SITE_URL",
+        "SUPABASE_SECRET_KEY",
       ],
     });
     expect(JSON.stringify(r)).not.toContain("secreto");
@@ -34,6 +36,7 @@ describe("checkServerEnv", () => {
       ANTHROPIC_API_KEY: "k",
       SITE_URL: "http://localhost:3000",
       LOGIN_THROTTLE_SECRET: "x".repeat(32),
+      SUPABASE_SECRET_KEY: "sk",
     });
     expect(r).toEqual({ ok: false, missing: ["NEXT_PUBLIC_SUPABASE_URL"] });
   });

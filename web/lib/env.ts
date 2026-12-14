@@ -14,9 +14,11 @@ const authEnvSchema = z.object({
   LOGIN_THROTTLE_SECRET: z.string().min(32),
 });
 
-/** Configuración completa del servidor: cuentas + IA. */
+/** Configuración completa del servidor: cuentas + IA + material. */
 const serverEnvSchema = authEnvSchema.extend({
   ANTHROPIC_API_KEY: z.string().min(1),
+  /** Clave secreta de Supabase: solo servidor y worker (URL firmadas del almacenamiento privado, ingesta). */
+  SUPABASE_SECRET_KEY: z.string().min(1),
 });
 
 export type AuthEnv = z.infer<typeof authEnvSchema>;

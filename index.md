@@ -263,6 +263,7 @@ okf_version: "0.2"
 * [Contratos de API — Estudio IA](/design_docs/api_contracts.md) - Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
 * [Arquitectura — Estudio IA](/design_docs/architecture.md) - Componentes, flujos de ingesta y generación, integraciones y superficie agéntica de la app de estudio.
 * [Modelo de datos — Estudio IA](/design_docs/data_model.md) - Entidades, relaciones, índices y aislamiento por fila de la app de estudio (Postgres + pgvector).
+* [Ingesta de material — Estudio IA](/design_docs/ingesta.md) - Flujo de subida en tres pasos, pipeline del worker, límites, búsqueda y plan de OCR para escaneos e imágenes.
 * [Guía de estilo — Estudio IA](/design_docs/style_guide.md) - Design system, tokens, tipografía y componentes base de la app de estudio.
 * [Wireframes y flujos — Estudio IA](/design_docs/ui_wireframes.md) - Navegación, pantallas clave, flujos y estados vacíos y de error de la app de estudio.
 

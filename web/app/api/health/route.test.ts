@@ -24,6 +24,7 @@ describe("GET /api/health", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
     vi.stubEnv("SITE_URL", "http://localhost:3000");
     vi.stubEnv("LOGIN_THROTTLE_SECRET", "x".repeat(32));
+    vi.stubEnv("SUPABASE_SECRET_KEY", "sk");
     const body = await (await GET()).json();
     expect(body).toEqual({ status: "ok", service: "estudio-ia", missing_config: [] });
   });
