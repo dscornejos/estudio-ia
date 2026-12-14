@@ -18,10 +18,17 @@ const JOB_ERRORS: Record<string, string> = {
   sin_items: "La IA no encontró en tu material frases que respalden las preguntas. Prueba con más material.",
   llm_budget_exceeded: "Alcanzaste el tope mensual de generación con IA. Se renueva el primer día del mes.",
   llm_not_configured: "La generación con IA aún no está activada en este servidor.",
+  llm_rate_limited: "La IA llegó a su límite de uso por ahora. Espera un rato e inténtalo de nuevo; tu material está a salvo.",
+  llm_unavailable: "El servicio de IA está saturado. Inténtalo de nuevo en unos minutos.",
   llm_refusal: "La IA no pudo generar contenido con este material.",
   db_unavailable: "El servicio no respondió. Inténtalo de nuevo en unos minutos.",
   abandonado: "La generación se interrumpió varias veces. Inténtalo de nuevo más tarde.",
 };
+
+/** Trabajo en cola tras un fallo pasajero de la IA: se reintenta solo. */
+export function isRetrying(status: string | undefined, code: string | null | undefined): boolean {
+  return status === "pendiente" && !!code;
+}
 
 /** Mensaje para la persona según el código estable del trabajo (nunca muestra detalles internos). */
 export function jobErrorMessage(code: string | null): string {

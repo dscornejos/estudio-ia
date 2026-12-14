@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
 import { GenerationProgress } from "@/components/generation/progress";
-import { useGeneration } from "@/components/study/generation";
+import { isRetrying, useGeneration } from "@/components/study/generation";
 import { btnPrimary, btnSecondary, EmptyState } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
 
@@ -100,7 +100,7 @@ export function PlanView({ courseId }: { courseId: string }) {
 
   const status = (
     <>
-      {gen.running && <GenerationProgress progress={gen.job?.progress ?? 0} what="tu plan de estudio" />}
+      {gen.running && <GenerationProgress progress={gen.job?.progress ?? 0} what="tu plan de estudio" retrying={isRetrying(gen.job?.status, gen.job?.error_code)} />}
       {gen.error && <Notice>{gen.error}</Notice>}
     </>
   );

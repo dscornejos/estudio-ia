@@ -28,7 +28,7 @@ function clock(totalSeconds: number): string {
  * Estado de una generación en curso: barra real, etapa actual, tiempo transcurrido y un aviso
  * honesto cuando tarda (el modelo gratuito puede demorar varios minutos por bloque).
  */
-export function GenerationProgress({ progress, what }: { progress: number; what: string }) {
+export function GenerationProgress({ progress, what, retrying = false }: { progress: number; what: string; retrying?: boolean }) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -61,7 +61,9 @@ export function GenerationProgress({ progress, what }: { progress: number; what:
         ))}
       </ol>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        {seconds > 90
+        {retrying
+          ? "La IA está saturada en este momento. Lo reintentamos solos en unos minutos; puedes salir de esta página."
+          : seconds > 90
           ? "Sigue en marcha: la IA a veces tarda varios minutos. Puedes salir de esta página; el trabajo continúa y tus resultados te esperarán."
           : "Puedes seguir en otra pestaña mientras tanto."}
       </p>

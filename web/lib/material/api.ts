@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: string) => UUID.test(v);
 
 export const UPLOAD_COLUMNS = "id, course_id, file_name, kind, status, error_code, bytes, pages, ocr_pages, mime, created_at, processed_at";
-export const COURSE_COLUMNS = "id, name, subject_area, language, created_at";
+export const COURSE_COLUMNS = "id, name, subject_area, language, created_at, exam_date";
 
 export type Session = { supabase: SupabaseClient; userId: string };
 

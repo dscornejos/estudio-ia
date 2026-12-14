@@ -9,6 +9,7 @@ import { LlmError } from "../llm/types";
 import { classifyMaterial, generateItems, generateMock, StudyInputError } from "../study/core/pipeline";
 import type { StudyPlan } from "../study/core/pipeline";
 import type { SourcePage, StudyItem } from "../study/core/types";
+import type { StudyPreferences } from "../study/preferences";
 import { chooseMethodology } from "../study/core/methodology";
 
 export type GenerationKind = "plan" | "flashcards" | "exercises" | "mock";
@@ -58,6 +59,8 @@ export interface GenerationPort {
   /** Páginas con texto de los archivos listos de la materia (solo del dueño). */
   loadPages(ownerId: string, courseId: string, topicId?: string): Promise<MaterialPage[]>;
   latestPlan(ownerId: string, courseId: string): Promise<SavedPlan | null>;
+  /** Preferencias de estudio de la cuenta, o null si no eligió ninguna. */
+  preferences(ownerId: string): Promise<StudyPreferences | null>;
   savePlan(job: GenerationJob, plan: StudyPlan, model: string): Promise<string>;
   saveItems(job: GenerationJob, items: ItemRow[], model: string): Promise<string[]>;
   saveMock(
@@ -203,6 +206,8 @@ export async function runGenerationJob(
       }
     }
 
+    // Las preferencias mejoran el resultado pero no son imprescindibles: si no se leen, se sigue sin ellas.
+    plan.preferences = await port.preferences(job.owner_id).catch(() => null);
     await progress(PROGRESS.planned);
     const topicId = job.params.topic_id ?? null;
     if (job.kind === "mock") {

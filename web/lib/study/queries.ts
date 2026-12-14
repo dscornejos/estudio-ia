@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ITEM_COLUMNS, itemJson, type ItemDb } from "@/lib/generation/items";
+import { DEFAULT_PREFERENCES, PREFERENCE_COLUMNS, preferencesSchema, type StudyPreferences } from "./preferences";
+import { daysUntil, suggest, type Suggestion } from "./suggestions";
 import { computeProgress, type CardRow, type MockAnswer, type Progress } from "./progress";
 
 export type DueCard = ReturnType<typeof itemJson> & { due_at: string; reps: number; topic: string | null };
@@ -9,6 +11,35 @@ export type DueCard = ReturnType<typeof itemJson> & { due_at: string; reps: numb
 export async function courseExists(sb: SupabaseClient, courseId: string): Promise<boolean> {
   const { data } = await sb.from("courses").select("id").eq("id", courseId).maybeSingle();
   return !!data;
+}
+
+/** Preferencias de la cuenta (RLS); por defecto si no eligió o no se pudieron leer. */
+export async function studyPreferences(sb: SupabaseClient): Promise<StudyPreferences> {
+  const { data } = await sb.from("study_preferences").select(PREFERENCE_COLUMNS).maybeSingle();
+  const parsed = preferencesSchema.safeParse(data);
+  return parsed.success ? parsed.data : DEFAULT_PREFERENCES;
+}
+
+/** Siguientes pasos sugeridos para un curso, a partir de su progreso. */
+export async function courseSuggestions(sb: SupabaseClient, courseId: string, p: Progress & { mocks: MockSummary[] }): Promise<Suggestion[]> {
+  const [uploads, plan, course] = await Promise.all([
+    sb.from("uploads").select("kind").eq("course_id", courseId).eq("status", "listo").limit(500),
+    sb.from("study_plans").select("id").eq("course_id", courseId).limit(1),
+    sb.from("courses").select("exam_date").eq("id", courseId).maybeSingle(),
+  ]);
+  // Sin estos datos se darían consejos falsos ("sube material"): mejor no sugerir nada.
+  if (uploads.error || plan.error || course.error) return [];
+  const weakest = p.topics.find((t) => t.topic_id !== null && t.domain !== null && t.new < t.cards + t.mock_questions);
+  return suggest({
+    hasMaterial: (uploads.data ?? []).length > 0,
+    hasPlan: (plan.data ?? []).length > 0,
+    hasPastExam: (uploads.data ?? []).some((u) => u.kind === "examen"),
+    cards: p.totals.cards,
+    due: p.totals.due,
+    mocksTaken: p.mocks.length,
+    weakest: weakest && weakest.domain !== null ? { name: weakest.name, domain: weakest.domain } : null,
+    daysToExam: daysUntil(course.data?.exam_date as string | null | undefined),
+  });
 }
 
 /** Tarjetas con repaso vencido (due_at ≤ ahora), las más atrasadas primero. */

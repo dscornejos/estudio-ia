@@ -5,6 +5,7 @@
  */
 import { LlmError, type JsonRequest, type LlmClient } from "@/lib/llm/types";
 import { dedupeItems } from "./dedupe";
+import { preferencePrompt, type StudyPreferences } from "../preferences";
 import { chooseMethodology, type Domain, type Methodology } from "./methodology";
 import { chunkPages, classificationSample, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
 import {
@@ -38,6 +39,8 @@ export type StudyPlan = {
   rationale: string;
   methodology: Methodology;
   fallback_used: boolean;
+  /** Preferencias del estudiante (opciones cerradas); no cambian la metodología. */
+  preferences?: StudyPreferences | null;
 };
 
 export type GenerationStats = {
@@ -177,7 +180,7 @@ function generationPrompt(
   return (
     contextBlock({ materia: dataField(plan.subject, 120), nivel: plan.level, ...context }) +
     `Metodología: ${m.name} (${m.techniques.join(", ")}).\n` +
-    `Genera ${asks.join(" y ")} a partir SOLO de estas páginas.\n${extra}${ITEM_RULES}\n${body}`
+    `Genera ${asks.join(" y ")} a partir SOLO de estas páginas.\n${preferencePrompt(plan.preferences)}${extra}${ITEM_RULES}\n${body}`
   );
 }
 

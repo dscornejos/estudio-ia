@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UsageSink } from "../llm/metered";
 import { LlmError, type LlmUsage } from "../llm/types";
 import { toCoreKind, type UploadKind } from "../material/kinds";
+import { PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
 import type { StudyPlan } from "../study/core/pipeline";
 import { DbError, type GenerationJob, type GenerationPort, type ItemRow, type JobResult, type MaterialPage, type SavedPlan } from "./run";
 
@@ -84,6 +85,13 @@ export function generationPort(db: SupabaseClient): GenerationPort {
         .maybeSingle();
       if (error) throw new DbError("db");
       return data ? { ...data, confidence: Number(data.confidence) } : null;
+    },
+
+    async preferences(ownerId) {
+      const { data, error } = await db.from("study_preferences").select(PREFERENCE_COLUMNS).eq("owner_id", ownerId).maybeSingle();
+      if (error) throw new DbError("db");
+      const parsed = preferencesSchema.safeParse(data);
+      return parsed.success ? parsed.data : null;
     },
 
     async savePlan(job: GenerationJob, plan: StudyPlan, model: string) {

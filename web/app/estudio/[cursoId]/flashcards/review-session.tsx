@@ -1,6 +1,8 @@
 "use client";
 
 import { MathText } from "@/components/math-text";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, card as cardBox, EmptyState, ProgressBar } from "@/components/study-ui";
 import { intervalLabel } from "@/lib/study/scheduler";
@@ -27,8 +29,13 @@ type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
 /**
  * Repaso fluido: al calificar se pasa a la siguiente tarjeta al instante y el guardado ocurre en
  * segundo plano. Si algún guardado falla se avisa y se puede reintentar, sin perder la sesión.
+ * Las marcadas "Otra vez" vuelven al final de la sesión como práctica: esa vuelta no se guarda, para
+ * no alterar el calendario de repasos.
  */
-export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: number }) {
+export function ReviewSession({ cards, total, courseId }: { cards: ReviewCard[]; total: number; courseId: string }) {
+  const router = useRouter();
+  const [retryCards, setRetryCards] = useState<ReviewCard[]>([]);
+  const queue = [...cards, ...retryCards];
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
   const [log, setLog] = useState<{ grade: Grade; days: number | null }[]>([]);
@@ -37,7 +44,9 @@ export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: nu
   const [authLost, setAuthLost] = useState(false);
   const [last, setLast] = useState<string | null>(null);
   const showRef = useRef<HTMLButtonElement>(null);
-  const done = index >= cards.length;
+  const done = index >= queue.length;
+  const current = queue[index];
+  const practice = index >= cards.length;
 
   const send = useCallback(async (p: Pending, slot: number | null) => {
     setInFlight((n) => n + 1);
@@ -67,13 +76,19 @@ export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: nu
   const grade = useCallback(
     (g: (typeof GRADES)[number]) => {
       if (done) return;
+      if (g.grade === "again") setRetryCards((r) => [...r, current]);
+      if (practice) {
+        setShown(false);
+        setIndex((i) => i + 1);
+        return;
+      }
       const slot = log.length;
       setLog((l) => [...l, { grade: g.grade, days: null }]);
       setShown(false);
       setIndex((i) => i + 1);
-      void send({ cardId: cards[index].id, value: g.value, grade: g.grade }, slot);
+      void send({ cardId: current.id, value: g.value, grade: g.grade }, slot);
     },
-    [cards, done, index, log.length, send],
+    [current, done, practice, log.length, send],
   );
 
   // Atajos: espacio o Enter muestran la respuesta; 1-4 califican; Retroceso/← vuelve a ocultarla.
@@ -132,24 +147,29 @@ export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: nu
       <div role="status" className="flex flex-col gap-4">
         <EmptyState title="¡Repaso de hoy terminado! 🌅">
           Repasaste {cards.length} {cards.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
-          {total > cards.length ? ` Te quedan ${total - cards.length} por repasar: recarga para continuar.` : " Vuelve mañana."}
+          {total > cards.length ? ` Te quedan ${total - cards.length} por repasar; puedes seguir o dejarlas para luego.` : " Vuelve mañana."}
           {inFlight > 0 && " Guardando tus últimas respuestas…"}
         </EmptyState>
+        <div className="flex flex-wrap gap-3">
+          {total > cards.length && (
+            <button type="button" className={btnPrimary} disabled={inFlight > 0 || failed.length > 0} onClick={() => router.refresh()}>Seguir con más</button>
+          )}
+          <Link href={`/estudio/${courseId}/progreso`} className={btnSecondary}>Ver qué sigue</Link>
+        </div>
         {alerts}
       </div>
     );
   }
 
-  const current = cards[index];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <div className="flex-1"><ProgressBar value={index} max={cards.length} label="Progreso del repaso" /></div>
-        <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{index + 1}/{cards.length}</p>
+        <div className="flex-1"><ProgressBar value={index} max={queue.length} label="Progreso del repaso" /></div>
+        <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{index + 1}/{queue.length}</p>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{current.topic ?? "Sin tema"}</p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
       <article
-        key={current.id}
+        key={`${current.id}-${index}`}
         aria-label={`Tarjeta ${index + 1}`}
         onClick={() => !shown && reveal()}
         className={`${cardBox} animate-fade-up flex min-h-56 flex-col justify-center gap-4 p-6 sm:p-8 ${shown ? "" : "cursor-pointer"}`}
