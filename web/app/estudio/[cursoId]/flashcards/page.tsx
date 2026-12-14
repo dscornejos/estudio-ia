@@ -1,18 +1,42 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/study-ui";
-import { repo } from "@/lib/study/mock-data";
-import { ReviewSession } from "./review-session";
+import { isUuid } from "@/lib/material/api";
+import { dueCards } from "@/lib/study/queries";
+import { sessionOrRedirect } from "../../session";
+import { GenerateButton } from "./generate-button";
+import { ReviewSession, type ReviewCard } from "./review-session";
 
 export const metadata: Metadata = { title: "Flashcards · Estudio IA" };
 
 async function Due({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
-  const cards = await repo.listDueCards(cursoId);
-  if (cards.length === 0) {
-    return <EmptyState title="No tienes tarjetas para hoy">Cuando subas material podrás generar más tarjetas de un tema.</EmptyState>;
+  if (!isUuid(cursoId)) notFound();
+  const sb = await sessionOrRedirect();
+  const r = await dueCards(sb, cursoId);
+  if ("error" in r) {
+    return <EmptyState title="No pudimos cargar tus tarjetas">Recarga la página en un momento.</EmptyState>;
   }
-  return <ReviewSession cards={cards} />;
+  const cards: ReviewCard[] = r.cards.map((c) => ({
+    id: c.id,
+    front: c.front,
+    back: c.back ?? "",
+    topic: c.topic,
+    source: "deleted" in c.source ? null : { fileName: c.source.file_name ?? "", page: c.source.page ?? 0 },
+  }));
+  return (
+    <>
+      {cards.length === 0 ? (
+        <EmptyState title="No tienes tarjetas para hoy">
+          Genera tarjetas a partir de tu material. Si ya las tienes, vuelve cuando toque repasar.
+        </EmptyState>
+      ) : (
+        <ReviewSession key={cards.map((c) => c.id).join()} cards={cards} total={r.total} />
+      )}
+      <GenerateButton courseId={cursoId} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
+    </>
+  );
 }
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/flashcards">) {
