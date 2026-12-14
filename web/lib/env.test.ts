@@ -42,6 +42,23 @@ describe("checkServerEnv", () => {
   });
 });
 
+describe("checkServerEnv con proveedor LLM", () => {
+  const base = {
+    NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "pk",
+    SITE_URL: "http://localhost:3000",
+    LOGIN_THROTTLE_SECRET: "x".repeat(32),
+    SUPABASE_SECRET_KEY: "sk",
+  };
+  it("con Gemini exige GEMINI_API_KEY y no la de Claude", () => {
+    expect(checkServerEnv({ ...base, LLM_PROVIDER: "gemini", GEMINI_API_KEY: "g" }).ok).toBe(true);
+    expect(checkServerEnv({ ...base, LLM_PROVIDER: "gemini", ANTHROPIC_API_KEY: "k" })).toEqual({ ok: false, missing: ["GEMINI_API_KEY"] });
+  });
+  it("sin proveedor exige ANTHROPIC_API_KEY", () => {
+    expect(checkServerEnv(base)).toEqual({ ok: false, missing: ["ANTHROPIC_API_KEY"] });
+  });
+});
+
 describe("checkAuthEnv", () => {
   it("las cuentas funcionan sin ANTHROPIC_API_KEY", () => {
     const r = checkAuthEnv({
