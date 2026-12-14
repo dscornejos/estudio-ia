@@ -115,8 +115,11 @@ do $$ begin
 end $$;
 
 -- test_grant_scoped_and_revocable (REQ-007)
-do $$ declare g uuid; begin
-  insert into public.support_grants (upload_id, reason) values (gen_random_uuid(), 'No se extrae el texto') returning id into g;
+do $$ declare g uuid; c uuid; u uuid; begin
+  -- La concesión apunta a un archivo propio (tabla de FU-03).
+  insert into public.courses (name) values ('Concesiones') returning id into c;
+  u := public.create_upload(c, 'apuntes.pdf', 10, 'apuntes', false);
+  insert into public.support_grants (upload_id, reason) values (u, 'No se extrae el texto') returning id into g;
   update public.support_grants set revoked_at = now() where id = g;
   assert (select revoked_at is not null from public.support_grants where id = g), 'no se pudo revocar';
   begin

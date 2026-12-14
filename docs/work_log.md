@@ -37,6 +37,48 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
 
+## 2026-12-14 · Pantallas de estudio (UI sobre datos simulados)
+
+- Rutas `/estudio` (mis cursos) y `/estudio/[cursoId]/{material,flashcards,simulacro,ejercicios}`; datos tras la interfaz `StudyRepository` (`web/lib/study/`), hoy `mockRepository`. Repetición espaciada SM-2 simplificada en `scheduler.ts` (con tests).
+- Verificado: lint, tipos, build, 5 tests nuevos; recorrido con Playwright (repaso con atajos, estado vacío, simulacro con corrección y cita, sin errores de consola).
+- No verificado: lector de pantalla real; auditoría de contraste automatizada. Pendiente: `/estudio/<id inexistente>` devuelve 200 con la página no-encontrada (streaming); el progreso del repaso no se guarda (sin API de reviews).
+
+## 2026-12-14 — FU-04 pasarela LLM + núcleo de estudio con IA
+
+- Producido: `web/lib/llm/{types,anthropic,metered,usage-store,fake}.ts` (Claude por SDK oficial, `claude-opus-5-5` por rol y configurable, structured outputs, fallback del servidor, tope mensual por cuenta, registro de tokens); `web/lib/study/core/` (port a TypeScript del prototipo `examples/estudio-nucleo-ia`: clasificación, tabla dominio→metodología, flashcards, ejercicios, simulacros con formato de exámenes pasados, gate de citas por página); migración `llm_usage` + `llm_tokens_this_month()` con RLS, reversión y tests SQL.
+- Interfaz de entrada: `SourcePage { sourceId, kind, page, text }` (texto por página). Sin escritura de ítems en la base: la hacen DU-03/04/05.
+- Verificado: 68 tests unitarios con modelo simulado (`FakeLlm`), typecheck, lint; tests SQL en Postgres 16 (cuentas + llm_usage) y reversión/reaplicación. Revisión independiente (rol reviewer, contexto limpio): 12 hallazgos (4 medios), todos aplicados con test.
+- No verificado: llamadas reales al modelo (no hay API key en el entorno); calidad pedagógica de la salida; forma exacta de `usage.iterations` con fallback (tomada de los tipos del SDK 1.20).
+- Riesgos residuales: el tope de gasto no es atómico (puede pasarse por unas pocas llamadas en paralelo); cuotas reales por cuenta y precio por modelo pendientes de P-011.
+
+## 2026-12-14 — integración de hilos paralelos
+
+- Convenciones comunes enviadas a los hilos de material, IA y pantallas (tablas, RLS, migraciones, tests SQL, API, logs).
+- `docs/guia-probar-supabase.md` + `web/scripts/env-local.sh`; redirección `http://127.0.0.1:3000/auth/confirm` permitida en la config local.
+- Tracker: responsables por hilo y orden de fusión.
+
+## 2026-12-14 — FU-02: arreglos tras probar con Supabase real
+
+- Pruebas de la guía en la laptop de Diego (Supabase local, Mailpit): 10 de 12 pasan. Fallaban la 2 (el enlace de confirmación acababa en /entrar) y la 7 (la otra sesión seguía activa tras cambiar la contraseña).
+- Arreglos: `currentUser()` valida con `getUser()` contra el servidor de Auth en lugar de `getClaims()`, y lo usan /cuenta, sus acciones, /actualizar-clave y `updatePassword` (REQ-008). `/auth/confirm` redirige sobre `SITE_URL` (`lib/auth/redirect.ts`), no sobre el host de la petición. Las cuentas usan `checkAuthEnv()` y ya no exigen `ANTHROPIC_API_KEY`. El enlace de recuperación lleva `flow=recovery`, para que con PKCE se registre `password_reset_request`. Se añade `connection()` antes de leer la sesión, para evitar el aviso de `Date.now()` con Cache Components.
+- Verificado: lint, typecheck, 77 tests y build.
+- No verificado: repetición de las 12 pruebas en la laptop (pendiente tras el merge).
+- Riesgo residual: PostgREST acepta el JWT anterior hasta que caduca (1 h) si se le llama directamente con él; la app ya no lo usa tras validar con `getUser()`.
+
+## 2026-12-14 — FU-03 subida e ingesta de material
+
+- Migración `20261214060000_material.sql` (+ reversión): `courses`, `topics`, `uploads`, `upload_texts` por página, `chunks` con FTS en español, `jobs`; buckets privados `material-staging` y `material`; `create_upload` (cuota de 1 GB atómica), `mark_uploaded`, `claim_job`, `search_chunks`, `my_storage`. Sin delete directo del estudiante (lo hace la API con el almacenamiento).
+- Subida en 3 pasos con URL firmada a staging; worker `npm run worker`: tamaño real, duplicados por cuenta, ClamAV/EICAR, extracción aislada (PDF, DOCX, PPTX, TXT, MD, PNG, JPG), troceo con páginas, promoción, reintentos y limpieza. API de materias, archivos, texto, descarga, búsqueda y trabajos; pantallas `/materias`.
+- Verificado: 71 tests unitarios, tests SQL en Postgres 16 (cuota, 404 entre cuentas, operador sin acceso, cascada, dedup, reserva vencida, temas ajenos), reversión, lint, tipos y build. Revisión independiente: 3 altos, 3 medios y 3 bajos, todos corregidos (delete directo, reserva tardía, NUL, staging huérfano, clamd, duplicado tras fallo).
+- No verificado: contra Supabase real (sin Docker): subida firmada, `move` entre buckets y descarga firmada; ClamAV real; OCR (planificado en `design_docs/ingesta.md`).
+- Límite por archivo: 50 MB mientras Supabase esté en plan gratuito (decisión de Diego, 2026-12-14); 100 MB al pasar a Pro.
+- Riesgos residuales: el modelo de permisos de Node no funciona con tsx en el hijo, el aislamiento de red del extractor debe darlo el despliegue.
+
+## 2026-12-14 — FU-03 arreglos tras probar con Supabase real
+
+- Prueba en la laptop de Diego (hilo integrador): subida, texto por página, descarga, búsqueda, escaneo con aviso de OCR, .exe renombrado, > 50 MB, declaración de derechos y borrado pasan; EICAR no se probó (lo bloqueó el antivirus del equipo).
+- Arreglos: `search_chunks` devuelve `match_page` (primera página del trozo cuyo texto contiene la consulta) y la búsqueda enlaza a esa página; `connection()` antes de leer la sesión en `/materias` (aviso de `Date.now()` con Cache Components).
+- Verificado: tests SQL (incluye página exacta), reversión, 131 tests, lint, tipos, build y `next dev` sin avisos en las tres pantallas.
 ## 2026-12-14 — FU-05 superficie agéntica
 
 - `ops/mcp_server.py`: cliente MCP/CLI (stdlib) sobre la API HTTP: `status`, `list_courses`, `list_uploads`, `search_material` (lectura) y `create_course` (escritura, dry_run por defecto). Autenticación con la cookie de sesión de la propia persona (`ESTUDIO_SESSION_COOKIE`, solo entorno); mismo alcance que ella por RLS.

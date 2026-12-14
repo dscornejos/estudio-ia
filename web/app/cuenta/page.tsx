@@ -1,24 +1,26 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { logout } from "../(auth)/actions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, currentUser } from "@/lib/supabase/server";
 import { EmailsConsentForm, ProfileForm } from "./account-forms";
 
 export const metadata: Metadata = { title: "Mi cuenta · Estudio IA" };
 
 async function Account() {
+  await connection();
   const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims?.sub;
-  if (!userId) redirect("/entrar");
+  const user = await currentUser(supabase);
+  if (!user) redirect("/entrar");
+  const userId = user.id;
 
   const [{ data: profile }, { data: consent }] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     supabase.from("current_consents").select("granted").eq("owner_id", userId).eq("purpose", "product_emails").maybeSingle(),
   ]);
   if (!profile) redirect("/entrar");
-  const email = typeof claims.claims.email === "string" ? claims.claims.email : "";
+  const email = user.email ?? "";
 
   return (
     <>

@@ -11,7 +11,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 
 ## Current state
 
-- **Phase**: ejecución M1 (FU-01 hecho; FU-02 en revisión de Diego)
+- **Phase**: ejecución M1 (FU-01 y FU-02 hechos); M1-M3 en paralelo en tres hilos (ver `implementation/task_tracker.md`)
 - **active_profile**: software-app (nivel de contrato extendido)
 - **Ceremony**: mvp · **Mode**: turbo
 - **Metodología**: proyecto SDD por datos personales; módulos IDD salvo cuentas (SDD + revisión humana). Ver `methodology-map.md`.
@@ -20,11 +20,11 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 
 ## Last completed unit
 
-- FU-01 scaffolding + CI (fusionado). FU-02 cuentas en rama feat/fu-02-cuentas, PR pendiente de revisión humana (SDD).
+- FU-01 scaffolding + CI (fusionado). FU-02 cuentas fusionado (PR #2).
 
 ## Next unit
 
-- Tras aprobar FU-02: probarlo contra un Supabase real (local con Docker o proyecto de desarrollo); luego FU-03 datos e ingesta.
+- Probar FU-02 contra un Supabase real con `docs/guia-probar-supabase.md`; integrar los PRs de los hilos paralelos en el orden del tracker.
 
 ## Blockers
 

@@ -4,7 +4,7 @@ title: Modelo de datos — Estudio IA
 description: Entidades, relaciones, índices y aislamiento por fila de la app de estudio (Postgres + pgvector).
 tags: [diseño, datos, erd]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-14T04:00:00Z }
 ---
 
 # Modelo de datos
@@ -40,9 +40,9 @@ erDiagram
   uploads ||--o{ jobs : procesa
 
   courses { uuid id PK; uuid owner_id; text name; text subject_area; text language; timestamptz created_at }
-  uploads { uuid id PK; uuid owner_id; uuid course_id FK; text object_key; text mime; bigint bytes; text sha256; text kind; jsonb rights_declaration; text status; text error_code; timestamptz created_at }
-  upload_texts { uuid upload_id PK; uuid owner_id; text content; int pages }
-  chunks { uuid id PK; uuid owner_id; uuid upload_id FK; uuid topic_id FK; int page_start; int page_end; text content; tsvector fts; vector embedding }
+  uploads { uuid id PK; uuid owner_id; uuid course_id FK; text file_name; text object_key; text mime; bigint bytes; text sha256; text kind; jsonb rights_declaration; text status; text error_code; int pages; int ocr_pages; timestamptz created_at; timestamptz processed_at }
+  upload_texts { uuid upload_id PK; int page PK; uuid owner_id; text content; text source }
+  chunks { uuid id PK; uuid owner_id; uuid course_id FK; uuid upload_id FK; uuid topic_id FK; int chunk_index; int page_start; int page_end; text content; tsvector fts }
   topics { uuid id PK; uuid owner_id; uuid course_id FK; text name; int position }
   study_plans { uuid id PK; uuid owner_id; uuid course_id FK; text subject_profile; jsonb methods; text rationale; text model; timestamptz created_at }
   study_items { uuid id PK; uuid owner_id; uuid course_id FK; uuid topic_id; text type; jsonb body; uuid source_chunk_id FK; text source_quote; bool source_deleted; bool blocked; text model; timestamptz created_at }
@@ -51,7 +51,7 @@ erDiagram
   mock_questions { uuid id PK; uuid owner_id; uuid mock_exam_id FK; uuid study_item_id FK; int position; numeric points }
   mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb feedback; numeric score; timestamptz started_at; timestamptz submitted_at }
   llm_usage { bigint id PK; uuid owner_id; text purpose; text model; int input_tokens; int output_tokens; timestamptz at }
-  jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; text status; int attempts; text last_error_code; timestamptz run_after }
+  jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; text status; int progress; int attempts; text last_error_code; timestamptz run_after; timestamptz locked_at }
 ```
 
 ## Entidades clave
@@ -59,15 +59,16 @@ erDiagram
 | Tabla | Para qué | Notas |
 |---|---|---|
 | `courses` | Agrupa el material de una materia. | `subject_area` lo propone la IA (medicina, matemática, derecho...) y el estudiante lo puede corregir. |
-| `uploads` | Archivo subido. | `kind`: notes, book, syllabus, past_exam. `status`: received, processing, ready, error, quarantined. `error_code` estable (p. ej. `encrypted_pdf`, `too_large`, `no_text`). |
-| `chunks` | Trozos de texto con página de origen. | Búsqueda por `fts` (configuración `spanish`) en el MVP; `embedding` nullable hasta elegir proveedor de embeddings (P-014). |
+| `uploads` | Archivo subido. | `kind` (spec): apuntes, libro, silabo, examen, otro. `status`: pendiente, recibido, procesando, listo, error, cuarentena, bloqueado. `error_code` estable (ver [ingesta.md](ingesta.md)). Sin `delete` directo del estudiante: se borra por la API, que borra también el original. |
+| `upload_texts` | Texto extraído, una fila por página. | `source`: text u ocr. |
+| `chunks` | Trozos de texto con página de origen. | Búsqueda por `fts` (configuración `spanish`) con `search_chunks()`; la columna `embedding` se añade al elegir proveedor de embeddings (P-014). Solo los escribe el worker. |
 | `topics` | Temas del curso (del sílabo o detectados). | Base del progreso por tema. |
 | `study_plans` | Metodología recomendada y su porqué. | `methods`: lista de técnicas con peso y frecuencia. Se versiona creando un plan nuevo. |
 | `study_items` | Flashcards, ejercicios y preguntas de simulacro. | `type`: flashcard, exercise, mcq, open. `body` validado por esquema. Sin `source_chunk_id` válido no se guarda (cero invención). |
 | `reviews` | Historial de repaso espaciado. | `fsrs_state` y `due_at` del algoritmo de programación. |
 | `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados (número de preguntas, tipos, tiempo). |
 | `llm_usage` | Tokens por usuario y propósito. | Alimenta el tope de gasto y el ledger de tokens. Sin contenido. |
-| `jobs` | Cola simple de trabajos (ingesta, generación). | Reintentos con backoff; sin contenido en `last_error_code`. |
+| `jobs` | Cola simple de trabajos (ingesta; la generación añade su `kind`). | `claim_job()` con SKIP LOCKED; reintentos con backoff; sin contenido en `last_error_code`. |
 
 ## Índices
 

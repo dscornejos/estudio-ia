@@ -12,9 +12,9 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | ID | Type | Unit | Milestone | Status |
 |----|------|------|-----------|--------|
 | FU-01 | FU | Scaffolding + CI | M1 Base | done |
-| FU-02 | FU | Cuentas y aislamiento | M1 Base | review |
-| FU-03 | FU | Datos e ingesta | M1 Base | pending |
-| FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | pending |
+| FU-02 | FU | Cuentas y aislamiento | M1 Base | done |
+| FU-03 | FU | Datos e ingesta (subida, extracción por página, búsqueda; OCR planificado) | M1 Base | review |
+| FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | review |
 | FU-05 | FU | Superficie agéntica base | M1 Base | done |
 | DU-01 | DU | Biblioteca de material | M2 Material y plan | pending |
 | DU-02 | DU | Plan de estudio por materia | M2 Material y plan | pending |
@@ -22,3 +22,14 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | DU-04 | DU | Simulacros | M3 Práctica | pending |
 | DU-05 | DU | Ejercicios | M3 Práctica | pending |
 | DU-06 | DU | Progreso | M4 Seguimiento | pending |
+
+## Trabajo en paralelo (desde 2026-12-14)
+
+| Hilo del proyecto | Unidades | Depende de |
+|---|---|---|
+| Construir la app de estudio (integrador) | Plan, design docs, revisión de encaje de los PRs, guía de prueba con Supabase real | — |
+| Subir y procesar material de estudio | FU-03, DU-01 | FU-02 |
+| Generar flashcards y ejercicios con IA | FU-04, DU-02, DU-03, DU-05 | FU-03 (tablas `courses`, `chunks`, `topics`) |
+| Diseñar las pantallas de estudio | UI de DU-01 a DU-06 (design system) | API de `design_docs/api_contracts.md` |
+
+Orden de fusión: FU-03 primero (crea las tablas de las que dependen los demás); luego IA y pantallas. Cada migración nueva lleva un timestamp posterior a la última de `main`.

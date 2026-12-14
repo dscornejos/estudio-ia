@@ -17,6 +17,7 @@ okf_version: "0.2"
 * [Matriz de compatibilidad multi-herramienta](/docs/compat-matrix.md) - Cómo consume cada herramienta de IA las instrucciones, reglas, comandos, skills, subagentes, hooks, MCP, ignore, turbo y telemetría.
 * [Registro de decisiones](/docs/decision_log.md) - Decisiones significativas del ADS durante la planificación y la ejecución.
 * [Glosario de ABM](/docs/glossary.md) - Definiciones canónicas de ABM; ningún otro archivo redefine estos términos.
+* [Probar cuentas contra un Supabase real](/docs/guia-probar-supabase.md) - Pasos para levantar Supabase en local o en un proyecto de desarrollo y probar registro, inicio de sesión y Mi cuenta de punta a punta.
 * [Manual de ABM](/docs/manual/README.md) - Índice del manual para no programadores y cómo usarlo según lo que necesites hacer.
 * [Cheatsheet de comandos de ABM](/docs/manual/cheatsheet.md) - Los 36 comandos de ABM en una sola página, agrupados por fase, con su alias en español.
 * [a11y — accesibilidad WCAG 2.2 AA](/docs/manual/comandos/a11y.md) - Verifica accesibilidad WCAG 2.2 AA de la capa de interfaz antes de entregar.
@@ -262,6 +263,7 @@ okf_version: "0.2"
 * [Contratos de API — Estudio IA](/design_docs/api_contracts.md) - Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
 * [Arquitectura — Estudio IA](/design_docs/architecture.md) - Componentes, flujos de ingesta y generación, integraciones y superficie agéntica de la app de estudio.
 * [Modelo de datos — Estudio IA](/design_docs/data_model.md) - Entidades, relaciones, índices y aislamiento por fila de la app de estudio (Postgres + pgvector).
+* [Ingesta de material — Estudio IA](/design_docs/ingesta.md) - Flujo de subida en tres pasos, pipeline del worker, límites, búsqueda y plan de OCR para escaneos e imágenes.
 * [Guía de estilo — Estudio IA](/design_docs/style_guide.md) - Design system, tokens, tipografía y componentes base de la app de estudio.
 * [Wireframes y flujos — Estudio IA](/design_docs/ui_wireframes.md) - Navegación, pantallas clave, flujos y estados vacíos y de error de la app de estudio.
 
@@ -281,3 +283,4 @@ okf_version: "0.2"
 # web
 
 * [App web — Estudio IA](/web/README.md) - Cómo arrancar, probar y construir la app web de Estudio IA en local.
+* [Núcleo de estudio con IA (web/lib/study/core)](/web/lib/study/core/README.md) - Interfaz de entrada por página, pipeline de clasificación, metodología, flashcards, ejercicios y simulacros con cita verificada.
