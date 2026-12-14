@@ -1,0 +1,60 @@
+---
+type: Reference
+title: Núcleo de estudio con IA (web/lib/study/core)
+description: Interfaz de entrada por página, pipeline de clasificación, metodología, flashcards, ejercicios y simulacros con cita verificada.
+status: draft
+generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:40:00Z }
+---
+
+# Núcleo de estudio con IA
+
+Port a TypeScript del prototipo `APP_Builder_MAC/examples/estudio-nucleo-ia`. No toca la base de datos:
+recibe páginas y devuelve ítems listos para validar y guardar.
+
+## Entrada: texto por página
+
+```ts
+type SourcePage = { sourceId: string; kind: "notes" | "book" | "syllabus" | "past_exam"; page: number; text: string };
+```
+
+- `sourceId` es opaco (id de upload o de chunk). Vuelve intacto en `item.source.source_id`, así quien
+  persiste resuelve `study_items.source_chunk_id`.
+- `page` es la página física 1-indexada. Páginas con < 20 caracteres se tratan como vacías.
+- Pasa solo páginas del mismo dueño y curso (aislamiento: lo garantiza quien llama).
+
+## Uso
+
+```ts
+import { AnthropicLlm } from "@/lib/llm/anthropic";
+import { metered } from "@/lib/llm/metered";
+import { SupabaseUsageSink } from "@/lib/llm/usage-store";
+import { classifyMaterial, generateItems, generateMock } from "@/lib/study/core";
+
+const llm = metered(new AnthropicLlm(), new SupabaseUsageSink(supabase)); // tope mensual + llm_usage
+const plan = await classifyMaterial(llm, pages);           // materia, dominio, metodología (tabla)
+const cards = await generateItems(llm, pages, plan, { mode: "flashcards", count: 20 }); // ≤ 50
+const exs = await generateItems(llm, pages, plan, { mode: "exercises", count: 10 });    // ≤ 20
+const mock = await generateMock(llm, pages, plan, { questionCount: 20 });             // ≤ 60
+```
+
+## Salida
+
+`StudyItem` = `{ type: flashcard|exercise|mcq|open, format, origin: extraido|inspirado, front, back,
+options, solution_steps, source: { source_id, page, quote, page_corrected_from? } }`, más `discarded`
+(solo motivo y tipo, sin contenido) y `stats` (páginas sin texto, bloques procesados, omitidos y fallidos).
+`generateMock` añade `blueprint` (formato inferido de exámenes pasados o por metodología) y `warnings`
+(`sin_examen_pasado`, `menos_preguntas_de_las_pedidas`).
+
+## Garantías
+
+- Metodología por tabla determinista (`methodology.ts`); confianza < 0.6 → metodología general.
+- Material delimitado en `<pagina>` y etiquetas imitadas neutralizadas; sin herramientas (REQ-036).
+- Salida validada con JSON Schema en el proveedor y otra vez con zod.
+- Cita literal de 3 a 50 palabras verificada en la página (se corrige si está en otra); ningún campo
+  copia > 50 palabras seguidas del material (REQ-032).
+- Errores estables (`LlmError.code`, `StudyInputError.code`) sin contenido (REQ-045).
+
+## Modelo
+
+`claude-opus-5-5` por defecto, configurable por rol con `LLM_GENERATION_MODEL` y `LLM_PLANNING_MODEL`
+(P-011). Tope mensual por cuenta: `LLM_MONTHLY_TOKEN_CAP`. En tests se usa `FakeLlm` (`lib/llm/fake.ts`).
