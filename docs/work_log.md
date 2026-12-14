@@ -133,3 +133,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
   - Web CI solo si cambia `web/` o su workflow.
 - Efecto estimado: de unos 6 trabajos con multiplicador (~26 minutos-equivalente por ejecución de ABM CI) ×2 eventos a 1 trabajo ×1 evento por push.
 - Si se agotan los minutos, se valida en local: `./abm check`, `npm run lint`, `typecheck`, `test`, `build` y `web/supabase/tests/run.sh`.
+## DU-04 + DU-05 — simulacros y ejercicios con datos reales (2026-12-14)
+
+- API: `POST /api/mocks/{id}/attempts`, `PUT`/`GET /api/attempts/{id}` (corrige con `submit_attempt`; tras enviar devuelve respuestas, pasos y citas con archivo y página), `GET /api/courses/{id}/mocks` (lista para elegir el simulacro). Sin migraciones nuevas.
+- UI: `/estudio/[cursoId]/simulacro` y `/ejercicios` leen la API; botones "Generar" hacen POST y siguen `GET /api/jobs/{id}` cada 2 s (máx. 10 min) con estados de error claros. Matemática con KaTeX (`$...$`, `$$...$$`, `trust` apagado).
+- El layout de `/estudio/[cursoId]` ya lee la materia real (antes `mock-data`, que daba 404 con ids reales).
+- Decisiones: abiertas y ejercicios no puntúan (autoevaluación, así lo define `submit_attempt`); el simulacro mostrado es el más reciente; si falla el envío se conservan las respuestas para reintentar; al agotarse el tiempo se envía solo.
+- Verificado: tsc, eslint, 153 pruebas (incluye rutas de intentos y `splitMath`), `next build`. No verificado: contra Supabase real y modelo real (sin Docker ni API key); la UI no se probó en navegador.

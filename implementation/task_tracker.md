@@ -20,8 +20,8 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | DU-01 | DU | Biblioteca de material | M2 Material y plan | pending |
 | DU-02 | DU | Plan de estudio por materia | M2 Material y plan | pending |
 | DU-03 | DU | Flashcards + repaso espaciado | M3 Práctica | review |
-| DU-04 | DU | Simulacros | M3 Práctica | pending |
-| DU-05 | DU | Ejercicios | M3 Práctica | pending |
+| DU-04 | DU | Simulacros | M3 Práctica | review |
+| DU-05 | DU | Ejercicios | M3 Práctica | review |
 | DU-06 | DU | Progreso | M4 Seguimiento | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)
