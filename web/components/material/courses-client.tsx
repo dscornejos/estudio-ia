@@ -96,7 +96,7 @@ export function CoursesClient() {
             {courses.map((c) => (
               <li key={c.id}>
                 <a
-                  href={`/materias/${c.id}`}
+                  href={`/estudio/${c.id}/material`}
                   className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-zinc-300 p-4 hover:bg-zinc-100 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 dark:border-zinc-700 dark:hover:bg-zinc-800"
                 >
                   <span className="font-medium">{c.name}</span>

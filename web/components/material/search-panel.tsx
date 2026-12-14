@@ -78,7 +78,7 @@ export function SearchPanel({ courseId }: { courseId: string }) {
           {results.map((r) => (
             <li key={r.chunk_id} className="rounded-md border border-zinc-300 p-3 dark:border-zinc-700">
               <p className="text-sm font-medium">
-                <a href={`/materias/${courseId}/archivos/${r.upload_id}?page=${r.page}`} className="underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
+                <a href={`/estudio/${courseId}/archivos/${r.upload_id}?page=${r.page}`} className="underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
                   {r.file_name}
                 </a>{" "}
                 · página {r.page}

@@ -113,3 +113,24 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Riesgos aceptados, que solo afectan a datos propios:
   - el estudiante puede leer por PostgREST la respuesta de una pregunta de simulacro;
   - puede escribir otra metodología en su plan.
+
+## 2026-12-14 — DU-02 plan de estudio y unión de /materias en /estudio (P-019)
+
+- Pestaña **Plan** en `/estudio/[cursoId]/plan`:
+  - estado vacío con botón "Generar plan con IA";
+  - progreso mientras trabaja la IA (sondeo de `/api/jobs/{id}`);
+  - método, técnicas, formatos y por qué;
+  - aviso cuando se usó el método general;
+  - corregir materia y tipo, lo que recalcula el método sin llamar al modelo.
+- Hook común para generar desde la interfaz: `components/study/generation.ts` (`useGeneration`, mensajes por código de error).
+- **Decisión P-019**: manda `/estudio` y no `/materias`, al revés del default. Motivo: `/estudio` ya tiene la estructura de curso con pestañas (material, plan, flashcards, simulacros, ejercicios) y `/materias` solo cubría el material.
+  - El material real (subida, archivos, búsqueda) ahora vive en la pestaña Material, y el texto extraído en `/estudio/[cursoId]/archivos/[uploadId]`.
+  - `/materias/*` redirige con `redirects()` de `next.config.ts`.
+  - El encabezado del curso lee el curso y el plan reales.
+- Al entrar, la persona llega a `/estudio` en vez de a `/cuenta`. Hay navegación "Mis cursos · Mi cuenta" y un enlace desde `/cuenta`.
+- Verificado:
+  - typecheck, lint, 146 tests y build;
+  - Playwright contra un Supabase falso (sesión y tablas mínimas) con la API interceptada: vacío → generar → sondeo → plan → corregir, sin errores de consola, en móvil 390 px;
+  - sin sesión, `/estudio`, `/materias/*` y el plan llevan a `/entrar`.
+- No verificado: con Supabase real y el worker. La prueba en la laptop de Diego queda para cuando él lo pida.
+

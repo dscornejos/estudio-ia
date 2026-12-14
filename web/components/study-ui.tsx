@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Citation } from "@/lib/study/types";
 
@@ -42,5 +43,13 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
 }
 
 export function PageShell({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">{children}</main>;
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+      <nav aria-label="Principal" className="flex justify-end gap-4 text-sm">
+        <Link href="/estudio" className="underline underline-offset-2">Mis cursos</Link>
+        <Link href="/cuenta" className="underline underline-offset-2">Mi cuenta</Link>
+      </nav>
+      {children}
+    </main>
+  );
 }

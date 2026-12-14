@@ -66,7 +66,7 @@ export function TextViewer({ courseId, uploadId }: { courseId: string; uploadId:
   return (
     <>
       <div>
-        <a href={`/materias/${courseId}`} className={`${linkBtn} text-sm`}>← Volver a la materia</a>
+        <a href={`/estudio/${courseId}/material`} className={`${linkBtn} text-sm`}>← Volver al material</a>
         <h1 className="mt-2 break-all text-2xl font-semibold tracking-tight">{upload?.file_name ?? "Texto extraído"}</h1>
       </div>
 
