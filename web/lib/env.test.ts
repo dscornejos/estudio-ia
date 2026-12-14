@@ -7,6 +7,8 @@ describe("checkServerEnv", () => {
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "pk",
       ANTHROPIC_API_KEY: "k",
+      SITE_URL: "http://localhost:3000",
+      LOGIN_THROTTLE_SECRET: "x".repeat(32),
     });
     expect(r.ok).toBe(true);
   });
@@ -15,7 +17,12 @@ describe("checkServerEnv", () => {
     const r = checkServerEnv({ ANTHROPIC_API_KEY: "secreto" });
     expect(r).toEqual({
       ok: false,
-      missing: ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_URL"],
+      missing: [
+        "LOGIN_THROTTLE_SECRET",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "SITE_URL",
+      ],
     });
     expect(JSON.stringify(r)).not.toContain("secreto");
   });
@@ -25,6 +32,8 @@ describe("checkServerEnv", () => {
       NEXT_PUBLIC_SUPABASE_URL: "no-es-url",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "pk",
       ANTHROPIC_API_KEY: "k",
+      SITE_URL: "http://localhost:3000",
+      LOGIN_THROTTLE_SECRET: "x".repeat(32),
     });
     expect(r).toEqual({ ok: false, missing: ["NEXT_PUBLIC_SUPABASE_URL"] });
   });

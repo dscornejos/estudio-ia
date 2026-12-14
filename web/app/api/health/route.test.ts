@@ -22,6 +22,8 @@ describe("GET /api/health", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "pk");
     vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("SITE_URL", "http://localhost:3000");
+    vi.stubEnv("LOGIN_THROTTLE_SECRET", "x".repeat(32));
     const body = await (await GET()).json();
     expect(body).toEqual({ status: "ok", service: "estudio-ia", missing_config: [] });
   });

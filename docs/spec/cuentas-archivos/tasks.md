@@ -28,12 +28,12 @@ stack. Nada se construye hasta que Diego apruebe esta spec (revisión humana obl
 | TASK | Unidad | Descripción | REQ | TEST | Estado |
 |---|---|---|---|---|---|
 | TASK-001 | FU-01 | Migraciones de las tablas del inventario con `owner_id` e índices | 040 | `test_schema_inventory` | pendiente |
-| TASK-002 | FU-01 | Aislamiento por fila, denegación por defecto al operador (tablas y almacenamiento), concesión por archivo y revocable | 006, 007 | `test_rls_other_owner_404`, `test_operator_denied_by_default`, `test_grant_scoped_and_revocable` | pendiente |
-| TASK-003 | FU-02 | Registro con verificación, edad mínima y consentimientos versionados | 001, 002, 003 | `test_register_requires_verification`, `test_underage_leaves_no_trace`, `test_consents_versioned` | pendiente |
-| TASK-004 | FU-02 | Hash de contraseña, cookies seguras, rate limit por par y global | 004, 005 | `test_password_hash`, `test_cookie_flags`, `test_login_rate_limited`, `test_global_rate_limit` | pendiente |
-| TASK-024 | FU-02 | Recuperación y cambio de contraseña y correo, invalidación de sesiones, CSRF, segundo factor de operador | 007, 008 | `test_reset_token_single_use`, `test_sessions_revoked_on_change`, `test_csrf_required`, `test_operator_requires_mfa` | pendiente |
-| TASK-005 | FU-02 | `audit_log` de solo inserción, eventos auditados y seudonimización al borrar cuenta | 048, 042 | `test_audit_events`, `test_audit_pseudonymized_on_delete` | pendiente |
-| TASK-006 | FU-02 | Logs estructurados sin contenido ni correo | 045 | `test_logs_have_no_content` | pendiente |
+| TASK-002 | FU-01 | Aislamiento por fila, denegación por defecto al operador (tablas y almacenamiento), concesión por archivo y revocable | 006, 007 | `test_rls_other_owner_404`, `test_operator_denied_by_default`, `test_grant_scoped_and_revocable` | parcial (tablas de cuentas; archivos y almacenamiento en DU-01) |
+| TASK-003 | FU-02 | Registro con verificación, edad mínima y consentimientos versionados | 001, 002, 003 | `test_register_requires_verification`, `test_underage_leaves_no_trace`, `test_consents_versioned` | hecho (estudio-ia FU-02) |
+| TASK-004 | FU-02 | Hash de contraseña, cookies seguras, rate limit por par y global | 004, 005 | `test_password_hash`, `test_cookie_flags`, `test_login_rate_limited`, `test_global_rate_limit` | hecho (estudio-ia FU-02; hash y cookies los da el proveedor de identidad) |
+| TASK-024 | FU-02 | Recuperación y cambio de contraseña y correo, invalidación de sesiones, CSRF, segundo factor de operador | 007, 008 | `test_reset_token_single_use`, `test_sessions_revoked_on_change`, `test_csrf_required`, `test_operator_requires_mfa` | parcial (falta UI de cambio de correo; CSRF por verificación de origen del framework) |
+| TASK-005 | FU-02 | `audit_log` de solo inserción, eventos auditados y seudonimización al borrar cuenta | 048, 042 | `test_audit_events`, `test_audit_pseudonymized_on_delete` | hecho (estudio-ia FU-02) |
+| TASK-006 | FU-02 | Logs estructurados sin contenido ni correo | 045 | `test_logs_have_no_content` | hecho (estudio-ia FU-02) |
 | TASK-007 | DU-01 | Subida con validación por contenido, tamaño, cuota, `kind` y materia | 010, 011, 012 | `test_upload_rejects_disguised_exe`, `test_upload_size_and_quota`, `test_upload_requires_kind` | pendiente |
 | TASK-008 | DU-01 | Almacenamiento privado cifrado y URL firmada de descarga | 013, 015 | `test_signed_url_expires`, `test_no_cross_account_dedup` | pendiente |
 | TASK-009 | DU-01 | Pipeline: staging → antimalware → extracción aislada → troceo → embeddings → promoción | 011, 014, 018 | `test_eicar_quarantined`, `test_pipeline_happy_path`, `test_extractor_resource_limits` | pendiente |
@@ -57,4 +57,4 @@ stack. Nada se construye hasta que Diego apruebe esta spec (revisión humana obl
 
 - [x] Todo `REQ-NNN` de [requirements.md](requirements.md) aparece en al menos una fila.
 - [ ] Toda fila tiene un `TEST` ejecutable (falta elegir stack).
-- [ ] Revisión humana de Diego sobre requisitos y supuestos S-1 a S-6.
+- [x] Revisión humana de Diego sobre requisitos y supuestos S-1 a S-6 (2026-12-14).
