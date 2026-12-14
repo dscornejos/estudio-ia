@@ -42,15 +42,16 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
   });
 }
 
-/** Tarjetas con repaso vencido (due_at ≤ ahora), las más atrasadas primero. */
-export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
+/**
+ * Tarjetas con repaso vencido (due_at ≤ ahora), las más atrasadas primero. Con practice, en cambio,
+ * las menos afianzadas del curso aunque no toque repasarlas todavía.
+ */
+export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
   const nowIso = new Date().toISOString();
-  const { data: sched, error, count } = await sb
-    .from("card_schedule")
-    .select("study_item_id, due_at, reps", { count: "exact" })
-    .eq("course_id", courseId)
-    .lte("due_at", nowIso)
-    .order("due_at", { ascending: true })
+  const base = sb.from("card_schedule").select("study_item_id, due_at, reps", { count: "exact" }).eq("course_id", courseId);
+  const { data: sched, error, count } = await (practice
+    ? base.order("interval_days", { ascending: true }).order("ease", { ascending: true })
+    : base.lte("due_at", nowIso).order("due_at", { ascending: true }))
     .order("study_item_id", { ascending: true })
     .limit(limit);
   if (error) return { error };

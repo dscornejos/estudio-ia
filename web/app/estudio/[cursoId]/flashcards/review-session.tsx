@@ -33,7 +33,7 @@ type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
  * Las marcadas "Otra vez" vuelven al final de la sesión como práctica: esa vuelta no se guarda, para
  * no alterar el calendario de repasos.
  */
-export function ReviewSession({ cards, total, courseId }: { cards: ReviewCard[]; total: number; courseId: string }) {
+export function ReviewSession({ cards, total, courseId, practiceOnly = false }: { cards: ReviewCard[]; total: number; courseId: string; practiceOnly?: boolean }) {
   const router = useRouter();
   const [retryCards, setRetryCards] = useState<ReviewCard[]>([]);
   const queue = [...cards, ...retryCards];
@@ -48,7 +48,7 @@ export function ReviewSession({ cards, total, courseId }: { cards: ReviewCard[];
   const showRef = useRef<HTMLButtonElement>(null);
   const done = index >= queue.length;
   const current = queue[index];
-  const practice = index >= cards.length;
+  const practice = practiceOnly || index >= cards.length;
 
   const send = useCallback(async (p: Pending, slot: number | null) => {
     setInFlight((n) => n + 1);
@@ -169,6 +169,16 @@ export function ReviewSession({ cards, total, courseId }: { cards: ReviewCard[];
     </>
   );
 
+  if (done && practiceOnly) {
+    return (
+      <div role="status" className="flex flex-col gap-4">
+        <EmptyState title="¡Práctica terminada! 🌅">Tu calendario de repasos sigue igual.</EmptyState>
+        {alerts}
+        <Link href={`/estudio/${courseId}/progreso`} className={`${btnSecondary} self-start`}>Ver qué sigue</Link>
+      </div>
+    );
+  }
+
   if (done) {
     const again = log.filter((l) => l.grade === "again").length;
     const good = log.length - again;
@@ -196,7 +206,7 @@ export function ReviewSession({ cards, total, courseId }: { cards: ReviewCard[];
         <div className="flex-1"><ProgressBar value={index} max={queue.length} label="Progreso del repaso" /></div>
         <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{index + 1}/{queue.length}</p>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{index < cards.length && practiceOnly ? "Práctica extra (no cambia tu calendario)" : practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
       <article
         key={`${current.id}-${index}`}
         aria-label={`Tarjeta ${index + 1}`}
