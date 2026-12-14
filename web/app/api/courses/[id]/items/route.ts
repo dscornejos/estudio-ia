@@ -7,7 +7,8 @@ const ROUTE = "/api/courses/[id]/items";
 type Ctx = { params: Promise<{ id: string }> };
 
 const querySchema = z.object({
-  type: z.enum(["flashcard", "exercise", "mcq", "open"]).optional(),
+  /** practice = todo lo que no es flashcard: problemas, opción múltiple y respuesta abierta. */
+  type: z.enum(["flashcard", "exercise", "mcq", "open", "practice"]).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor: id del último ítem de la página anterior. */
   after: z.uuid().optional(),
@@ -40,7 +41,8 @@ export async function GET(request: Request, { params }: Ctx) {
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(parsed.data.limit);
-  if (parsed.data.type) q = q.eq("type", parsed.data.type);
+  if (parsed.data.type === "practice") q = q.neq("type", "flashcard");
+  else if (parsed.data.type) q = q.eq("type", parsed.data.type);
   if (parsed.data.after) {
     // Cursor compuesto (created_at, id): un lote insertado comparte created_at.
     const { data: last } = await s.supabase.from("study_items").select("created_at").eq("id", parsed.data.after).maybeSingle();

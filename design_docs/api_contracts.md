@@ -37,10 +37,11 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `DELETE /api/uploads/{id}` | 204 | 404 | DU-01 |
 | `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera (o regenera) el plan | 409 (sin material), 429 (tope mensual) | FU-06 |
 | `GET /api/courses/{id}/plan` · `PATCH` | plan vigente `{subject, domain, level, methodology_id, methods, rationale, confidence, fallback_used, edited_at}`; `PATCH {subject?, domain?}` recalcula la metodología con la tabla, sin llamar al modelo | 404, 422 | FU-06 |
-| `GET /api/courses/{id}/items?type=&limit=&after=` | `{items: [ítem], next}` (forma de abajo, con `source.file_name`); `after` = `next` de la página anterior; sin las preguntas de simulacro | 404, 422 | FU-06 |
+| `GET /api/courses/{id}/items?type=&limit=&after=` | `{items: [ítem], next}` (`type`: `flashcard`, `exercise`, `mcq`, `open` o `practice` = todo menos flashcards; forma de abajo, con `source.file_name`); `after` = `next` de la página anterior; sin las preguntas de simulacro | 404, 422 | FU-06 |
 | `GET /api/mocks/{id}` | simulacro con `questions[{position, points, item}]`, sin respuestas ni citas (`item.source = null`); omite las preguntas bloqueadas | 404 | FU-06 |
 | `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 `{job_id}`; repetir la misma petición devuelve el mismo trabajo; otra distinta con una en curso → 409 | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
+| `PATCH /api/study-items/{id}` | `{blocked}` → oculta o recupera un ítem propio | 404, 422 | DU-03 |
 | `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha; la calcula `record_review()` en la base (SM-2) | 404, 422 | DU-03 |
 | `POST /api/courses/{id}/mocks` | `{count≤60?, time_limit_min? (5-240), topic_id?}` → 202 `{job_id}`; sin examen pasado usa formato por metodología y lo avisa en `result.warnings` | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/mocks` | `{mocks: [{id, title, time_limit_min, warnings, created_at}]}`, el más nuevo primero | 404 | DU-04 |

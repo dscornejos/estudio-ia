@@ -9,7 +9,7 @@ function resultRef(d: { kind: string; upload_id: string | null; course_id: strin
   if (!d.course_id) return null;
   if (d.kind === "plan") return `/api/courses/${d.course_id}/plan`;
   if (d.kind === "mock") return d.result_ref ? `/api/mocks/${d.result_ref}` : null;
-  return `/api/courses/${d.course_id}/items?type=${d.kind === "flashcards" ? "flashcard" : "exercise"}`;
+  return `/api/courses/${d.course_id}/items?type=${d.kind === "flashcards" ? "flashcard" : "practice"}`;
 }
 
 /** Estado de un trabajo largo (ingesta o generación). Nunca devuelve contenido, solo cifras y códigos. */

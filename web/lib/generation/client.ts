@@ -33,6 +33,11 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Oculta o recupera un ítem que al estudiante no le sirve. */
+export function setHidden(itemId: string, blocked: boolean): Promise<unknown> {
+  return apiJson(`/api/study-items/${itemId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ blocked }) });
+}
+
 /** Texto de la cita: archivo y página, o aviso si el archivo se borró. */
 export function sourceLabel(s: ApiSource): string {
   if ("deleted" in s) return "El archivo de origen se borró";
