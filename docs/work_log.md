@@ -57,6 +57,14 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - `docs/guia-probar-supabase.md` + `web/scripts/env-local.sh`; redirección `http://127.0.0.1:3000/auth/confirm` permitida en la config local.
 - Tracker: responsables por hilo y orden de fusión.
 
+## 2026-12-14 — FU-02: arreglos tras probar con Supabase real
+
+- Pruebas de la guía en la laptop de Diego (Supabase local, Mailpit): 10 de 12 pasan. Fallaban la 2 (el enlace de confirmación acababa en /entrar) y la 7 (la otra sesión seguía activa tras cambiar la contraseña).
+- Arreglos: `currentUser()` valida con `getUser()` contra el servidor de Auth en lugar de `getClaims()`, y lo usan /cuenta, sus acciones, /actualizar-clave y `updatePassword` (REQ-008). `/auth/confirm` redirige sobre `SITE_URL` (`lib/auth/redirect.ts`), no sobre el host de la petición. Las cuentas usan `checkAuthEnv()` y ya no exigen `ANTHROPIC_API_KEY`. El enlace de recuperación lleva `flow=recovery`, para que con PKCE se registre `password_reset_request`. Se añade `connection()` antes de leer la sesión, para evitar el aviso de `Date.now()` con Cache Components.
+- Verificado: lint, typecheck, 77 tests y build.
+- No verificado: repetición de las 12 pruebas en la laptop (pendiente tras el merge).
+- Riesgo residual: PostgREST acepta el JWT anterior hasta que caduca (1 h) si se le llama directamente con él; la app ya no lo usa tras validar con `getUser()`.
+
 ## 2026-12-14 — FU-03 subida e ingesta de material
 
 - Migración `20261214060000_material.sql` (+ reversión): `courses`, `topics`, `uploads`, `upload_texts` por página, `chunks` con FTS en español, `jobs`; buckets privados `material-staging` y `material`; `create_upload` (cuota de 1 GB atómica), `mark_uploaded`, `claim_job`, `search_chunks`, `my_storage`. Sin delete directo del estudiante (lo hace la API con el almacenamiento).

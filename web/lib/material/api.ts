@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { problem } from "@/lib/http/problem";
 import { log } from "@/lib/log";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, currentUser } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: string) => UUID.test(v);
@@ -12,13 +12,15 @@ export const COURSE_COLUMNS = "id, name, subject_area, language, created_at";
 
 export type Session = { supabase: SupabaseClient; userId: string };
 
-/** Sesión verificada o una respuesta 401 lista para devolver. */
+/**
+ * Sesión validada contra el servidor de Auth (currentUser usa getUser: una sesión cerrada en otro
+ * dispositivo deja de valer al momento) o una respuesta 401 lista para devolver.
+ */
 export async function requireSession(): Promise<Session | Response> {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const sub = data?.claims?.sub;
-  if (error || !sub) return problem(401, "Inicia sesión para continuar");
-  return { supabase: supabase as unknown as SupabaseClient, userId: sub };
+  const user = await currentUser(supabase);
+  if (!user) return problem(401, "Inicia sesión para continuar");
+  return { supabase: supabase as unknown as SupabaseClient, userId: user.id };
 }
 
 export const notFound = () => problem(404, "No encontrado");

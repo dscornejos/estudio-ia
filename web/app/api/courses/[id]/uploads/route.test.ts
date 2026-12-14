@@ -4,9 +4,10 @@ const state = vi.hoisted(() => ({ sub: "11111111-1111-1111-1111-111111111111" as
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    auth: { getClaims: async () => ({ data: state.sub ? { claims: { sub: state.sub } } : null, error: null }) },
+    auth: { getUser: async () => ({ data: { user: state.sub ? { id: state.sub, email: null } : null }, error: null }) },
     rpc: async () => ({ data: null, error: state.rpcError }),
   }),
+  currentUser: async () => (state.sub ? { id: state.sub, email: null } : null),
 }));
 
 import { POST } from "./route";

@@ -1,9 +1,7 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { currentUser } from "@/lib/supabase/server";
 
-/** Redirige a /entrar si no hay sesión (mismo patrón que app/cuenta/page.tsx). */
+/** Redirige a /entrar si no hay sesión válida (getUser contra Auth, no solo la firma del token). */
 export async function requireSession(): Promise<void> {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) redirect("/entrar");
+  if (!(await currentUser())) redirect("/entrar");
 }
