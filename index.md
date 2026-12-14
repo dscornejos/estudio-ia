@@ -17,6 +17,7 @@ okf_version: "0.2"
 * [Matriz de compatibilidad multi-herramienta](/docs/compat-matrix.md) - Cómo consume cada herramienta de IA las instrucciones, reglas, comandos, skills, subagentes, hooks, MCP, ignore, turbo y telemetría.
 * [Registro de decisiones](/docs/decision_log.md) - Decisiones significativas del ADS durante la planificación y la ejecución.
 * [Glosario de ABM](/docs/glossary.md) - Definiciones canónicas de ABM; ningún otro archivo redefine estos términos.
+* [Probar cuentas contra un Supabase real](/docs/guia-probar-supabase.md) - Pasos para levantar Supabase en local o en un proyecto de desarrollo y probar registro, inicio de sesión y Mi cuenta de punta a punta.
 * [Manual de ABM](/docs/manual/README.md) - Índice del manual para no programadores y cómo usarlo según lo que necesites hacer.
 * [Cheatsheet de comandos de ABM](/docs/manual/cheatsheet.md) - Los 36 comandos de ABM en una sola página, agrupados por fase, con su alias en español.
 * [a11y — accesibilidad WCAG 2.2 AA](/docs/manual/comandos/a11y.md) - Verifica accesibilidad WCAG 2.2 AA de la capa de interfaz antes de entregar.

@@ -22,3 +22,14 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | DU-04 | DU | Simulacros | M3 Práctica | pending |
 | DU-05 | DU | Ejercicios | M3 Práctica | pending |
 | DU-06 | DU | Progreso | M4 Seguimiento | pending |
+
+## Trabajo en paralelo (desde 2026-12-14)
+
+| Hilo del proyecto | Unidades | Depende de |
+|---|---|---|
+| Construir la app de estudio (integrador) | Plan, design docs, revisión de encaje de los PRs, guía de prueba con Supabase real | — |
+| Subir y procesar material de estudio | FU-03, DU-01 | FU-02 |
+| Generar flashcards y ejercicios con IA | FU-04, DU-02, DU-03, DU-05 | FU-03 (tablas `courses`, `chunks`, `topics`) |
+| Diseñar las pantallas de estudio | UI de DU-01 a DU-06 (design system) | API de `design_docs/api_contracts.md` |
+
+Orden de fusión: FU-03 primero (crea las tablas de las que dependen los demás); luego IA y pantallas. Cada migración nueva lleva un timestamp posterior a la última de `main`.
