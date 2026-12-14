@@ -2,12 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/study-ui";
-import { repo } from "@/lib/study/mock-data";
+import { isUuid } from "@/lib/material/api";
+import { createClient } from "@/lib/supabase/server";
 import { CourseTabs } from "./course-tabs";
 
 async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
-  const course = await repo.getCourse(cursoId);
+  if (!isUuid(cursoId)) notFound();
+  // RLS: solo devuelve la materia si es del usuario con sesión.
+  const supabase = await createClient();
+  const { data: course } = await supabase.from("courses").select("id, name, subject_area").eq("id", cursoId).maybeSingle();
   if (!course) notFound();
   return (
     <>
@@ -15,7 +19,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
         <Link href="/estudio" className="text-sm underline underline-offset-2">← Mis cursos</Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{course.name}</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {course.subject}. Método sugerido: {course.methodology}.
+          {course.subject_area ?? "Materia sin clasificar"}.
         </p>
       </div>
       <CourseTabs cursoId={cursoId} />
