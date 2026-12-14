@@ -96,7 +96,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     return { message: "Correo o contraseña incorrectos." };
   }
   await supabase.rpc("audit", { p_action: "login" });
-  redirect("/cuenta");
+  redirect("/estudio");
 }
 
 /** Pide el enlace para restablecer la contraseña; siempre responde lo mismo (REQ-008). */

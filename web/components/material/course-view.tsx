@@ -12,6 +12,7 @@ import { UploadForm } from "@/components/material/upload-form";
 type Storage = { used_bytes: number; quota_bytes: number };
 const linkBtn = "underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600";
 
+/** Material de una materia: subida, archivos, búsqueda y borrado. Va dentro de /estudio/[cursoId], que pone el título. */
 export function CourseView({ courseId }: { courseId: string }) {
   const [course, setCourse] = useState<Course | null>(null);
   const [courseError, setCourseError] = useState<{ msg: string; notFound: boolean } | null>(null);
@@ -74,7 +75,7 @@ export function CourseView({ courseId }: { courseId: string }) {
     try {
       if (delCourse) {
         await api(`/api/courses/${courseId}`, { method: "DELETE" });
-        router.push("/materias");
+        router.push("/estudio");
         return;
       }
       if (delUpload) {
@@ -99,7 +100,7 @@ export function CourseView({ courseId }: { courseId: string }) {
       <div className="flex flex-col items-start gap-3">
         <h1 className="text-2xl font-semibold">{courseError.notFound ? "No encontramos esta materia" : "No pudimos abrir la materia"}</h1>
         <Notice>{courseError.msg}</Notice>
-        <Link href="/materias" className="underline">Volver a mis materias</Link>
+        <Link href="/estudio" className="underline">Volver a mis cursos</Link>
       </div>
     );
   }
@@ -107,11 +108,6 @@ export function CourseView({ courseId }: { courseId: string }) {
   const pct = storage ? Math.min(100, Math.round((storage.used_bytes / storage.quota_bytes) * 100)) : 0;
   return (
     <>
-      <div>
-        <Link href="/materias" className={`${linkBtn} text-sm`}>← Mis materias</Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{course ? course.name : "Cargando…"}</h1>
-      </div>
-
       <section aria-labelledby="subir" className="flex flex-col gap-3">
         <h2 id="subir" className="text-lg font-medium">Subir material</h2>
         <UploadForm courseId={courseId} onUploaded={() => void loadUploads()} />
@@ -163,7 +159,7 @@ export function CourseView({ courseId }: { courseId: string }) {
                 <div className="flex flex-wrap gap-4 text-sm">
                   {u.status === "listo" && (
                     <>
-                      <a href={`/materias/${courseId}/archivos/${u.id}`} className={linkBtn}>
+                      <a href={`/estudio/${courseId}/archivos/${u.id}`} className={linkBtn}>
                         Ver texto<span className="sr-only"> de {u.file_name}</span>
                       </a>
                       <button type="button" onClick={() => void download(u)} className={linkBtn}>
