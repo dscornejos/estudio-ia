@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { checkServerEnv } from "@/lib/env";
+import { checkAuthEnv } from "@/lib/env";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { log } from "@/lib/log";
 import type { FormState } from "@/lib/auth/state";
@@ -14,14 +14,14 @@ import {
   parseSignup,
   resetRequestSchema,
 } from "@/lib/auth/validation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, currentUser } from "@/lib/supabase/server";
 
 const UNAVAILABLE: FormState = { message: "El servicio no está disponible en este momento. Inténtalo más tarde." };
 const CHECK_EMAIL =
   "Si el correo es válido, te enviamos un enlace para confirmar tu cuenta. Revisa tu bandeja de entrada y la de spam.";
 
 function config() {
-  const check = checkServerEnv();
+  const check = checkAuthEnv();
   return check.ok ? check.env : null;
 }
 
@@ -107,7 +107,7 @@ export async function requestPasswordReset(_prev: FormState, form: FormData): Pr
   if (!env) return UNAVAILABLE;
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${env.SITE_URL}/auth/confirm?next=/actualizar-clave`,
+    redirectTo: `${env.SITE_URL}/auth/confirm?next=/actualizar-clave&flow=recovery`,
   });
   if (error && error.status !== 429) log("warn", { event: "password_reset_failed", error_code: error.code ?? "unknown" });
   return {
@@ -121,8 +121,7 @@ export async function updatePassword(_prev: FormState, form: FormData): Promise<
   const parsed = newPasswordSchema.safeParse({ password: form.get("password"), confirm: form.get("confirm") });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) redirect("/entrar");
+  if (!(await currentUser(supabase))) redirect("/entrar");
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {

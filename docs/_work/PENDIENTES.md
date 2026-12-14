@@ -27,3 +27,4 @@ Cada ítem ya tiene su default aplicado. Responde solo si quieres cambiarlo (`ab
 | P-012 | propuesta de alcance | Copyright: libros subidos son privados del usuario y nunca se comparten entre cuentas | privado por cuenta | biblioteca compartida (fuera del MVP) | — | abierto |
 | P-013 | aprobación | Aprobar plan de init-project (FU-01..05, DU-01..06, 4 milestones) | aprobar y empezar FU-01 tras confirmar stack | — | — | abierto |
 | P-014 | decisión | Embeddings: el proveedor LLM no ofrece embeddings; MVP con búsqueda de texto completo | texto completo (Postgres, español) y columna embedding lista | proveedor de embeddings externo desde el inicio | — | abierto |
+| P-015 | decisión | FU-02: el token de una sesión cerrada sigue valiendo ante PostgREST hasta que caduca (jwt_expiry 3600 s) | mantener 3600 s en desarrollo; revisar antes de producción | bajar jwt_expiry a 600 s en producción | medio | abierto |

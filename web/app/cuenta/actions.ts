@@ -6,14 +6,13 @@ import { PRIVACY_VERSION } from "@/lib/legal";
 import { log } from "@/lib/log";
 import type { FormState } from "@/lib/auth/state";
 import { fieldErrors, profileSchema } from "@/lib/auth/validation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, currentUser } from "@/lib/supabase/server";
 
 async function sessionClient() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  if (!userId) redirect("/entrar");
-  return { supabase, userId };
+  const user = await currentUser(supabase);
+  if (!user) redirect("/entrar");
+  return { supabase, userId: user.id };
 }
 
 /** Corregir el nombre visible (REQ-043). */
