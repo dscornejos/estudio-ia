@@ -19,7 +19,14 @@ export async function GET(request: Request, { params }: Ctx) {
   if (!course) return notFound();
   const { data: rows, error } = await s.supabase.rpc("search_chunks", { p_course_id: id, p_query: parsed.data.q, p_limit: 20 });
   if (error) return fromDbError(error, ROUTE, s.userId);
-  const results = (rows ?? []) as { chunk_id: string; upload_id: string; page_start: number; page_end: number; snippet: string }[];
+  const results = (rows ?? []) as {
+    chunk_id: string;
+    upload_id: string;
+    page_start: number;
+    page_end: number;
+    match_page: number;
+    snippet: string;
+  }[];
   const ids = [...new Set(results.map((r) => r.upload_id))];
   const names = new Map<string, string>();
   if (ids.length) {
@@ -33,6 +40,8 @@ export async function GET(request: Request, { params }: Ctx) {
       file_name: names.get(r.upload_id) ?? "",
       page_start: r.page_start,
       page_end: r.page_end,
+      /** Página donde está la coincidencia (la primera del trozo que la contiene). */
+      page: r.match_page ?? r.page_start,
       ...snippetParts(r.snippet),
     })),
   });
