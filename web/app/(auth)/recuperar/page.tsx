@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell } from "@/components/form";
 import { ResetForm } from "./reset-form";
 
-export const metadata: Metadata = { title: "Recuperar contraseña · Estudio IA" };
+export const metadata: Metadata = { title: "Recuperar contraseña · Estudiora" };
 
 export default function Page() {
   return (

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { EmptyState } from "@/components/study-ui";
+import { EmptyState, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { dueCards } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 import { GenerateButton } from "./generate-button";
 import { ReviewSession, type ReviewCard } from "./review-session";
 
-export const metadata: Metadata = { title: "Flashcards · Estudio IA" };
+export const metadata: Metadata = { title: "Flashcards · Estudiora" };
 
 async function Due({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
@@ -43,7 +43,7 @@ export default function Page(props: PageProps<"/estudio/[cursoId]/flashcards">) 
   return (
     <section aria-labelledby="t" className="flex flex-col gap-4">
       <h2 id="t" className="text-lg font-semibold">Repaso de hoy</h2>
-      <Suspense fallback={<p role="status">Cargando tarjetas…</p>}>
+      <Suspense fallback={<ListSkeleton label="Cargando tarjetas…" />}>
         <Due params={props.params} />
       </Suspense>
     </section>

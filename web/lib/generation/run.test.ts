@@ -101,6 +101,13 @@ class MemoryPort implements GenerationPort {
   async countMocks() {
     return this.mocks.length;
   }
+  progressLog: number[] = [];
+  async existingItems() {
+    return this.items.filter((i) => i.type === "flashcard").map((i) => ({ front: i.body.front, back: i.body.back }));
+  }
+  async setProgress(_id: string, n: number) {
+    this.progressLog.push(n);
+  }
   async finish(id: string, ref: string | null, result: JobResult) {
     this.finished.push({ id, ref, result });
   }
@@ -140,6 +147,22 @@ describe("runGenerationJob", () => {
     }
     expect(port.items.some((i) => i.source_quote.includes("diabetes"))).toBe(false);
     expect(port.finished[0].result.discarded).toBeGreaterThan(0);
+  });
+
+  it("informa progreso creciente por etapas, sin pasar de 99 antes de terminar", async () => {
+    const port = new MemoryPort();
+    await runGenerationJob(port, llm(), job("flashcards", { count: 5 }), "fake-model");
+    expect(port.progressLog.length).toBeGreaterThan(2);
+    expect([...port.progressLog].sort((a, b) => a - b)).toEqual(port.progressLog);
+    expect(Math.max(...port.progressLog)).toBeLessThan(100);
+  });
+
+  it("no repite tarjetas al generar de nuevo sobre el mismo material", async () => {
+    const port = new MemoryPort();
+    await runGenerationJob(port, llm(), job("flashcards", { count: 5 }), "fake-model");
+    const first = port.items.length;
+    await runGenerationJob(port, llm(), job("flashcards", { count: 5 }), "fake-model");
+    expect(port.items.length).toBe(first);
   });
 
   it("reutiliza el plan vigente (también el corregido por el estudiante)", async () => {

@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { btnPrimary } from "@/components/study-ui";
+import { GenerationProgress } from "@/components/generation/progress";
 import { jobErrorMessage } from "@/components/study/generation";
 
 type Props = {
   /** Ruta POST de generación, p. ej. /api/courses/{id}/mocks. */
   endpoint: string;
   label: string;
+  /** Qué se está preparando, para el aviso de progreso ("tus ejercicios"). */
+  what?: string;
   body?: Record<string, unknown>;
   /** Se llama cuando el trabajo termina bien. */
   onDone: (warnings: string[]) => void;
@@ -22,7 +25,8 @@ async function problemText(res: Response): Promise<string> {
 }
 
 /** Pide generar con IA y sigue el trabajo (GET /api/jobs/{id}) hasta que termine. */
-export function GenerateButton({ endpoint, label, body, onDone }: Props) {
+export function GenerateButton({ endpoint, label, what = "tu material de estudio", body, onDone }: Props) {
+  const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [isError, setIsError] = useState(false);
@@ -37,7 +41,8 @@ export function GenerateButton({ endpoint, label, body, onDone }: Props) {
   async function run() {
     setBusy(true);
     setIsError(false);
-    setMsg("Generando con IA… puede tardar un par de minutos.");
+    setMsg("");
+    setProgress(0);
     try {
       const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
       if (!res.ok) throw new Error(await problemText(res));
@@ -47,7 +52,8 @@ export function GenerateButton({ endpoint, label, body, onDone }: Props) {
         if (!alive.current) return;
         const jr = await fetch(`/api/jobs/${job_id}`);
         if (!jr.ok) throw new Error(await problemText(jr));
-        const j = (await jr.json()) as { status: string; error_code: string | null; result: { created?: number; warnings?: string[] } | null };
+        const j = (await jr.json()) as { status: string; progress?: number; error_code: string | null; result: { created?: number; warnings?: string[]; duplicates?: number } | null };
+        setProgress(j.progress ?? 0);
         if (j.status === "hecho") {
           setMsg(`Listo: ${j.result?.created ?? 0} generados.`);
           onDone(j.result?.warnings ?? []);
@@ -70,6 +76,7 @@ export function GenerateButton({ endpoint, label, body, onDone }: Props) {
       <button type="button" className={`${btnPrimary} self-start`} onClick={run} disabled={busy} aria-busy={busy}>
         {busy ? "Generando…" : label}
       </button>
+      {busy && <GenerationProgress progress={progress} what={what} />}
       {msg && (
         <p role={isError ? "alert" : "status"} className={isError ? "text-red-800 dark:text-red-300" : "text-zinc-700 dark:text-zinc-300"}>
           {msg}

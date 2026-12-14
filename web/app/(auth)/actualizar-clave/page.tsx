@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/form";
 import { currentUser } from "@/lib/supabase/server";
 import { PasswordForm } from "./password-form";
 
-export const metadata: Metadata = { title: "Cambiar contraseña · Estudio IA" };
+export const metadata: Metadata = { title: "Cambiar contraseña · Estudiora" };
 
 async function Guarded() {
   await connection();

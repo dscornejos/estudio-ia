@@ -33,7 +33,7 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
 
   // Menor de 16: no se llama al proveedor de identidad ni se guarda nada (REQ-002).
   if (input.age === "menor_16") {
-    return { message: "Por ahora Estudio IA es solo para personas de 16 años o más." };
+    return { message: "Por ahora Estudiora es solo para personas de 16 años o más." };
   }
 
   const env = config();

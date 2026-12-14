@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageShell } from "@/components/study-ui";
+import { PageShell, ListSkeleton } from "@/components/study-ui";
 import { requireSession } from "@/lib/auth/page-session";
 import { domainLabel } from "@/lib/study/domains";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +46,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
 export default function Layout({ children, params }: LayoutProps<"/estudio/[cursoId]">) {
   return (
     <PageShell>
-      <Suspense fallback={<p role="status">Cargando curso…</p>}>
+      <Suspense fallback={<ListSkeleton label="Cargando curso…" />}>
         <Header params={params} />
       </Suspense>
       {children}

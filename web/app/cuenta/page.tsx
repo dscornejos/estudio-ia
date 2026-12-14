@@ -7,7 +7,7 @@ import { logout } from "../(auth)/actions";
 import { createClient, currentUser } from "@/lib/supabase/server";
 import { EmailsConsentForm, ProfileForm } from "./account-forms";
 
-export const metadata: Metadata = { title: "Mi cuenta · Estudio IA" };
+export const metadata: Metadata = { title: "Mi cuenta · Estudiora" };
 
 async function Account() {
   await connection();

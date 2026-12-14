@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
+import { GenerationProgress } from "@/components/generation/progress";
 import { useGeneration } from "@/components/study/generation";
 import { btnPrimary, btnSecondary, EmptyState } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
@@ -99,11 +100,7 @@ export function PlanView({ courseId }: { courseId: string }) {
 
   const status = (
     <>
-      {gen.running && (
-        <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
-          La IA está leyendo tu material para elegir cómo estudiarlo. Puede tardar un minuto.
-        </p>
-      )}
+      {gen.running && <GenerationProgress progress={gen.job?.progress ?? 0} what="tu plan de estudio" />}
       {gen.error && <Notice>{gen.error}</Notice>}
     </>
   );

@@ -18,8 +18,8 @@ const card = (doc: string, page: number, quote: string) => ({
   type: "flashcard",
   format: "definicion",
   origin: "inspirado",
-  front: "¿Qué efecto adverso tiene el fármaco?",
-  back: "Tos seca.",
+  front: `¿Qué efecto adverso tiene el fármaco según: ${quote}?`,
+  back: `Tos seca (${page}).`,
   options: [],
   solution_steps: [],
   doc,
@@ -169,7 +169,8 @@ describe("generateItems", () => {
     const llm = medLlm({
       generate: (req) => {
         const m = [...req.user.matchAll(/<pagina doc="d1" n="(\d+)"/g)].map((x) => Number(x[1]));
-        return { items: m.map((n) => card("d1", n, `la idea central número ${n} del capítulo es clave`)) };
+        const topics = ["mitosis", "ribosoma", "membrana", "citoplasma", "nucleo", "lisosoma"];
+        return { items: m.map((n) => ({ ...card("d1", n, `la idea central número ${n} del capítulo es clave`), front: `Explica el concepto ${topics[n - 1]} con detalle` })) };
       },
     });
     const res = await generateItems(llm, big, await plan(), { mode: "flashcards", count: 3 });

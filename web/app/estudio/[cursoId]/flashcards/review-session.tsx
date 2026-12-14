@@ -1,8 +1,8 @@
 "use client";
 
 import { MathText } from "@/components/math-text";
-import { useEffect, useRef, useState } from "react";
-import { btnPrimary, btnSecondary, EmptyState, ProgressBar } from "@/components/study-ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { btnPrimary, btnSecondary, card as cardBox, EmptyState, ProgressBar } from "@/components/study-ui";
 import { intervalLabel } from "@/lib/study/scheduler";
 import type { Grade } from "@/lib/study/types";
 
@@ -15,109 +15,170 @@ export type ReviewCard = {
   source: { fileName: string; page: number } | null;
 };
 
-const GRADES: { grade: Grade; value: 1 | 2 | 3 | 4; key: string; label: string }[] = [
-  { grade: "again", value: 1, key: "1", label: "Otra vez" },
-  { grade: "hard", value: 2, key: "2", label: "Difícil" },
-  { grade: "good", value: 3, key: "3", label: "Bien" },
-  { grade: "easy", value: 4, key: "4", label: "Fácil" },
+const GRADES: { grade: Grade; value: 1 | 2 | 3 | 4; key: string; label: string; tone: string }[] = [
+  { grade: "again", value: 1, key: "1", label: "Otra vez", tone: "hover:border-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40" },
+  { grade: "hard", value: 2, key: "2", label: "Difícil", tone: "hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40" },
+  { grade: "good", value: 3, key: "3", label: "Bien", tone: "hover:border-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40" },
+  { grade: "easy", value: 4, key: "4", label: "Fácil", tone: "hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40" },
 ];
 
+type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
+
+/**
+ * Repaso fluido: al calificar se pasa a la siguiente tarjeta al instante y el guardado ocurre en
+ * segundo plano. Si algún guardado falla se avisa y se puede reintentar, sin perder la sesión.
+ */
 export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: number }) {
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
-  const [log, setLog] = useState<{ grade: Grade; days: number }[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [log, setLog] = useState<{ grade: Grade; days: number | null }[]>([]);
+  const [inFlight, setInFlight] = useState(0);
+  const [failed, setFailed] = useState<Pending[]>([]);
+  const [authLost, setAuthLost] = useState(false);
   const [last, setLast] = useState<string | null>(null);
   const showRef = useRef<HTMLButtonElement>(null);
   const done = index >= cards.length;
 
-  // Atajos de teclado: espacio muestra la respuesta, 1-4 califica.
+  const send = useCallback(async (p: Pending, slot: number | null) => {
+    setInFlight((n) => n + 1);
+    try {
+      const res = await fetch(`/api/study-items/${p.cardId}/reviews`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ grade: p.value }),
+      });
+      if (res.status === 401) {
+        setAuthLost(true);
+        throw new Error("auth");
+      }
+      if (!res.ok) throw new Error("save");
+      const r = (await res.json()) as { interval_days: number };
+      setLast(`Próximo repaso ${intervalLabel(r.interval_days)}.`);
+      if (slot !== null) setLog((l) => l.map((x, i) => (i === slot ? { ...x, days: r.interval_days } : x)));
+      setFailed((f) => f.filter((x) => x.cardId !== p.cardId));
+    } catch {
+      setFailed((f) => (f.some((x) => x.cardId === p.cardId) ? f : [...f, p]));
+    } finally {
+      setInFlight((n) => n - 1);
+    }
+  }, []);
+
+  const reveal = useCallback(() => setShown(true), []);
+  const grade = useCallback(
+    (g: (typeof GRADES)[number]) => {
+      if (done) return;
+      const slot = log.length;
+      setLog((l) => [...l, { grade: g.grade, days: null }]);
+      setShown(false);
+      setIndex((i) => i + 1);
+      void send({ cardId: cards[index].id, value: g.value, grade: g.grade }, slot);
+    },
+    [cards, done, index, log.length, send],
+  );
+
+  // Atajos: espacio o Enter muestran la respuesta; 1-4 califican; Retroceso/← vuelve a ocultarla.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (done || saving || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!shown && e.key === " " && document.activeElement?.tagName !== "BUTTON") {
+      if (done || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (document.activeElement?.tagName ?? "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (!shown && (e.key === " " || e.key === "Enter") && tag !== "button") {
         e.preventDefault();
-        setShown(true);
+        reveal();
+        return;
+      }
+      if (shown && e.key === "ArrowLeft") {
+        setShown(false);
+        return;
       }
       const g = GRADES.find((x) => x.key === e.key);
-      if (shown && g) void grade(g);
+      if (shown && g) {
+        e.preventDefault();
+        grade(g);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [done, shown, reveal, grade]);
 
   // Tras calificar, el foco vuelve al botón "Mostrar respuesta" de la siguiente tarjeta.
   useEffect(() => {
-    if (!shown) showRef.current?.focus();
+    if (!shown) showRef.current?.focus({ preventScroll: true });
   }, [index, shown]);
 
-  async function grade(g: (typeof GRADES)[number]) {
-    if (saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/study-items/${cards[index].id}/reviews`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ grade: g.value }),
-      });
-      if (res.status === 401) throw new Error("Tu sesión caducó. Inicia sesión de nuevo.");
-      if (!res.ok) throw new Error("No se pudo guardar tu respuesta. Inténtalo otra vez.");
-      const r = (await res.json()) as { interval_days: number };
-      setLog((l) => [...l, { grade: g.grade, days: r.interval_days }]);
-      setLast(`Próximo repaso ${intervalLabel(r.interval_days)}.`);
-      setShown(false);
-      setIndex((i) => i + 1);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar tu respuesta.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const retry = () => {
+    const pending = failed;
+    setFailed([]);
+    setAuthLost(false);
+    pending.forEach((p) => void send(p, null));
+  };
+
+  const alerts = (
+    <>
+      {authLost && <p role="alert" className="text-sm text-red-700 dark:text-red-400">Tu sesión caducó. Inicia sesión de nuevo; tus últimas respuestas no se guardaron.</p>}
+      {failed.length > 0 && !authLost && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-300 p-3 text-sm text-red-800 dark:border-red-800 dark:text-red-300">
+          No se pudieron guardar {failed.length} {failed.length === 1 ? "respuesta" : "respuestas"}.
+          <button type="button" className={btnSecondary} onClick={retry}>Reintentar</button>
+        </div>
+      )}
+    </>
+  );
 
   if (done) {
     const again = log.filter((l) => l.grade === "again").length;
+    const good = log.length - again;
     return (
-      <div role="status">
-        <EmptyState title="Terminaste el repaso de hoy">
-          Repasaste {cards.length} tarjetas; {again === 0 ? "ninguna" : again} para repetir pronto.{total > cards.length ? ` Te quedan ${total - cards.length} por repasar: recarga para continuar.` : " Vuelve mañana."}
+      <div role="status" className="flex flex-col gap-4">
+        <EmptyState title="¡Repaso de hoy terminado! 🌅">
+          Repasaste {cards.length} {cards.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
+          {total > cards.length ? ` Te quedan ${total - cards.length} por repasar: recarga para continuar.` : " Vuelve mañana."}
+          {inFlight > 0 && " Guardando tus últimas respuestas…"}
         </EmptyState>
+        {alerts}
       </div>
     );
   }
 
-  const card = cards[index];
+  const current = cards[index];
   return (
     <div className="flex flex-col gap-4">
-      <ProgressBar value={index} max={cards.length} label="Progreso del repaso" />
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">Tarjeta {index + 1} de {cards.length} · {card.topic ?? "Sin tema"}</p>
-      <article aria-label={`Tarjeta ${index + 1}`} className="flex min-h-48 flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
-        <p className="text-lg"><MathText text={card.front} /></p>
+      <div className="flex items-center gap-3">
+        <div className="flex-1"><ProgressBar value={index} max={cards.length} label="Progreso del repaso" /></div>
+        <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{index + 1}/{cards.length}</p>
+      </div>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{current.topic ?? "Sin tema"}</p>
+      <article
+        key={current.id}
+        aria-label={`Tarjeta ${index + 1}`}
+        onClick={() => !shown && reveal()}
+        className={`${cardBox} animate-fade-up flex min-h-56 flex-col justify-center gap-4 p-6 sm:p-8 ${shown ? "" : "cursor-pointer"}`}
+      >
+        <p className="text-xl leading-relaxed"><MathText text={current.front} /></p>
         <div aria-live="polite">
           {shown && (
-            <div className="flex flex-col gap-2 border-t border-zinc-300 pt-4 dark:border-zinc-700">
+            <div className="animate-fade-up flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
               <p className="sr-only">Respuesta</p>
-              <p className="text-lg font-medium"><MathText text={card.back} /></p>
-              {card.source && (
+              <p className="text-xl font-medium leading-relaxed"><MathText text={current.back} /></p>
+              {current.source && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  Fuente: <span className="font-medium">{card.source.fileName}</span>, página {card.source.page}
+                  Fuente: <span className="font-medium">{current.source.fileName}</span>, página {current.source.page}
                 </p>
               )}
             </div>
           )}
         </div>
       </article>
-      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-      {last && !error && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
+      {alerts}
+      {last && failed.length === 0 && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
       {!shown ? (
-        <button ref={showRef} type="button" className={btnPrimary} onClick={() => setShown(true)}>
+        <button ref={showRef} type="button" className={`${btnPrimary} py-3`} onClick={reveal}>
           Mostrar respuesta <span className="text-sm opacity-80">(espacio)</span>
         </button>
       ) : (
-        <div role="group" aria-label="¿Qué tan bien la recordaste?" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div role="group" aria-label="¿Qué tan bien la recordaste?" className="animate-fade-up grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (
-            <button key={g.grade} type="button" className={btnSecondary} disabled={saving} onClick={() => void grade(g)}>
+            <button key={g.grade} type="button" className={`${btnSecondary} py-3 ${g.tone}`} onClick={() => grade(g)}>
               {g.label} <span className="text-sm text-zinc-600 dark:text-zinc-400">({g.key})</span>
             </button>
           ))}

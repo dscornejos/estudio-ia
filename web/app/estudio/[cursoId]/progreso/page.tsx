@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { EmptyState, ProgressBar } from "@/components/study-ui";
+import { EmptyState, ProgressBar, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { courseProgress } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 
-export const metadata: Metadata = { title: "Progreso · Estudio IA" };
+export const metadata: Metadata = { title: "Progreso · Estudiora" };
 
 const dayLabel = (n: number) => (n === 0 ? "Hoy" : n === 1 ? "Mañana" : `En ${n} días`);
 
@@ -85,7 +85,7 @@ export default function Page(props: PageProps<"/estudio/[cursoId]/progreso">) {
   return (
     <section aria-labelledby="t" className="flex flex-col gap-4">
       <h2 id="t" className="text-lg font-semibold">Tu progreso</h2>
-      <Suspense fallback={<p role="status">Cargando progreso…</p>}>
+      <Suspense fallback={<ListSkeleton label="Cargando progreso…" />}>
         <Progress params={props.params} />
       </Suspense>
     </section>

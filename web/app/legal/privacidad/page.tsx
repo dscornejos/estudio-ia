@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PRIVACY_VERSION } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Política de privacidad · Estudio IA" };
+export const metadata: Metadata = { title: "Política de privacidad · Estudiora" };
 
 export default function Page() {
   const version = PRIVACY_VERSION;
