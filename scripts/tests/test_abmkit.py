@@ -1,4 +1,5 @@
 """Tests del CLI de ABM (unittest, sin dependencias). Ejecuta: python -m unittest discover -s scripts/tests -v"""
+import re
 import contextlib
 import io
 import json
@@ -146,7 +147,9 @@ class ProfileFilter(unittest.TestCase):
 
     def sync(self, profile):
         conf = self.tmp / "abm.yaml"
-        conf.write_text(conf.read_text(encoding="utf-8").replace("active_profile: null", f"active_profile: {profile}"), encoding="utf-8")
+        # En un ADS el perfil ya viene fijado (no "null"): se sustituye el valor que haya.
+        text = re.sub(r"(?m)^active_profile:[^\n#]*", f"active_profile: {profile}  ", conf.read_text(encoding="utf-8"))
+        conf.write_text(text, encoding="utf-8")
         code, d = run("sync", root=self.tmp)
         self.assertEqual(code, 0, d)
         return d["profile_filter"]

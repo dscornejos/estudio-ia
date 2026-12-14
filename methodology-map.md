@@ -22,6 +22,7 @@ Ceremonia: **mvp** · modo del proyecto: **SDD** · clasificación: rules.
 | progreso | IDD | Incertidumbre media o alta y riesgo bajo o medio: Minimum Viable Spec, el agente decide el cómo. | por milestone | — |
 
 ## Dimensiones
+
 | Dimensión | Nivel (0–2) | Confianza | Fuente |
 |---|---|---|---|
 | uncertainty | 1 | 0.0 | rules |

@@ -18,7 +18,7 @@ Cada ítem ya tiene su default aplicado. Responde solo si quieres cambiarlo (`ab
 | P-003 | decisión | Metodología: ¿Cuánta gente coordina sobre este módulo? | nivel 0 | otro nivel 0–2 | puede cambiar el modo de algún módulo | abierto |
 | P-004 | decisión | Metodología: ¿Sobre qué se construye? | nivel 0 | otro nivel 0–2 | puede cambiar el modo de algún módulo | abierto |
 | P-005 | decisión | Metodología: ¿Cuánta libertad tiene el agente para decidir el cómo? | nivel 0 | otro nivel 0–2 | puede cambiar el modo de algún módulo | abierto |
-| P-006 | decisión | Stack: elegir entre las 3 opciones de planning/stack-options.md | Opción A (vibe coder: framework web full-stack + Postgres gestionado con pgvector + auth incluida) | B pro/escalable o C self-hosted | — | abierto |
+| P-006 | decisión | Stack: elegir entre las 3 opciones de planning/stack-options.md | Opción A (vibe coder: framework web full-stack + Postgres gestionado con pgvector + auth incluida) | B pro/escalable o C self-hosted | — | resuelto: Opción A confirmada por Diego en el hilo, 2026-12-14 |
 | P-007 | decisión | Plataforma: web responsive primero, app móvil nativa después | web responsive (sirve en el móvil por navegador) | app móvil nativa desde el inicio | — | abierto |
 | P-008 | decisión | Roles: solo estudiante individual en el MVP | un rol, material privado por cuenta | grupos de estudio / docentes | — | abierto |
 | P-009 | decisión | Idioma de la interfaz y de lo generado | español; lo generado sigue el idioma del material | multi-idioma desde el inicio | — | abierto |
@@ -26,3 +26,4 @@ Cada ítem ya tiene su default aplicado. Responde solo si quieres cambiarlo (`ab
 | P-011 | decisión | Proveedor LLM detrás del gateway | Claude (modelo económico para generar, modelo potente para planificar metodología) | otro proveedor | — | abierto |
 | P-012 | propuesta de alcance | Copyright: libros subidos son privados del usuario y nunca se comparten entre cuentas | privado por cuenta | biblioteca compartida (fuera del MVP) | — | abierto |
 | P-013 | aprobación | Aprobar plan de init-project (FU-01..05, DU-01..06, 4 milestones) | aprobar y empezar FU-01 tras confirmar stack | — | — | abierto |
+| P-014 | decisión | Embeddings: el proveedor LLM no ofrece embeddings; MVP con búsqueda de texto completo | texto completo (Postgres, español) y columna embedding lista | proveedor de embeddings externo desde el inicio | — | abierto |

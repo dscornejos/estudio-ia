@@ -12,5 +12,5 @@
     "MD053": false           // las notas al pie OKF se validan con abm okf validate
   },
   "globs": ["**/*.md"],
-  "ignores": ["**/index.md", "node_modules/**", "**/node_modules/**", ".claude/**", ".agents/**", ".codex/**", ".github/**", ".gemini/**", ".devin/**", ".windsurf/**", ".kiro/**", "CLAUDE.md", "docs/_work/PROMPT_MAESTRO_ABM_v3.md"]
+  "ignores": ["**/index.md", "node_modules/**", "**/node_modules/**", ".claude/**", ".agents/**", ".codex/**", ".github/**", ".gemini/**", ".devin/**", ".windsurf/**", ".kiro/**", "CLAUDE.md", "docs/_work/PROMPT_MAESTRO_ABM_v3.md", "web/AGENTS.md", "web/supabase/README.md", "web/.next/**"]
 }
