@@ -259,6 +259,11 @@ okf_version: "0.2"
 # design_docs
 
 * [design_docs/](/design_docs/README.md) - Documentos de diseño que exige el perfil activo, con su nivel de detalle.
+* [Contratos de API — Estudio IA](/design_docs/api_contracts.md) - Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
+* [Arquitectura — Estudio IA](/design_docs/architecture.md) - Componentes, flujos de ingesta y generación, integraciones y superficie agéntica de la app de estudio.
+* [Modelo de datos — Estudio IA](/design_docs/data_model.md) - Entidades, relaciones, índices y aislamiento por fila de la app de estudio (Postgres + pgvector).
+* [Guía de estilo — Estudio IA](/design_docs/style_guide.md) - Design system, tokens, tipografía y componentes base de la app de estudio.
+* [Wireframes y flujos — Estudio IA](/design_docs/ui_wireframes.md) - Navegación, pantallas clave, flujos y estados vacíos y de error de la app de estudio.
 
 # implementation
 
@@ -272,3 +277,7 @@ okf_version: "0.2"
 * [Riesgos — Estudio IA](/planning/risks.md) - Riesgos del MVP de la app de estudio con probabilidad, impacto y mitigación.
 * [Alcance — Estudio IA](/planning/scope.md) - Qué entra en el MVP de la app de estudio, qué no entra y qué queda para el futuro.
 * [Opciones de stack — Estudio IA](/planning/stack-options.md) - Tres opciones de stack con trade-offs para la app de estudio con IA; la elección es de Diego.
+
+# web
+
+* [App web — Estudio IA](/web/README.md) - Cómo arrancar, probar y construir la app web de Estudio IA en local.

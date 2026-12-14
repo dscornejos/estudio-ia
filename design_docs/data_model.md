@@ -1,0 +1,81 @@
+---
+type: Design Doc
+title: Modelo de datos — Estudio IA
+description: Entidades, relaciones, índices y aislamiento por fila de la app de estudio (Postgres + pgvector).
+tags: [diseño, datos, erd]
+status: draft
+generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:00:00Z }
+---
+
+# Modelo de datos
+
+Base: Postgres gestionado (Supabase) con aislamiento por fila (RLS) y extensión `vector`. Extiende el modelo de la spec SDD de cuentas y archivos (`docs/spec/cuentas-archivos/design.md`): las tablas de cuentas, consentimientos, avisos de infracción, concesiones de soporte y auditoría se definen allí y no se repiten aquí.
+
+## Reglas comunes
+
+- Toda tabla de contenido lleva `owner_id uuid not null` = `auth.uid()` y una política RLS `owner_id = auth.uid()` para select, insert, update y delete. Sin excepciones en el MVP.
+- Claves `uuid` (`gen_random_uuid()`); fechas `timestamptz` en UTC.
+- Recursos de otra cuenta se comportan como inexistentes (404).
+- Migraciones reversibles en `web/supabase/migrations/`, una por FU/DU.
+
+## ERD
+
+```mermaid
+erDiagram
+  users ||--o{ courses : tiene
+  courses ||--o{ uploads : contiene
+  uploads ||--|| upload_texts : "texto extraído"
+  uploads ||--o{ chunks : trocea
+  courses ||--o{ topics : organiza
+  topics ||--o{ chunks : etiqueta
+  courses ||--o| study_plans : "plan vigente"
+  courses ||--o{ study_items : genera
+  chunks ||--o{ study_items : "fuente de"
+  study_items ||--o{ reviews : repaso
+  courses ||--o{ mock_exams : simulacro
+  mock_exams ||--o{ mock_questions : incluye
+  study_items ||--o{ mock_questions : "pregunta"
+  mock_exams ||--o{ mock_attempts : intento
+  users ||--o{ llm_usage : consume
+  uploads ||--o{ jobs : procesa
+
+  courses { uuid id PK; uuid owner_id; text name; text subject_area; text language; timestamptz created_at }
+  uploads { uuid id PK; uuid owner_id; uuid course_id FK; text object_key; text mime; bigint bytes; text sha256; text kind; jsonb rights_declaration; text status; text error_code; timestamptz created_at }
+  upload_texts { uuid upload_id PK; uuid owner_id; text content; int pages }
+  chunks { uuid id PK; uuid owner_id; uuid upload_id FK; uuid topic_id FK; int page_start; int page_end; text content; tsvector fts; vector embedding }
+  topics { uuid id PK; uuid owner_id; uuid course_id FK; text name; int position }
+  study_plans { uuid id PK; uuid owner_id; uuid course_id FK; text subject_profile; jsonb methods; text rationale; text model; timestamptz created_at }
+  study_items { uuid id PK; uuid owner_id; uuid course_id FK; uuid topic_id; text type; jsonb body; uuid source_chunk_id FK; text source_quote; bool source_deleted; bool blocked; text model; timestamptz created_at }
+  reviews { uuid id PK; uuid owner_id; uuid study_item_id FK; int grade; jsonb fsrs_state; timestamptz due_at; timestamptz reviewed_at }
+  mock_exams { uuid id PK; uuid owner_id; uuid course_id FK; jsonb blueprint; int time_limit_min; timestamptz created_at }
+  mock_questions { uuid id PK; uuid owner_id; uuid mock_exam_id FK; uuid study_item_id FK; int position; numeric points }
+  mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb feedback; numeric score; timestamptz started_at; timestamptz submitted_at }
+  llm_usage { bigint id PK; uuid owner_id; text purpose; text model; int input_tokens; int output_tokens; timestamptz at }
+  jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; text status; int attempts; text last_error_code; timestamptz run_after }
+```
+
+## Entidades clave
+
+| Tabla | Para qué | Notas |
+|---|---|---|
+| `courses` | Agrupa el material de una materia. | `subject_area` lo propone la IA (medicina, matemática, derecho...) y el estudiante lo puede corregir. |
+| `uploads` | Archivo subido. | `kind`: notes, book, syllabus, past_exam. `status`: received, processing, ready, error, quarantined. `error_code` estable (p. ej. `encrypted_pdf`, `too_large`, `no_text`). |
+| `chunks` | Trozos de texto con página de origen. | Búsqueda por `fts` (configuración `spanish`) en el MVP; `embedding` nullable hasta elegir proveedor de embeddings (P-014). |
+| `topics` | Temas del curso (del sílabo o detectados). | Base del progreso por tema. |
+| `study_plans` | Metodología recomendada y su porqué. | `methods`: lista de técnicas con peso y frecuencia. Se versiona creando un plan nuevo. |
+| `study_items` | Flashcards, ejercicios y preguntas de simulacro. | `type`: flashcard, exercise, mcq, open. `body` validado por esquema. Sin `source_chunk_id` válido no se guarda (cero invención). |
+| `reviews` | Historial de repaso espaciado. | `fsrs_state` y `due_at` del algoritmo de programación. |
+| `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados (número de preguntas, tipos, tiempo). |
+| `llm_usage` | Tokens por usuario y propósito. | Alimenta el tope de gasto y el ledger de tokens. Sin contenido. |
+| `jobs` | Cola simple de trabajos (ingesta, generación). | Reintentos con backoff; sin contenido en `last_error_code`. |
+
+## Índices
+
+- `chunks (owner_id, upload_id)`, `chunks using gin (fts)`; `chunks using hnsw (embedding vector_cosine_ops)` cuando haya embeddings.
+- `study_items (owner_id, course_id, type)`, `reviews (owner_id, due_at)`.
+- `uploads (owner_id, course_id, created_at desc)`, `uploads (owner_id, sha256)` para detectar duplicados.
+- `jobs (status, run_after)`.
+
+## Borrado
+
+Borrar un `upload` borra sus `chunks` y texto; los `study_items` que lo citan quedan con `source_deleted = true` y sin `source_quote` (spec REQ-016). Borrar un curso borra todo lo que cuelga de él.

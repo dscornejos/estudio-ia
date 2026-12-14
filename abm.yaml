@@ -29,6 +29,8 @@ okf:
     - "**/SKILL.md"
     - "**/node_modules/**"
     - "deliverables/**"
+    - "web/AGENTS.md"          # lo genera y reescribe Next.js
+    - "web/supabase/README.md" # lo genera la CLI de Supabase
   index_order: ["(raíz)", docs, commands, skills, agents, methodology, standards, stacks, integrations, templates, profiles, contract, okf, knowledge, examples]
 
 budgets:

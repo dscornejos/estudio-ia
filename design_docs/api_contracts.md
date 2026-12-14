@@ -1,0 +1,65 @@
+---
+type: Design Doc
+title: Contratos de API — Estudio IA
+description: Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
+tags: [diseño, api]
+status: draft
+generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:00:00Z }
+---
+
+# Contratos de API
+
+Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad siguen la tabla de interfaces de la spec SDD (`docs/spec/cuentas-archivos/design.md`); aquí se añaden los endpoints de estudio.
+
+## Reglas comunes
+
+- **Auth:** sesión por cookie del proveedor de identidad; toda ruta salvo `/api/health` y `/api/legal/takedown` exige sesión. Sin sesión → 401.
+- **AuthZ:** RLS en la base y comprobación de `owner_id`; recurso ajeno → 404.
+- **Errores:** `application/problem+json` con `type`, `title`, `status` y `detail` opcional; nunca trazas, SQL ni contenido del material.
+- **Validación:** entradas validadas con esquema; 422 con la lista de campos inválidos.
+- **Idempotencia:** `POST` que generan contenido aceptan `Idempotency-Key`.
+- **Tope de gasto:** si el usuario superó su tope de tokens → 429 con `retry_after`.
+- **Trabajos largos:** devuelven 202 con `job_id`; el cliente consulta `GET /api/jobs/{id}`.
+
+## Endpoints
+
+| Método y ruta | Cuerpo / respuesta | Errores | Unidad |
+|---|---|---|---|
+| `GET /api/health` | `{status, service, missing_config[]}` (status: ok o degraded) | 500 | FU-01 |
+| `GET /api/courses` · `POST /api/courses` | `{name, language?}` → curso | 422 | DU-01 |
+| `GET/PATCH/DELETE /api/courses/{id}` | curso; `PATCH {name?, subject_area?}` | 404, 422 | DU-01 |
+| `POST /api/courses/{id}/uploads` | multipart `file, kind, rights_declaration` → 202 `{upload, job_id}` | 413, 415, 422, 429 (cuota) | DU-01 |
+| `GET /api/courses/{id}/uploads` · `GET /api/uploads/{id}` | estado, `error_code`, páginas | 404 | DU-01 |
+| `GET /api/uploads/{id}/text` | texto extraído por página | 404, 409 (aún procesando) | DU-01 |
+| `DELETE /api/uploads/{id}` | 204 | 404 | DU-01 |
+| `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera plan | 409 (sin material), 429 | DU-02 |
+| `GET /api/courses/{id}/plan` · `PATCH` | `{subject_profile, methods[], rationale}` | 404, 422 | DU-02 |
+| `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 | 409, 429 | DU-03 |
+| `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
+| `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha | 404, 422 | DU-03 |
+| `POST /api/courses/{id}/mocks` | `{time_limit_min?, topic_ids?}` → 202 | 409 (sin examen pasado: usa sílabo y avisa), 429 | DU-04 |
+| `POST /api/mocks/{id}/attempts` · `PUT /api/attempts/{id}` | inicia; envía respuestas → corrección | 404, 409 (ya enviado), 422 | DU-04 |
+| `POST /api/courses/{id}/exercises` | `{topic_id?, count≤20}` → 202 | 409, 429 | DU-05 |
+| `GET /api/courses/{id}/progress` | dominio por tema, próximos repasos | 404 | DU-06 |
+| `GET /api/jobs/{id}` | `{status, progress, result_ref?, error_code?}` | 404 | FU-03 |
+
+## Esquema de un ítem generado
+
+Todo ítem que devuelve el generador cumple este contrato (validado antes de guardar):
+
+```json
+{
+  "type": "flashcard | exercise | mcq | open",
+  "front": "string",
+  "back": "string",
+  "options": ["string"],
+  "solution_steps": ["string"],
+  "source": { "chunk_id": "uuid", "quote": "≤ 300 caracteres del trozo" }
+}
+```
+
+`source.chunk_id` debe ser un trozo del mismo dueño y curso, y `quote` debe aparecer en ese trozo; si no, el ítem se descarta.
+
+## Superficie agéntica
+
+`ads.yaml` expone las mismas capacidades vía MCP/CLI `--json` (FU-05): `status`, `list_courses`, `generate_flashcards`, `due_reviews` (lectura y escritura acotadas al usuario autenticado; borrar es `destructive` con HITL).
