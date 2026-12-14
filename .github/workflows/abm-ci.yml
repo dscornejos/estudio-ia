@@ -1,18 +1,30 @@
-# CI de ABM: validadores del propio repo en Linux, macOS y Windows (ADR 0003).
+# CI de ABM: validadores del propio repo.
+# Ahorro de minutos (repo privado; aviso de GitHub al 90 % el 2026-12-14): solo en pull requests,
+# solo Linux y Python 3.9 (la mínima soportada). macOS (10x) y Windows (2x) quedan para ejecutar a mano
+# (workflow_dispatch con multi_os=true) antes de un release. Cancela la ejecución anterior del mismo PR.
 name: ABM CI
 on:
-  push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      multi_os:
+        description: "Probar también en macOS y Windows (cuesta 10x y 2x)"
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: abm-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   abm-check:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]  # ubuntu-latest (26.04) ya no ofrece Python 3.9
-        python: ["3.9", "3.13"]
+        # ubuntu-latest (26.04) ya no ofrece Python 3.9.
+        os: ${{ fromJSON(inputs.multi_os && '["ubuntu-24.04","macos-latest","windows-latest"]' || '["ubuntu-24.04"]') }}
+        python: ${{ fromJSON(inputs.multi_os && '["3.9","3.13"]' || '["3.9"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

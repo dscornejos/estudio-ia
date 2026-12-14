@@ -122,3 +122,15 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Decisiones: sin migraciones nuevas (todo cabe en FU-06); quité la vista previa del intervalo en los botones de nota porque la pantalla no conoce el estado SM-2 de cada tarjeta y mostraría un dato falso; el intervalo real se muestra tras calificar.
 - Verificado: 158 tests, lint y typecheck. No verificado: contra Supabase real ni con modelo real (no hay Docker ni API key en este contenedor); la pantalla en el navegador.
 - Pendiente fuera de alcance: `material`, `simulacro` y `ejercicios` bajo `/estudio/[cursoId]` siguen con `mockRepository` y ids simulados (P-019).
+
+## 2026-12-14 — CI: recorte de minutos de GitHub Actions
+
+- Aviso de GitHub a Diego: 90 % de los minutos de Actions usados. La causa era el ABM CI: 6 trabajos por ejecución (Linux, macOS ×10 y Windows ×2, con Python 3.9 y 3.13), y cada push a un PR corría dos veces (`push` y `pull_request`).
+- Cambios:
+  - ambos workflows solo en `pull_request`, más `workflow_dispatch` manual;
+  - `concurrency` con `cancel-in-progress`;
+  - ABM CI solo en Ubuntu con Python 3.9; macOS y Windows a mano con `multi_os=true` antes de un release;
+  - Web CI solo si cambia `web/` o su workflow.
+- Efecto estimado: de unos 6 trabajos con multiplicador (~26 minutos-equivalente por ejecución de ABM CI) ×2 eventos a 1 trabajo ×1 evento por push.
+- Si se agotan los minutos, se valida en local: `./abm check`, `npm run lint`, `typecheck`, `test`, `build` y `web/supabase/tests/run.sh`.
+
