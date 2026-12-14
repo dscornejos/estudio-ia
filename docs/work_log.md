@@ -24,5 +24,5 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Design docs: `design_docs/{data_model,api_contracts,architecture,ui_wireframes,style_guide}.md`.
 - FU-01: `web/` (Next.js 16 + Tailwind 4 + Vitest), `GET /api/health` (sin valores de configuración), página de inicio en español con estado vacío, `web/supabase/` inicializado, CI `web-ci.yml`.
 - Verificado: lint, typecheck, 7 tests, build y `npm start` → `/api/health` responde `degraded` con lo que falta; ruta inexistente 404; `./abm check` 15/15; markdownlint 0 errores.
-- Hallazgos: la CLI de Supabase intenta enviar telemetría a un host externo (bloqueado aquí); `scripts/tests` tiene 1 fallo heredado de la plantilla ABM (`ProfileFilter.test_research_report`), también presente antes de este cambio.
+- Hallazgos: la CLI de Supabase intenta enviar telemetría a un host externo (bloqueado aquí); `scripts/tests` tenía 1 fallo heredado de la plantilla ABM (`ProfileFilter` asumía `active_profile: null`); corregido.
 - Riesgos residuales: Supabase local no se probó (requiere descargar imágenes de Docker); auth y migraciones van en FU-02/FU-03.
