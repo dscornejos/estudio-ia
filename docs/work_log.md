@@ -36,3 +36,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: tests SQL en Postgres 16 (14 bloques: alta, menor sin rastro, RLS 404, rol no editable, consentimientos, auditoría inmutable, concesiones, límite por par y global, operador con aal2, cascada); reversión y reaplicación; 18 tests unitarios; lint, tipos y build; humo con Playwright (validación, menor de 16 sin llamar al proveedor, servicio caído, /cuenta sin sesión → /entrar, enlace inválido, redirección abierta bloqueada).
 - No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
+
+## 2026-12-14 — FU-05 superficie agéntica
+
+- `ops/mcp_server.py`: cliente MCP/CLI (stdlib) sobre la API HTTP: `status`, `list_courses`, `list_uploads`, `search_material` (lectura) y `create_course` (escritura, dry_run por defecto). Autenticación con la cookie de sesión de la propia persona (`ESTUDIO_SESSION_COOKIE`, solo entorno); mismo alcance que ella por RLS.
+- `ads.yaml` completado (capacidades, auth, portabilidad), skill `operate-estudio-ia`, `docs/exit-plan.md`; `abm sync` regeneró los adaptadores.
+- Verificado: `./abm ads-check` 0 errores; `./abm agent-conformance` 12 pasos, 0 fallan; CLI contra un servidor HTTP simulado (200, 401, falta de cookie, UUID inválido).
+- No verificado: contra la app real con Supabase (sin Docker en este entorno).
+- Decisión: sin migraciones ni cambios de auth en la app. Subir/borrar archivos no se expone (la subida es en dos pasos con URL firmada; sin capacidades destructivas).
+- Riesgo residual: la cookie de sesión es un secreto de larga vida; un token de agente con alcance limitado (cambio de auth, SDD) queda como propuesta P-020.
