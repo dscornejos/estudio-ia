@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GenerateButton } from "@/components/generation/generate-button";
 import { SourceNote } from "@/components/generation/source-note";
 import { MathText } from "@/components/math-text";
-import { btnPrimary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
 import { apiJson, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
 
 type Phase = "loading" | "empty" | "intro" | "running" | "done";
@@ -16,6 +16,9 @@ function fmt(s: number) {
 export function MockExam({ cursoId }: { cursoId: string }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [mock, setMock] = useState<ApiMock | null>(null);
+  const [list, setList] = useState<ApiMockSummary[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [onlyMissed, setOnlyMissed] = useState(false);
   const [attemptId, setAttemptId] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [left, setLeft] = useState(0);
@@ -34,6 +37,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
         setPhase("empty");
         return;
       }
+      setList(mocks);
       setMock(await apiJson<ApiMock>(`/api/mocks/${mocks[0].id}`));
       setPhase("intro");
       setError("");
@@ -100,6 +104,26 @@ export function MockExam({ cursoId }: { cursoId: string }) {
     if (phase === "done") headingRef.current?.focus();
   }, [phase]);
 
+  // Salir a mitad de un simulacro perdería las respuestas: el navegador pide confirmación.
+  useEffect(() => {
+    if (phase !== "running") return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [phase]);
+
+  async function choose(id: string) {
+    setBusy(true);
+    try {
+      setMock(await apiJson<ApiMock>(`/api/mocks/${id}`));
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo abrir el simulacro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function start() {
     if (!mock) return;
     setBusy(true);
@@ -109,6 +133,8 @@ export function MockExam({ cursoId }: { cursoId: string }) {
       setAttemptId(a.id);
       setAnswers({});
       setTimedOut(false);
+      setConfirming(false);
+      setOnlyMissed(false);
       deadline.current = Date.now() + mock.time_limit_min * 60_000;
       setLeft(mock.time_limit_min * 60);
       setError("");
@@ -142,6 +168,14 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   if (phase === "intro") {
     return (
       <div className="flex flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
+        {list.length > 1 && (
+          <label className="flex items-center gap-2 text-sm">
+            Simulacro
+            <select value={mock.id} disabled={busy} onChange={(e) => void choose(e.target.value)} className="rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900">
+              {list.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+            </select>
+          </label>
+        )}
         <h3 className="font-semibold">{mock.title}</h3>
         <p>{mock.questions.length} {mock.questions.length === 1 ? "pregunta" : "preguntas"} · {mock.time_limit_min} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
         {mock.warnings.length > 0 && (
@@ -161,18 +195,29 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   if (phase === "done" && correction) {
     const gradable = correction.questions.filter((q) => q.correct !== null).length;
     const selfGraded = correction.questions.length - gradable;
+    const missed = correction.questions.filter((q) => q.correct === false).length;
+    const max = correction.max_score ?? 0;
+    const pct = max > 0 ? Math.round(((correction.score ?? 0) / max) * 100) : null;
     return (
       <div className="flex flex-col gap-4">
         <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
-          Resultado: {correction.score ?? 0} de {correction.max_score ?? 0} puntos
+          Resultado: {correction.score ?? 0} de {max} puntos{pct !== null && ` (${pct}%)`}
         </h3>
+        {missed > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p>Empieza por lo que fallaste: entender el error es lo que más sube tu nota.</p>
+            <button type="button" className={btnSecondary} aria-pressed={onlyMissed} onClick={() => setOnlyMissed((v) => !v)}>
+              {onlyMissed ? "Ver todas" : `Ver solo ${missed === 1 ? "la fallada" : `las ${missed} falladas`}`}
+            </button>
+          </div>
+        )}
         {selfGraded > 0 && (
           <p>{selfGraded} {selfGraded === 1 ? "pregunta es abierta" : "preguntas son abiertas"}: compara tu respuesta con la modelo, no suman al puntaje.</p>
         )}
         {correction.late && !timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
         {timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
         <ol className="flex flex-col gap-4">
-          {correction.questions.map((q, i) => (
+          {correction.questions.map((q, i) => onlyMissed && q.correct !== false ? null : (
             <li key={q.item.id} className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
               <p className="font-medium">{i + 1}. <MathText text={q.item.front} /></p>
               <p className={q.correct === null ? "" : q.correct ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}>
@@ -199,17 +244,20 @@ export function MockExam({ cursoId }: { cursoId: string }) {
     );
   }
 
+  const answered = Object.values(answers).filter((a) => a.trim() !== "").length;
+  const blank = mock.questions.length - answered;
   return (
     <form
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit(false);
+        if (blank > 0 && !confirming) setConfirming(true);
+        else void submit(false);
       }}
     >
       <div className="sticky top-0 flex items-center justify-between bg-[var(--background)] py-2">
         <p className="font-medium">Tiempo restante: <span>{fmt(Math.max(0, left))}</span></p>
-        <p className="text-sm">{Object.values(answers).filter((a) => a.trim() !== "").length} de {mock.questions.length} respondidas</p>
+        <p className="text-sm">{answered} de {mock.questions.length} respondidas</p>
       </div>
       <p role="status" className="sr-only">{announce}</p>
       <fieldset disabled={left <= 0 || busy} className="contents">
@@ -237,7 +285,12 @@ export function MockExam({ cursoId }: { cursoId: string }) {
       ))}
       </fieldset>
       {errorLine}
-      <button type="submit" className={`${btnPrimary} self-start`} disabled={busy}>{busy ? "Enviando…" : "Enviar respuestas"}</button>
+      {confirming && blank > 0 && !busy && (
+        <p role="alert" className="rounded-md border border-amber-700 p-3">
+          Te {blank === 1 ? "falta 1 pregunta" : `faltan ${blank} preguntas`} por responder. Puedes completarlas o enviar así.
+        </p>
+      )}
+      <button type="submit" className={`${btnPrimary} self-start`} disabled={busy}>{busy ? "Enviando…" : confirming && blank > 0 ? "Enviar de todos modos" : "Enviar respuestas"}</button>
     </form>
   );
 }
