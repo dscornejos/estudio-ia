@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ListSkeleton, PageShell } from "@/components/study-ui";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -32,9 +32,6 @@ async function Account() {
       <p className="text-zinc-700 dark:text-zinc-300">
         Hola, {profile.display_name}. Entraste como <span className="font-medium">{email}</span>.
       </p>
-      <p>
-        <Link href="/estudio" className="font-medium underline underline-offset-2">Ir a mis cursos</Link>
-      </p>
       <section aria-labelledby="perfil" className="flex flex-col gap-3">
         <h2 id="perfil" className="text-lg font-medium">Perfil</h2>
         <ProfileForm displayName={profile.display_name} />
@@ -61,11 +58,11 @@ async function Account() {
 
 export default function Page() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-16">
+    <PageShell>
       <h1 className="text-2xl font-semibold tracking-tight">Mi cuenta</h1>
-      <Suspense fallback={<p>Cargando tu cuenta…</p>}>
+      <Suspense fallback={<ListSkeleton label="Cargando tu cuenta…" />}>
         <Account />
       </Suspense>
-    </main>
+    </PageShell>
   );
 }
