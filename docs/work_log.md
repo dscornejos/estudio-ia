@@ -113,3 +113,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Riesgos aceptados, que solo afectan a datos propios:
   - el estudiante puede leer por PostgREST la respuesta de una pregunta de simulacro;
   - puede escribir otra metodología en su plan.
+
+## 2026-12-14 — DU-03 + DU-06: repasar flashcards y ver progreso
+
+- API: `POST /api/study-items/{id}/reviews` (`record_review`, SM-2 en la base; 404 si no es del usuario, 422 si la nota no es entera 1-4), `GET /api/courses/{id}/reviews/due` (vista `card_schedule`, `due_at ≤ ahora`, tope 100 por carga, `total` real) y `GET /api/courses/{id}/progress`.
+- Progreso (`web/lib/study/progress.ts`, función pura con tests): por tema, tarjeta dominada = próximo repaso a ≥ 21 días; dominio = promedio de las señales disponibles (tarjetas: `min(1, intervalo/21)`; simulacros: aciertos de opción múltiple corregidos, sin contar abiertas ni ejercicios que se autoevalúan). Más próximos repasos a 7 días y últimos 5 simulacros.
+- UI: `/estudio/[cursoId]/flashcards` usa datos reales, guarda cada nota por la API, botón «Generar flashcards» (POST + polling de `/api/jobs/{id}`, 2 s); nueva pestaña `/estudio/[cursoId]/progreso`; `/estudio` y el layout del curso leen cursos reales (antes `mockRepository`).
+- Decisiones: sin migraciones nuevas (todo cabe en FU-06); quité la vista previa del intervalo en los botones de nota porque la pantalla no conoce el estado SM-2 de cada tarjeta y mostraría un dato falso; el intervalo real se muestra tras calificar.
+- Verificado: 158 tests, lint y typecheck. No verificado: contra Supabase real ni con modelo real (no hay Docker ni API key en este contenedor); la pantalla en el navegador.
+- Pendiente fuera de alcance: `material`, `simulacro` y `ejercicios` bajo `/estudio/[cursoId]` siguen con `mockRepository` y ids simulados (P-019).

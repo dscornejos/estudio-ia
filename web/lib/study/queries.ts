@@ -1,0 +1,110 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ITEM_COLUMNS, itemJson, type ItemDb } from "@/lib/generation/items";
+import { computeProgress, type CardRow, type MockAnswer, type Progress } from "./progress";
+
+export type DueCard = ReturnType<typeof itemJson> & { due_at: string; reps: number; topic: string | null };
+
+/** ¿La materia existe y es del usuario? (RLS oculta las ajenas). */
+export async function courseExists(sb: SupabaseClient, courseId: string): Promise<boolean> {
+  const { data } = await sb.from("courses").select("id").eq("id", courseId).maybeSingle();
+  return !!data;
+}
+
+/** Tarjetas con repaso vencido (due_at ≤ ahora), las más atrasadas primero. */
+export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
+  const nowIso = new Date().toISOString();
+  const { data: sched, error, count } = await sb
+    .from("card_schedule")
+    .select("study_item_id, due_at, reps", { count: "exact" })
+    .eq("course_id", courseId)
+    .lte("due_at", nowIso)
+    .order("due_at", { ascending: true })
+    .order("study_item_id", { ascending: true })
+    .limit(limit);
+  if (error) return { error };
+  const rows = sched ?? [];
+  if (rows.length === 0) return { cards: [], total: count ?? 0 };
+  const { data: items, error: e2 } = await sb.from("study_items").select(ITEM_COLUMNS).in("id", rows.map((r) => r.study_item_id));
+  if (e2) return { error: e2 };
+  const byId = new Map(((items ?? []) as ItemDb[]).map((i) => [i.id, i]));
+  const uploadIds = [...new Set([...byId.values()].map((i) => i.source_upload_id).filter((v): v is string => !!v))];
+  const names = new Map<string, string>();
+  if (uploadIds.length) {
+    const { data: ups } = await sb.from("uploads").select("id, file_name").in("id", uploadIds);
+    for (const u of ups ?? []) names.set(u.id, u.file_name);
+  }
+  const topicIds = [...new Set([...byId.values()].map((i) => i.topic_id).filter((v): v is string => !!v))];
+  const topicNames = new Map<string, string>();
+  if (topicIds.length) {
+    const { data: ts } = await sb.from("topics").select("id, name").in("id", topicIds);
+    for (const t of ts ?? []) topicNames.set(t.id, t.name);
+  }
+  const cards: DueCard[] = [];
+  for (const r of rows) {
+    const it = byId.get(r.study_item_id);
+    if (it) cards.push({ ...itemJson(it, names), due_at: r.due_at, reps: r.reps, topic: it.topic_id ? (topicNames.get(it.topic_id) ?? null) : null });
+  }
+  return { cards, total: count ?? cards.length };
+}
+
+/** Dominio por tema (tarjetas + simulacros) y próximos repasos. */
+export async function courseProgress(sb: SupabaseClient, courseId: string): Promise<(Progress & { mocks: MockSummary[] }) | { error: { code?: string } }> {
+  const [sched, topics, exams] = await Promise.all([
+    sb.from("card_schedule").select("topic_id, due_at, interval_days, reps").eq("course_id", courseId).limit(5000),
+    sb.from("topics").select("id, name").eq("course_id", courseId),
+    sb.from("mock_exams").select("id, title").eq("course_id", courseId),
+  ]);
+  const err = sched.error ?? topics.error ?? exams.error;
+  if (err) return { error: err };
+
+  const examIds = (exams.data ?? []).map((e) => e.id);
+  const answers: MockAnswer[] = [];
+  const mocks: MockSummary[] = [];
+  if (examIds.length) {
+    const { data: attempts, error } = await sb
+      .from("mock_attempts")
+      .select("id, mock_exam_id, grading, score, max_score, submitted_at")
+      .in("mock_exam_id", examIds)
+      .not("submitted_at", "is", null)
+      .order("submitted_at", { ascending: false })
+      .limit(200);
+    if (error) return { error };
+    const itemIds = new Set<string>();
+    for (const a of attempts ?? []) for (const k of Object.keys((a.grading ?? {}) as object)) itemIds.add(k);
+    const topicOf = new Map<string, string | null>();
+    if (itemIds.size) {
+      const { data: items, error: e2 } = await sb.from("study_items").select("id, topic_id").in("id", [...itemIds]);
+      if (e2) return { error: e2 };
+      for (const i of items ?? []) topicOf.set(i.id, i.topic_id);
+    }
+    const titles = new Map((exams.data ?? []).map((e) => [e.id, e.title]));
+    for (const a of attempts ?? []) {
+      for (const [itemId, g] of Object.entries((a.grading ?? {}) as Record<string, { correct: boolean | null }>)) {
+        // Solo cuenta lo corregido por el sistema; abiertas y ejercicios (correct null) se autoevalúan.
+        if (typeof g?.correct === "boolean") answers.push({ topic_id: topicOf.get(itemId) ?? null, correct: g.correct });
+      }
+      if (mocks.length < 5) {
+        mocks.push({
+          attempt_id: a.id,
+          mock_exam_id: a.mock_exam_id,
+          title: titles.get(a.mock_exam_id) ?? "Simulacro",
+          score: a.score === null ? null : Number(a.score),
+          max_score: a.max_score === null ? null : Number(a.max_score),
+          submitted_at: a.submitted_at,
+        });
+      }
+    }
+  }
+  const progress = computeProgress({ cards: (sched.data ?? []) as CardRow[], answers, topics: topics.data ?? [] });
+  return { ...progress, mocks };
+}
+
+export type MockSummary = {
+  attempt_id: string;
+  mock_exam_id: string;
+  title: string;
+  score: number | null;
+  max_score: number | null;
+  submitted_at: string;
+};

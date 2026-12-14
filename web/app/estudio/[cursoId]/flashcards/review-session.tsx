@@ -1,34 +1,46 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { btnPrimary, btnSecondary, CitationChip, EmptyState, ProgressBar } from "@/components/study-ui";
-import { INITIAL_STATE, intervalLabel, schedule } from "@/lib/study/scheduler";
-import type { Flashcard, Grade } from "@/lib/study/types";
+import { btnPrimary, btnSecondary, EmptyState, ProgressBar } from "@/components/study-ui";
+import { intervalLabel } from "@/lib/study/scheduler";
+import type { Grade } from "@/lib/study/types";
 
-const GRADES: { grade: Grade; key: string; label: string }[] = [
-  { grade: "again", key: "1", label: "Otra vez" },
-  { grade: "hard", key: "2", label: "Difícil" },
-  { grade: "good", key: "3", label: "Bien" },
-  { grade: "easy", key: "4", label: "Fácil" },
+/** Tarjeta lista para repasar (viene de GET /api/courses/{id}/reviews/due). */
+export type ReviewCard = {
+  id: string;
+  front: string;
+  back: string;
+  topic: string | null;
+  source: { fileName: string; page: number } | null;
+};
+
+const GRADES: { grade: Grade; value: 1 | 2 | 3 | 4; key: string; label: string }[] = [
+  { grade: "again", value: 1, key: "1", label: "Otra vez" },
+  { grade: "hard", value: 2, key: "2", label: "Difícil" },
+  { grade: "good", value: 3, key: "3", label: "Bien" },
+  { grade: "easy", value: 4, key: "4", label: "Fácil" },
 ];
 
-export function ReviewSession({ cards }: { cards: Flashcard[] }) {
+export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: number }) {
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
   const [log, setLog] = useState<{ grade: Grade; days: number }[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [last, setLast] = useState<string | null>(null);
   const showRef = useRef<HTMLButtonElement>(null);
   const done = index >= cards.length;
 
   // Atajos de teclado: espacio muestra la respuesta, 1-4 califica.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (done || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (done || saving || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!shown && e.key === " " && document.activeElement?.tagName !== "BUTTON") {
         e.preventDefault();
         setShown(true);
       }
       const g = GRADES.find((x) => x.key === e.key);
-      if (shown && g) grade(g.grade);
+      if (shown && g) void grade(g);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -39,11 +51,28 @@ export function ReviewSession({ cards }: { cards: Flashcard[] }) {
     if (!shown) showRef.current?.focus();
   }, [index, shown]);
 
-  function grade(g: Grade) {
-    const next = schedule(INITIAL_STATE, g); // mock: cada tarjeta parte de estado inicial
-    setLog((l) => [...l, { grade: g, days: next.intervalDays }]);
-    setShown(false);
-    setIndex((i) => i + 1);
+  async function grade(g: (typeof GRADES)[number]) {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/study-items/${cards[index].id}/reviews`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ grade: g.value }),
+      });
+      if (res.status === 401) throw new Error("Tu sesión caducó. Inicia sesión de nuevo.");
+      if (!res.ok) throw new Error("No se pudo guardar tu respuesta. Inténtalo otra vez.");
+      const r = (await res.json()) as { interval_days: number };
+      setLog((l) => [...l, { grade: g.grade, days: r.interval_days }]);
+      setLast(`Próximo repaso ${intervalLabel(r.interval_days)}.`);
+      setShown(false);
+      setIndex((i) => i + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar tu respuesta.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (done) {
@@ -51,7 +80,7 @@ export function ReviewSession({ cards }: { cards: Flashcard[] }) {
     return (
       <div role="status">
         <EmptyState title="Terminaste el repaso de hoy">
-          Repasaste {cards.length} tarjetas; {again === 0 ? "ninguna" : again} para repetir pronto. Vuelve mañana.
+          Repasaste {cards.length} tarjetas; {again === 0 ? "ninguna" : again} para repetir pronto.{total > cards.length ? ` Te quedan ${total - cards.length} por repasar: recarga para continuar.` : " Vuelve mañana."}
         </EmptyState>
       </div>
     );
@@ -61,7 +90,7 @@ export function ReviewSession({ cards }: { cards: Flashcard[] }) {
   return (
     <div className="flex flex-col gap-4">
       <ProgressBar value={index} max={cards.length} label="Progreso del repaso" />
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">Tarjeta {index + 1} de {cards.length} · {card.topic}</p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">Tarjeta {index + 1} de {cards.length} · {card.topic ?? "Sin tema"}</p>
       <article aria-label={`Tarjeta ${index + 1}`} className="flex min-h-48 flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
         <p className="text-lg">{card.front}</p>
         <div aria-live="polite">
@@ -69,11 +98,17 @@ export function ReviewSession({ cards }: { cards: Flashcard[] }) {
             <div className="flex flex-col gap-2 border-t border-zinc-300 pt-4 dark:border-zinc-700">
               <p className="sr-only">Respuesta</p>
               <p className="text-lg font-medium">{card.back}</p>
-              <CitationChip source={card.source} />
+              {card.source && (
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  Fuente: <span className="font-medium">{card.source.fileName}</span>, página {card.source.page}
+                </p>
+              )}
             </div>
           )}
         </div>
       </article>
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+      {last && !error && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
       {!shown ? (
         <button ref={showRef} type="button" className={btnPrimary} onClick={() => setShown(true)}>
           Mostrar respuesta <span className="text-sm opacity-80">(espacio)</span>
@@ -81,9 +116,8 @@ export function ReviewSession({ cards }: { cards: Flashcard[] }) {
       ) : (
         <div role="group" aria-label="¿Qué tan bien la recordaste?" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (
-            <button key={g.grade} type="button" className={btnSecondary} onClick={() => grade(g.grade)}>
+            <button key={g.grade} type="button" className={btnSecondary} disabled={saving} onClick={() => void grade(g)}>
               {g.label} <span className="text-sm text-zinc-600 dark:text-zinc-400">({g.key})</span>
-              <span className="block text-xs font-normal text-zinc-600 dark:text-zinc-400">{intervalLabel(schedule(INITIAL_STATE, g.grade).intervalDays)}</span>
             </button>
           ))}
         </div>

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { slug: "material", label: "Material" },
   { slug: "flashcards", label: "Flashcards" },
+  { slug: "progreso", label: "Progreso" },
   { slug: "simulacro", label: "Simulacros" },
   { slug: "ejercicios", label: "Ejercicios" },
 ];
