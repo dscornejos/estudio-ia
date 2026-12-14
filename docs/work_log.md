@@ -37,6 +37,19 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
 
+## 2026-12-14 · Pantallas de estudio (UI sobre datos simulados)
+
+- Rutas `/estudio` (mis cursos) y `/estudio/[cursoId]/{material,flashcards,simulacro,ejercicios}`; datos tras la interfaz `StudyRepository` (`web/lib/study/`), hoy `mockRepository`. Repetición espaciada SM-2 simplificada en `scheduler.ts` (con tests).
+- Verificado: lint, tipos, build, 5 tests nuevos; recorrido con Playwright (repaso con atajos, estado vacío, simulacro con corrección y cita, sin errores de consola).
+- No verificado: lector de pantalla real; auditoría de contraste automatizada. Pendiente: `/estudio/<id inexistente>` devuelve 200 con la página no-encontrada (streaming); el progreso del repaso no se guarda (sin API de reviews).
+
+## 2026-12-14 — FU-04 pasarela LLM + núcleo de estudio con IA
+
+- Producido: `web/lib/llm/{types,anthropic,metered,usage-store,fake}.ts` (Claude por SDK oficial, `claude-opus-5-5` por rol y configurable, structured outputs, fallback del servidor, tope mensual por cuenta, registro de tokens); `web/lib/study/core/` (port a TypeScript del prototipo `examples/estudio-nucleo-ia`: clasificación, tabla dominio→metodología, flashcards, ejercicios, simulacros con formato de exámenes pasados, gate de citas por página); migración `llm_usage` + `llm_tokens_this_month()` con RLS, reversión y tests SQL.
+- Interfaz de entrada: `SourcePage { sourceId, kind, page, text }` (texto por página). Sin escritura de ítems en la base: la hacen DU-03/04/05.
+- Verificado: 68 tests unitarios con modelo simulado (`FakeLlm`), typecheck, lint; tests SQL en Postgres 16 (cuentas + llm_usage) y reversión/reaplicación. Revisión independiente (rol reviewer, contexto limpio): 12 hallazgos (4 medios), todos aplicados con test.
+- No verificado: llamadas reales al modelo (no hay API key en el entorno); calidad pedagógica de la salida; forma exacta de `usage.iterations` con fallback (tomada de los tipos del SDK 1.20).
+- Riesgos residuales: el tope de gasto no es atómico (puede pasarse por unas pocas llamadas en paralelo); cuotas reales por cuenta y precio por modelo pendientes de P-011.
 ## 2026-12-14 — FU-03 subida e ingesta de material
 
 - Migración `20261214040000_material.sql` (+ reversión): `courses`, `topics`, `uploads`, `upload_texts` por página, `chunks` con FTS en español, `jobs`; buckets privados `material-staging` y `material`; `create_upload` (cuota de 1 GB atómica), `mark_uploaded`, `claim_job`, `search_chunks`, `my_storage`. Sin delete directo del estudiante (lo hace la API con el almacenamiento).

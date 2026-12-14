@@ -282,3 +282,4 @@ okf_version: "0.2"
 # web
 
 * [App web — Estudio IA](/web/README.md) - Cómo arrancar, probar y construir la app web de Estudio IA en local.
+* [Núcleo de estudio con IA (web/lib/study/core)](/web/lib/study/core/README.md) - Interfaz de entrada por página, pipeline de clasificación, metodología, flashcards, ejercicios y simulacros con cita verificada.
