@@ -44,4 +44,4 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: `./abm ads-check` 0 errores; `./abm agent-conformance` 12 pasos, 0 fallan; CLI contra un servidor HTTP simulado (200, 401, falta de cookie, UUID inválido).
 - No verificado: contra la app real con Supabase (sin Docker en este entorno).
 - Decisión: sin migraciones ni cambios de auth en la app. Subir/borrar archivos no se expone (la subida es en dos pasos con URL firmada; sin capacidades destructivas).
-- Riesgo residual: la cookie de sesión es un secreto de larga vida; un token de agente con alcance limitado (cambio de auth, SDD) queda como propuesta P-020.
+- Riesgo residual: la cookie de sesión es un secreto de larga vida; un token de agente con alcance limitado (cambio de auth, SDD) queda como propuesta P-050.
