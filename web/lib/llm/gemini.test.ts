@@ -67,6 +67,14 @@ describe("GeminiLlm", () => {
     expect(sleep).toHaveBeenCalledWith(10_000);
   });
 
+  it("con la cuota diaria agotada falla al instante, sin reintentar", async () => {
+    const sleep = vi.fn(noWait);
+    const { client, generateContent } = fakeClient(new ApiError({ message: '{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}', status: 429 }));
+    await expect(new GeminiLlm({ client, roles, sleep }).completeJson(req)).rejects.toMatchObject({ code: "llm_quota_day" });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it("tras agotar los reintentos devuelve llm_rate_limited", async () => {
     const { client, generateContent } = fakeClient(new ApiError({ message: "quota", status: 429 }));
     await expect(new GeminiLlm({ client, roles, sleep: noWait }).completeJson(req)).rejects.toMatchObject({ code: "llm_rate_limited" });

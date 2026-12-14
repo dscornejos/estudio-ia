@@ -19,6 +19,7 @@ const JOB_ERRORS: Record<string, string> = {
   sin_items: "La IA no encontró en tu material frases que respalden las preguntas. Prueba con más material.",
   llm_budget_exceeded: "Alcanzaste el tope mensual de generación con IA. Se renueva el primer día del mes.",
   llm_not_configured: "La generación con IA aún no está activada en este servidor.",
+  llm_quota_day: "La IA alcanzó su límite de uso de hoy. Se renueva cada madrugada; mientras tanto puedes repasar lo que ya tienes.",
   llm_rate_limited: "La IA llegó a su límite de uso por ahora. Espera un rato e inténtalo de nuevo; tu material está a salvo.",
   llm_unavailable: "El servicio de IA está saturado. Inténtalo de nuevo en unos minutos.",
   llm_refusal: "La IA no pudo generar contenido con este material.",

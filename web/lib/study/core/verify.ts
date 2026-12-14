@@ -5,6 +5,7 @@
  *   del material (REQ-032).
  */
 import { docAliases, type DocAliases } from "./pages";
+import { cleanTopic } from "./topics";
 import type { DiscardedItem, ItemSource, SourcePage, StudyItem } from "./types";
 
 export const MIN_QUOTE_WORDS = 5;
@@ -124,6 +125,7 @@ export function verifyItems(raw: RawItem[], index: SourceIndex): { ok: StudyItem
       back,
       options: it.type === "mcq" ? options : it.options,
       solution_steps: it.solution_steps,
+      topic: cleanTopic(it.topic),
       source,
     });
   }

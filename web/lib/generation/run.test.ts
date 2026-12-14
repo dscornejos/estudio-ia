@@ -88,6 +88,9 @@ class MemoryPort implements GenerationPort {
   async preferences() {
     return this.prefs;
   }
+  async topicNames() {
+    return ["Antihipertensivos"];
+  }
   async savePlan(_job: GenerationJob, plan: { subject: string; domain: string; level: string; confidence: number; rationale: string }) {
     const id = `plan-${this.plans.length + 1}`;
     this.plans.push({ id, plan: { subject: plan.subject, domain: plan.domain, level: plan.level, confidence: plan.confidence, rationale: plan.rationale } });
@@ -145,6 +148,7 @@ describe("runGenerationJob", () => {
     const fake = llm();
     await runGenerationJob(port, fake, job("flashcards", { count: 5 }), "fake-model");
     expect(fake.calls.filter((c) => c.purpose === "generate").every((c) => c.user.includes("respuestas muy breves"))).toBe(true);
+    expect(fake.calls.some((c) => c.user.includes("temas_existentes: Antihipertensivos"))).toBe(true);
   });
 
   it("flashcards: crea el plan si falta y guarda solo ítems con cita real y su trozo", async () => {

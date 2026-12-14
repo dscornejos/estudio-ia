@@ -17,6 +17,9 @@ type ResponseLike = {
 const REFUSAL = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE"]);
 /** 429 (cuota del nivel gratuito) y 5xx pasajeros se reintentan dentro de la misma llamada. */
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const REQUEST_TIMEOUT_MS = 180_000;
+/** Cuota diaria agotada: se renueva al día siguiente, así que reintentar en segundos solo hace esperar. */
+const isDailyQuota = (e: unknown) => e instanceof ApiError && e.status === 429 && /PerDay/i.test(e.message);
 const RETRY_DELAYS_MS = [10_000, 30_000, 60_000];
 
 const LEVEL: Record<Effort, ThinkingLevel> = { low: ThinkingLevel.LOW, medium: ThinkingLevel.MEDIUM, high: ThinkingLevel.HIGH };
@@ -38,7 +41,11 @@ export class GeminiLlm implements LlmClient {
   private readonly delays: number[];
 
   constructor(opts: { client?: GenAiLike; roles?: ModelRoles; apiKey?: string; sleep?: (ms: number) => Promise<void>; retryDelaysMs?: number[] } = {}) {
-    this.client = opts.client ?? new GoogleGenAI({ apiKey: opts.apiKey ?? process.env.GEMINI_API_KEY });
+    this.client = opts.client ?? new GoogleGenAI({
+      apiKey: opts.apiKey ?? process.env.GEMINI_API_KEY,
+      // El SDK reintenta 5 veces por defecto y no corta nunca: los reintentos los lleva solo esta clase.
+      httpOptions: { timeout: REQUEST_TIMEOUT_MS, retryOptions: { attempts: 1 } },
+    });
     this.roles = opts.roles ?? modelRoles();
     this.wait = opts.sleep ?? sleep;
     this.delays = opts.retryDelaysMs ?? RETRY_DELAYS_MS;
@@ -65,7 +72,7 @@ export class GeminiLlm implements LlmClient {
         break;
       } catch (e) {
         const status = e instanceof ApiError ? e.status : undefined;
-        if (status !== undefined && RETRYABLE.has(status) && attempt < this.delays.length) {
+        if (status !== undefined && RETRYABLE.has(status) && !isDailyQuota(e) && attempt < this.delays.length) {
           await this.wait(this.delays[attempt]);
           continue;
         }
@@ -101,6 +108,7 @@ function mapError(e: unknown): LlmError {
   if (e instanceof ApiError) {
     // Gemini responde 400 INVALID_ARGUMENT cuando la clave no es válida.
     if (e.status === 401 || e.status === 403 || (e.status === 400 && /api key/i.test(e.message))) return new LlmError("llm_auth", "Credencial del proveedor LLM inválida o ausente.");
+    if (isDailyQuota(e)) return new LlmError("llm_quota_day", "Cuota diaria del proveedor agotada.");
     if (e.status === 429) return new LlmError("llm_rate_limited", "Límite de uso del proveedor alcanzado; reintenta más tarde.");
     if (e.status === 400 || e.status === 404 || e.status === 422) {
       // Afecta a esta petición (p. ej. esquema o bloque demasiado grande), no a las demás.

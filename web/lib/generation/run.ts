@@ -48,6 +48,8 @@ export type ItemRow = {
   source_quote: string;
   topic_id: string | null;
   in_mock: boolean;
+  /** Nombre del tema que propuso el modelo; quien guarda lo resuelve a topic_id. */
+  topic_name: string;
 };
 
 export type JobResult = { created: number; discarded: number; warnings: string[]; pages_without_text: number; duplicates?: number };
@@ -59,6 +61,8 @@ export interface GenerationPort {
   /** Páginas con texto de los archivos listos de la materia (solo del dueño). */
   loadPages(ownerId: string, courseId: string, topicId?: string): Promise<MaterialPage[]>;
   latestPlan(ownerId: string, courseId: string): Promise<SavedPlan | null>;
+  /** Nombres de los temas del curso. */
+  topicNames(ownerId: string, courseId: string): Promise<string[]>;
   /** Preferencias de estudio de la cuenta, o null si no eligió ninguna. */
   preferences(ownerId: string): Promise<StudyPreferences | null>;
   savePlan(job: GenerationJob, plan: StudyPlan, model: string): Promise<string>;
@@ -129,6 +133,7 @@ export function toItemRows(
       source_quote: it.source.quote,
       topic_id: topicId,
       in_mock: inMock,
+      topic_name: it.topic ?? "",
     });
   }
   return { rows, unresolved };
@@ -208,6 +213,7 @@ export async function runGenerationJob(
 
     // Las preferencias mejoran el resultado pero no son imprescindibles: si no se leen, se sigue sin ellas.
     plan.preferences = await port.preferences(job.owner_id).catch(() => null);
+    plan.topics = await port.topicNames(job.owner_id, job.course_id).catch(() => []);
     await progress(PROGRESS.planned);
     const topicId = job.params.topic_id ?? null;
     if (job.kind === "mock") {
