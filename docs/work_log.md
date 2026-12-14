@@ -133,4 +133,3 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
   - Web CI solo si cambia `web/` o su workflow.
 - Efecto estimado: de unos 6 trabajos con multiplicador (~26 minutos-equivalente por ejecución de ABM CI) ×2 eventos a 1 trabajo ×1 evento por push.
 - Si se agotan los minutos, se valida en local: `./abm check`, `npm run lint`, `typecheck`, `test`, `build` y `web/supabase/tests/run.sh`.
-
