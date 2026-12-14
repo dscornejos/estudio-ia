@@ -15,6 +15,10 @@ export async function GET(_req: Request, { params }: Ctx) {
   const s = await requireSession();
   if (s instanceof Response) return s;
   if (!isUuid(id)) return notFound();
+  // Materia ajena o inexistente: 404 (no una lista vacía), como el resto de /api/courses/{id}.
+  const { data: course, error: cErr } = await s.supabase.from("courses").select("id").eq("id", id).maybeSingle();
+  if (cErr) return fromDbError(cErr, "/api/courses/[id]/mocks", s.userId);
+  if (!course) return notFound();
   const { data, error } = await s.supabase
     .from("mock_exams")
     .select("id, title, time_limit_min, warnings, created_at")

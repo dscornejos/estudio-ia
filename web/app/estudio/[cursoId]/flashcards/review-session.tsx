@@ -1,5 +1,6 @@
 "use client";
 
+import { MathText } from "@/components/math-text";
 import { useEffect, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, EmptyState, ProgressBar } from "@/components/study-ui";
 import { intervalLabel } from "@/lib/study/scheduler";
@@ -92,12 +93,12 @@ export function ReviewSession({ cards, total }: { cards: ReviewCard[]; total: nu
       <ProgressBar value={index} max={cards.length} label="Progreso del repaso" />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">Tarjeta {index + 1} de {cards.length} · {card.topic ?? "Sin tema"}</p>
       <article aria-label={`Tarjeta ${index + 1}`} className="flex min-h-48 flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
-        <p className="text-lg">{card.front}</p>
+        <p className="text-lg"><MathText text={card.front} /></p>
         <div aria-live="polite">
           {shown && (
             <div className="flex flex-col gap-2 border-t border-zinc-300 pt-4 dark:border-zinc-700">
               <p className="sr-only">Respuesta</p>
-              <p className="text-lg font-medium">{card.back}</p>
+              <p className="text-lg font-medium"><MathText text={card.back} /></p>
               {card.source && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   Fuente: <span className="font-medium">{card.source.fileName}</span>, página {card.source.page}

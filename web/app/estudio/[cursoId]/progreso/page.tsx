@@ -71,7 +71,7 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
             {p.mocks.map((m) => (
               <li key={m.attempt_id} className="text-sm">
                 {m.title}: {m.max_score ? `${m.score ?? 0} de ${m.max_score}` : "para autoevaluar"} ·{" "}
-                {new Date(m.submitted_at).toLocaleDateString("es-PE")}
+                {new Date(m.submitted_at).toLocaleDateString("es-PE", { timeZone: "America/Lima" })}
               </li>
             ))}
           </ul>

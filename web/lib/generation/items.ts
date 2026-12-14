@@ -34,7 +34,10 @@ export function itemJson(r: ItemDb, fileNames: Map<string, string>, opts: { hide
     back: opts.hideAnswer ? null : (r.body.back ?? ""),
     options: r.body.options ?? [],
     solution_steps: opts.hideAnswer ? [] : (r.body.solution_steps ?? []),
-    source: r.source_deleted
+    // En un simulacro sin entregar la cita revelaría la respuesta: se oculta entera.
+    source: opts.hideAnswer
+      ? null
+      : r.source_deleted
       ? { deleted: true }
       : {
           chunk_id: r.source_chunk_id,

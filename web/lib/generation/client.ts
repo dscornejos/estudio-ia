@@ -9,7 +9,8 @@ export type ApiItem = {
   back: string | null;
   options: string[];
   solution_steps: string[];
-  source: ApiSource;
+  /** null en un simulacro sin entregar: la cita delataría la respuesta. */
+  source: ApiSource | null;
   blocked: boolean;
 };
 
@@ -19,6 +20,7 @@ export type ApiCorrection = {
   id: string;
   score: number | null;
   max_score: number | null;
+  late: boolean;
   questions: { position: number; points: number; answer: string | null; correct: boolean | null; item: ApiItem }[];
 };
 

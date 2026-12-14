@@ -73,15 +73,20 @@ export function MockExam({ cursoId }: { cursoId: string }) {
     [attemptId, answers],
   );
 
-  // Un solo temporizador; avisos solo a 5 y 1 minutos. Al agotarse el tiempo se envía lo respondido.
+  // Un solo temporizador que mide contra una hora límite: si la pestaña se duerme, no se atrasa.
+  // Avisos solo a 5 y 1 minutos. Al agotarse el tiempo se envía lo respondido; el servidor también
+  // controla el plazo (intento marcado "fuera de tiempo").
+  const deadline = useRef(0);
   const expired = phase === "running" && left <= 0;
   useEffect(() => {
     if (phase !== "running") return;
     const id = setInterval(() => {
-      setLeft((l) => {
-        const next = l - 1;
-        if (next === 300 || next === 60) setAnnounce(`Quedan ${next / 60} minuto${next === 60 ? "" : "s"}.`);
-        return Math.max(0, next);
+      const next = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setLeft((prev) => {
+        for (const mark of [300, 60]) {
+          if (prev > mark && next <= mark && next > 0) setAnnounce(`Quedan ${mark / 60} minuto${mark === 60 ? "" : "s"}.`);
+        }
+        return next;
       });
     }, 1000);
     return () => clearInterval(id);
@@ -104,6 +109,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
       setAttemptId(a.id);
       setAnswers({});
       setTimedOut(false);
+      deadline.current = Date.now() + mock.time_limit_min * 60_000;
       setLeft(mock.time_limit_min * 60);
       setError("");
       setPhase("running");
@@ -163,6 +169,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
         {selfGraded > 0 && (
           <p>{selfGraded} {selfGraded === 1 ? "pregunta es abierta" : "preguntas son abiertas"}: compara tu respuesta con la modelo, no suman al puntaje.</p>
         )}
+        {correction.late && !timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
         {timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
         <ol className="flex flex-col gap-4">
           {correction.questions.map((q, i) => (
@@ -205,6 +212,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
         <p className="text-sm">{Object.values(answers).filter((a) => a.trim() !== "").length} de {mock.questions.length} respondidas</p>
       </div>
       <p role="status" className="sr-only">{announce}</p>
+      <fieldset disabled={left <= 0 || busy} className="contents">
       {mock.questions.map(({ item }, i) => (
         <fieldset key={item.id} className="flex flex-col gap-2">
           <legend className="mb-2 font-medium">{i + 1}. <MathText text={item.front} /></legend>
@@ -227,6 +235,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
           )}
         </fieldset>
       ))}
+      </fieldset>
       {errorLine}
       <button type="submit" className={`${btnPrimary} self-start`} disabled={busy}>{busy ? "Enviando…" : "Enviar respuestas"}</button>
     </form>

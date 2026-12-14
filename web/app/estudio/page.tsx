@@ -15,6 +15,8 @@ async function Courses() {
   ]);
   if (courses.error) return <EmptyState title="No pudimos cargar tus cursos">Inténtalo de nuevo en un momento.</EmptyState>;
   const dueBy = new Map<string, number>();
+  // Si falla el conteo de repasos, la lista igual se muestra pero sin decir "nada pendiente".
+  const dueKnown = !due.error;
   for (const r of due.data ?? []) dueBy.set(r.course_id, (dueBy.get(r.course_id) ?? 0) + 1);
   if (!courses.data?.length) {
     return <EmptyState title="Aún no tienes cursos">Crea tu primer curso arriba y sube tu material.</EmptyState>;
@@ -31,7 +33,7 @@ async function Courses() {
               </Link>
             </h2>
             {c.subject_area && <p className="text-sm text-zinc-600 dark:text-zinc-400">{c.subject_area}</p>}
-            <p className="mt-2 text-sm">{n > 0 ? `${n} tarjetas para repasar hoy` : "Nada pendiente hoy"}</p>
+            <p className="mt-2 text-sm">{!dueKnown ? "No pudimos contar tus repasos de hoy" : n > 0 ? `${n} tarjetas para repasar hoy` : "Nada pendiente hoy"}</p>
           </li>
         );
       })}

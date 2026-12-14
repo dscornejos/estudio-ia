@@ -9,7 +9,8 @@ export async function POST(_req: Request, { params }: Ctx) {
   const s = await requireSession();
   if (s instanceof Response) return s;
   if (!isUuid(id)) return notFound();
-  const { data: mock } = await s.supabase.from("mock_exams").select("id").eq("id", id).maybeSingle();
+  const { data: mock, error: mErr } = await s.supabase.from("mock_exams").select("id").eq("id", id).maybeSingle();
+  if (mErr) return fromDbError(mErr, ROUTE, s.userId);
   if (!mock) return notFound();
   const { data, error } = await s.supabase
     .from("mock_attempts")

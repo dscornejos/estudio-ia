@@ -163,3 +163,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
   - Playwright contra un Supabase falso (sesión y tablas mínimas) con la API interceptada: vacío → generar → sondeo → plan → corregir, sin errores de consola, en móvil 390 px;
   - sin sesión, `/estudio`, `/materias/*` y el plan llevan a `/entrar`.
 - No verificado: con Supabase real y el worker. La prueba en la laptop de Diego queda para cuando él lo pida.
+
+## 2026-12-14 — Correcciones de la revisión de simulacros, ejercicios y progreso (M2/M3)
+
+- Simulacro sin entregar: la cita (archivo, página, trozo) ya no se envía; delataba la respuesta.
+- El tiempo límite lo controla el servidor: migración `20261214090000_simulacro_tiempo.sql` (con rollback) agrega `mock_attempts.late` y redefine `submit_attempt` (2 min de gracia; ignora preguntas bloqueadas).
+- El temporizador cuenta contra una hora límite (no se atrasa si la pestaña duerme) y bloquea las respuestas al agotarse.
+- Progreso: cuenta solo el primer intento a tiempo de cada simulacro.
+- Menores: 404 en simulacros de una materia ajena, errores de base de datos al iniciar un intento, fecha en hora de Lima, aviso si falla el conteo de repasos, KaTeX en las tarjetas y un solo mapa de mensajes de error de generación.
+- Verificado: SQL (4 archivos, con pruebas nuevas de plazo y bloqueo; rollback y reaplicación), typecheck, lint, 167 pruebas, build.
+- No verificado: contra Supabase real y modelo real; la UI del simulacro no se probó en navegador.

@@ -64,7 +64,7 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
   if (examIds.length) {
     const { data: attempts, error } = await sb
       .from("mock_attempts")
-      .select("id, mock_exam_id, grading, score, max_score, submitted_at")
+      .select("id, mock_exam_id, grading, score, max_score, submitted_at, late")
       .in("mock_exam_id", examIds)
       .not("submitted_at", "is", null)
       .order("submitted_at", { ascending: false })
@@ -79,21 +79,31 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
       for (const i of items ?? []) topicOf.set(i.id, i.topic_id);
     }
     const titles = new Map((exams.data ?? []).map((e) => [e.id, e.title]));
+    type AttemptRow = { id: string; mock_exam_id: string; score: number | string | null; max_score: number | string | null; submitted_at: string };
+    const mockSummary = (a: AttemptRow): MockSummary => ({
+      attempt_id: a.id,
+      mock_exam_id: a.mock_exam_id,
+      title: titles.get(a.mock_exam_id) ?? "Simulacro",
+      score: a.score === null ? null : Number(a.score),
+      max_score: a.max_score === null ? null : Number(a.max_score),
+      submitted_at: a.submitted_at,
+    });
+    // El dominio cuenta solo el primer intento a tiempo de cada simulacro: repetirlo ya conociendo las
+    // respuestas inflaría el resultado. La lista de intentos recientes sí los muestra todos.
+    const firstOnTime = new Map<string, string>();
+    for (const a of [...(attempts ?? [])].reverse()) {
+      if (!a.late && !firstOnTime.has(a.mock_exam_id)) firstOnTime.set(a.mock_exam_id, a.id);
+    }
     for (const a of attempts ?? []) {
+      if (firstOnTime.get(a.mock_exam_id) !== a.id) {
+        if (mocks.length < 5) mocks.push(mockSummary(a));
+        continue;
+      }
       for (const [itemId, g] of Object.entries((a.grading ?? {}) as Record<string, { correct: boolean | null }>)) {
         // Solo cuenta lo corregido por el sistema; abiertas y ejercicios (correct null) se autoevalúan.
         if (typeof g?.correct === "boolean") answers.push({ topic_id: topicOf.get(itemId) ?? null, correct: g.correct });
       }
-      if (mocks.length < 5) {
-        mocks.push({
-          attempt_id: a.id,
-          mock_exam_id: a.mock_exam_id,
-          title: titles.get(a.mock_exam_id) ?? "Simulacro",
-          score: a.score === null ? null : Number(a.score),
-          max_score: a.max_score === null ? null : Number(a.max_score),
-          submitted_at: a.submitted_at,
-        });
-      }
+      if (mocks.length < 5) mocks.push(mockSummary(a));
     }
   }
   const progress = computeProgress({ cards: (sched.data ?? []) as CardRow[], answers, topics: topics.data ?? [] });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { btnPrimary } from "@/components/study-ui";
+import { jobErrorMessage } from "@/components/study/generation";
 
 type Props = {
   /** Ruta POST de generación, p. ej. /api/courses/{id}/mocks. */
@@ -12,14 +13,6 @@ type Props = {
   onDone: (warnings: string[]) => void;
 };
 
-const ERRORS: Record<string, string> = {
-  sin_texto: "El material no tiene texto legible. Sube una versión con texto seleccionable.",
-  sin_items: "La IA no logró armar nada útil con el material. Prueba con más material o con otro tema.",
-  llm_budget_exceeded: "Alcanzaste el tope mensual de generación con IA. Se renueva el primer día del mes.",
-  llm_not_configured: "La generación con IA aún no está activada en este servicio.",
-  db_unavailable: "El servicio no respondió. Inténtalo de nuevo en unos minutos.",
-  abandonado: "La generación se interrumpió. Inténtalo de nuevo.",
-};
 const POLL_MS = 2000;
 const MAX_POLLS = 300; // 10 min
 
@@ -60,7 +53,7 @@ export function GenerateButton({ endpoint, label, body, onDone }: Props) {
           onDone(j.result?.warnings ?? []);
           return;
         }
-        if (j.status === "error") throw new Error(ERRORS[j.error_code ?? ""] ?? "La generación falló. Inténtalo de nuevo.");
+        if (j.status === "error") throw new Error(jobErrorMessage(j.error_code));
       }
       if (alive.current) throw new Error("Está tardando más de lo normal. Vuelve a esta página en unos minutos.");
     } catch (e) {

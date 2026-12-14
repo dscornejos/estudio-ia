@@ -18,6 +18,7 @@ const JOB_ERRORS: Record<string, string> = {
   llm_budget_exceeded: "Alcanzaste el tope mensual de generación con IA. Se renueva el primer día del mes.",
   llm_not_configured: "La generación con IA aún no está activada en este servidor.",
   llm_refusal: "La IA no pudo generar contenido con este material.",
+  db_unavailable: "El servicio no respondió. Inténtalo de nuevo en unos minutos.",
   abandonado: "La generación se interrumpió varias veces. Inténtalo de nuevo más tarde.",
 };
 

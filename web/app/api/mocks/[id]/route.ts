@@ -26,7 +26,8 @@ export async function GET(_req: Request, { params }: Ctx) {
     .eq("mock_exam_id", id)
     .order("position");
   if (qErr) return fromDbError(qErr, ROUTE, s.userId);
-  const questions = (qs ?? []).map((q) => {
+  // Las preguntas que el estudiante bloqueó no se muestran ni se corrigen (submit_attempt las ignora).
+  const questions = (qs ?? []).filter((q) => !(q.study_items as unknown as ItemDb).blocked).map((q) => {
     const item = q.study_items as unknown as ItemDb;
     return { position: q.position, points: Number(q.points), item: itemJson(item, new Map(), { hideAnswer: true }) };
   });
