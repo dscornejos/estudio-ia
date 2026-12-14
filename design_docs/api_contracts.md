@@ -62,7 +62,7 @@ Todo ítem que devuelve el generador cumple este contrato (validado antes de gua
 
 `source.chunk_id` debe ser un trozo del mismo dueño y curso, y `quote` debe aparecer en ese trozo; si no, el ítem se descarta. Ningún campo del ítem copia más de 50 palabras seguidas del material (REQ-032).
 
-El generador (`web/lib/study`, FU-04) recibe texto por página (`SourcePage { sourceId, kind, page, text }`) y devuelve `source.source_id` con el `sourceId` que recibió; quien persiste lo guarda como `chunk_id` (o lo resuelve desde la página). Detalle en `web/lib/study/README.md`.
+El generador (`web/lib/study/core`, FU-04) recibe texto por página (`SourcePage { sourceId, kind, page, text }`) y devuelve `source.source_id` con el `sourceId` que recibió; quien persiste lo guarda como `chunk_id` (o lo resuelve desde la página). Detalle en `web/lib/study/core/README.md`.
 
 ## Superficie agéntica
 

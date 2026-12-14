@@ -1,6 +1,6 @@
 ---
 type: Reference
-title: Núcleo de estudio con IA (web/lib/study)
+title: Núcleo de estudio con IA (web/lib/study/core)
 description: Interfaz de entrada por página, pipeline de clasificación, metodología, flashcards, ejercicios y simulacros con cita verificada.
 status: draft
 generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:40:00Z }
@@ -28,7 +28,7 @@ type SourcePage = { sourceId: string; kind: "notes" | "book" | "syllabus" | "pas
 import { AnthropicLlm } from "@/lib/llm/anthropic";
 import { metered } from "@/lib/llm/metered";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
-import { classifyMaterial, generateItems, generateMock } from "@/lib/study";
+import { classifyMaterial, generateItems, generateMock } from "@/lib/study/core";
 
 const llm = metered(new AnthropicLlm(), new SupabaseUsageSink(supabase)); // tope mensual + llm_usage
 const plan = await classifyMaterial(llm, pages);           // materia, dominio, metodología (tabla)
