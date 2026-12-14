@@ -7,7 +7,7 @@ import type { UsageSink } from "../llm/metered";
 import { LlmError, type LlmUsage } from "../llm/types";
 import { toCoreKind, type UploadKind } from "../material/kinds";
 import type { StudyPlan } from "../study/core/pipeline";
-import type { GenerationJob, GenerationPort, ItemRow, JobResult, MaterialPage, SavedPlan } from "./run";
+import { DbError, type GenerationJob, type GenerationPort, type ItemRow, type JobResult, type MaterialPage, type SavedPlan } from "./run";
 
 const PAGE_SIZE = 1000;
 
@@ -16,7 +16,7 @@ async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: T
   const out: T[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await query(from, from + PAGE_SIZE - 1);
-    if (error) throw new Error("db_error");
+    if (error) throw new DbError("db");
     out.push(...(data ?? []));
     if (!data || data.length < PAGE_SIZE) return out;
   }
@@ -31,16 +31,16 @@ export function generationPort(db: SupabaseClient): GenerationPort {
         .eq("owner_id", ownerId)
         .eq("course_id", courseId)
         .eq("status", "listo");
-      if (error) throw new Error("db_error");
+      if (error) throw new DbError("db");
       if (!uploads?.length) return [];
       const ids = uploads.map((u) => u.id as string);
       const kinds = new Map(uploads.map((u) => [u.id as string, toCoreKind(u.kind as UploadKind)]));
 
-      const chunks = await all<{ id: string; upload_id: string; page_start: number; page_end: number; topic_id: string | null }>(
+      const chunks = await all<{ id: string; upload_id: string; page_start: number; page_end: number; topic_id: string | null; content: string }>(
         (from, to) =>
           db
             .from("chunks")
-            .select("id, upload_id, page_start, page_end, topic_id")
+            .select("id, upload_id, page_start, page_end, topic_id, content")
             .eq("owner_id", ownerId)
             .in("upload_id", ids)
             .order("upload_id")
@@ -67,7 +67,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
           kind: kinds.get(t.upload_id) ?? "notes",
           page: t.page,
           text: t.content,
-          chunks: covering.map((c) => ({ id: c.id, page_start: c.page_start, page_end: c.page_end })),
+          chunks: covering.map((c) => ({ id: c.id, page_start: c.page_start, page_end: c.page_end, content: c.content, topic_id: c.topic_id })),
         });
       }
       return pages;
@@ -82,7 +82,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (error) throw new Error("db_error");
+      if (error) throw new DbError("db");
       return data ? { ...data, confidence: Number(data.confidence) } : null;
     },
 
@@ -110,7 +110,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
         })
         .select("id")
         .single();
-      if (error || !data) throw new Error("db_error");
+      if (error || !data) throw new DbError("db");
       // La materia toma el dominio detectado si el estudiante aún no eligió uno.
       await db
         .from("courses")
@@ -122,27 +122,36 @@ export function generationPort(db: SupabaseClient): GenerationPort {
     },
 
     async saveItems(job: GenerationJob, items: ItemRow[], model: string) {
+      // Un reintento del mismo trabajo reemplaza lo que haya guardado antes (sin duplicados).
+      const { error: delErr } = await db.from("study_items").delete().eq("job_id", job.id).eq("owner_id", job.owner_id);
+      if (delErr) throw new DbError("db");
       const { data, error } = await db
         .from("study_items")
         .insert(items.map((it) => ({ ...it, owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, model: model.slice(0, 100) })))
         .select("id");
-      if (error || !data) throw new Error("db_error");
+      if (error || !data) throw new DbError("db");
       return data.map((r) => r.id as string);
     },
 
     async saveMock(job, mock, itemIds) {
+      const dropItems = () => db.from("study_items").delete().eq("job_id", job.id).eq("owner_id", job.owner_id);
+      await db.from("mock_exams").delete().eq("job_id", job.id).eq("owner_id", job.owner_id);
       const { data, error } = await db
         .from("mock_exams")
         .insert({ owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, ...mock })
         .select("id")
         .single();
-      if (error || !data) throw new Error("db_error");
+      if (error || !data) {
+        await dropItems();
+        throw new DbError("db");
+      }
       const { error: qErr } = await db.from("mock_questions").insert(
         itemIds.map((id, i) => ({ mock_exam_id: data.id, position: i + 1, owner_id: job.owner_id, study_item_id: id })),
       );
       if (qErr) {
         await db.from("mock_exams").delete().eq("id", data.id);
-        throw new Error("db_error");
+        await dropItems();
+        throw new DbError("db");
       }
       return data.id as string;
     },
@@ -157,15 +166,16 @@ export function generationPort(db: SupabaseClient): GenerationPort {
     },
 
     async finish(jobId: string, resultRef: string | null, result: JobResult) {
-      await db
+      const { error } = await db
         .from("jobs")
         .update({ status: "hecho", progress: 100, result_ref: resultRef, result, last_error_code: null, locked_at: null, updated_at: new Date().toISOString() })
         .eq("id", jobId);
+      if (error) throw new DbError("db");
     },
 
     async fail(jobId: string, errorCode: string, retryInSeconds: number | null) {
       const code = /^[a-z_]{1,40}$/.test(errorCode) ? errorCode : "generation_failed";
-      await db
+      const { error } = await db
         .from("jobs")
         .update(
           retryInSeconds === null
@@ -179,6 +189,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
               },
         )
         .eq("id", jobId);
+      if (error) throw new DbError("db");
     },
   };
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 /** Columnas públicas de un ítem. La cita incluye archivo y página para enlazar al texto. */
 export const ITEM_COLUMNS =
-  "id, course_id, topic_id, type, format, origin, body, source_upload_id, source_page, source_quote, source_deleted, blocked, created_at";
+  "id, course_id, topic_id, type, format, origin, body, source_chunk_id, source_upload_id, source_page, source_quote, source_deleted, blocked, created_at";
 
 type ItemDb = {
   id: string;
@@ -12,6 +12,7 @@ type ItemDb = {
   format: string;
   origin: string;
   body: { front?: string; back?: string; options?: string[]; solution_steps?: string[] };
+  source_chunk_id: string | null;
   source_upload_id: string | null;
   source_page: number | null;
   source_quote: string | null;
@@ -36,6 +37,7 @@ export function itemJson(r: ItemDb, fileNames: Map<string, string>, opts: { hide
     source: r.source_deleted
       ? { deleted: true }
       : {
+          chunk_id: r.source_chunk_id,
           upload_id: r.source_upload_id,
           file_name: r.source_upload_id ? (fileNames.get(r.source_upload_id) ?? "") : "",
           page: r.source_page,

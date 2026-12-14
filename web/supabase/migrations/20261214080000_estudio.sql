@@ -25,6 +25,31 @@ alter table public.jobs
     (kind = 'ingest' and upload_id is not null) or (kind <> 'ingest' and course_id is not null));
 
 create index jobs_owner_course_kind on public.jobs (owner_id, course_id, kind, status);
+-- Una sola generación en curso por materia y tipo (evita la carrera de dos POST simultáneos).
+create unique index jobs_one_active_generation on public.jobs (owner_id, course_id, kind)
+  where kind <> 'ingest' and status in ('pendiente', 'en_curso');
+
+-- claim_job con dos cambios: un trabajo abandonado que ya agotó sus intentos pasa a error en vez de
+-- reclamarse para siempre, y la generación (llamadas al modelo, minutos) tiene un lease de 30 min.
+create or replace function public.claim_job() returns setof public.jobs
+language sql security definer set search_path = '' as $$
+  update public.jobs
+  set status = 'error', last_error_code = 'abandonado', locked_at = null, updated_at = now()
+  where status = 'en_curso' and attempts >= 5
+    and locked_at < now() - case when kind = 'ingest' then interval '15 minutes' else interval '30 minutes' end;
+
+  update public.jobs j
+  set status = 'en_curso', attempts = j.attempts + 1, locked_at = now(), updated_at = now()
+  where j.id = (
+    select id from public.jobs
+    where (status = 'pendiente' and run_after <= now())
+       or (status = 'en_curso'
+           and locked_at < now() - case when kind = 'ingest' then interval '15 minutes' else interval '30 minutes' end)
+    order by run_after
+    for update skip locked
+    limit 1)
+  returning j.*;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Plan de estudio (DU-02). El vigente es el más reciente del curso; regenerar crea otro.
@@ -53,8 +78,9 @@ create policy study_plans_update_own on public.study_plans for update to authent
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 revoke all on public.study_plans from anon, authenticated;
 grant select on public.study_plans to authenticated;
--- Corregir la materia o el dominio; la API recalcula la metodología con la tabla determinista.
-grant update (subject, domain, methodology_id, methods, rationale, edited_at) on public.study_plans to authenticated;
+-- Corregir la materia o el dominio; la API recalcula la metodología con la tabla determinista del
+-- núcleo. El estudiante podría escribir otra metodología por PostgREST: solo afecta a su plan.
+grant update (subject, domain, methodology_id, methods, edited_at) on public.study_plans to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Ítems generados (DU-03, DU-04, DU-05). Sin trozo de origen no se guardan (cero invención).
@@ -76,25 +102,29 @@ create table public.study_items (
   source_quote     text check (source_quote is null or char_length(source_quote) <= 400),
   source_deleted   boolean not null default false,
   blocked          boolean not null default false,
+  -- Pregunta de un simulacro: la API no la lista con los demás ítems ni muestra su respuesta antes de
+  -- corregir (podría leerla por PostgREST: solo se engaña a sí mismo; riesgo aceptado).
+  in_mock          boolean not null default false,
   model            text not null default '' check (char_length(model) <= 100),
   created_at       timestamptz not null default now(),
-  check (source_deleted or (source_chunk_id is not null and source_quote is not null and source_page is not null))
+  -- La cita se conserva mientras exista el archivo; el trozo puede cambiar al reprocesarlo.
+  check (source_deleted or (source_upload_id is not null and source_quote is not null and source_page is not null))
 );
 
-create index study_items_owner_course_type on public.study_items (owner_id, course_id, type, created_at desc);
+create index study_items_owner_course_type on public.study_items (owner_id, course_id, type, created_at desc, id desc);
+create index study_items_job on public.study_items (job_id);
 create index study_items_chunk on public.study_items (source_chunk_id);
 create index study_items_upload on public.study_items (source_upload_id);
 
--- El borrado del archivo pone a null el trozo o el archivo (FK on delete set null): el ítem pierde la cita.
+-- Borrar el archivo (FK on delete set null) deja el ítem sin cita y marcado (REQ-016). Si solo
+-- desaparece el trozo (reprocesar el archivo), el ítem conserva archivo, página y cita.
 create function public.study_items_source_gone() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if (old.source_chunk_id is not null and new.source_chunk_id is null)
-     or (old.source_upload_id is not null and new.source_upload_id is null) then
+  if old.source_upload_id is not null and new.source_upload_id is null then
     new.source_deleted := true;
     new.source_quote := null;
     new.source_chunk_id := null;
-    new.source_upload_id := null;
   end if;
   return new;
 end $$;
@@ -105,7 +135,9 @@ create trigger study_items_source_gone before update of source_chunk_id, source_
 alter table public.study_items enable row level security;
 create policy study_items_select_own on public.study_items for select to authenticated using (owner_id = auth.uid());
 create policy study_items_update_own on public.study_items for update to authenticated
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid() and (topic_id is null or exists (
+    select 1 from public.topics t where t.id = topic_id and t.owner_id = auth.uid() and t.course_id = study_items.course_id)));
 create policy study_items_delete_own on public.study_items for delete to authenticated using (owner_id = auth.uid());
 revoke all on public.study_items from anon, authenticated;
 grant select, delete on public.study_items to authenticated;
@@ -113,7 +145,7 @@ grant update (blocked, topic_id) on public.study_items to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Repaso espaciado (DU-03). Cada repaso guarda el estado resultante; el vigente es el último.
--- El cálculo (SM-2 simplificado) lo hace la API con web/lib/study/scheduler.ts.
+-- El cálculo (SM-2 simplificado, igual que web/lib/study/scheduler.ts) lo hace record_review().
 -- ---------------------------------------------------------------------------
 create table public.reviews (
   id            bigint generated always as identity primary key,
@@ -132,13 +164,8 @@ create index reviews_owner_due on public.reviews (owner_id, due_at);
 
 alter table public.reviews enable row level security;
 create policy reviews_select_own on public.reviews for select to authenticated using (owner_id = auth.uid());
-create policy reviews_insert_own on public.reviews for insert to authenticated
-  with check (owner_id = auth.uid() and exists (
-    select 1 from public.study_items i
-    where i.id = study_item_id and i.owner_id = auth.uid() and i.type = 'flashcard'));
 revoke all on public.reviews from anon, authenticated;
-grant select on public.reviews to authenticated;
-grant insert (study_item_id, grade, ease, interval_days, reps, due_at) on public.reviews to authenticated;
+grant select on public.reviews to authenticated;  -- escribir: solo con record_review()
 
 -- Estado vigente de cada flashcard: la nueva vence ya; si no, la fecha de su último repaso.
 create view public.card_schedule with (security_invoker = true) as
@@ -157,6 +184,51 @@ create view public.card_schedule with (security_invoker = true) as
 
 revoke all on public.card_schedule from anon, authenticated;
 grant select on public.card_schedule to authenticated;
+
+-- Registra un repaso (1 otra vez, 2 difícil, 3 bien, 4 fácil) y calcula el siguiente con SM-2
+-- simplificado. Así el estudiante no puede inventar fechas ni intervalos.
+create function public.record_review(p_item_id uuid, p_grade integer) returns public.reviews
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_prev record;
+  v_ease numeric;
+  v_reps integer;
+  v_interval integer;
+  v_row public.reviews;
+begin
+  if v_owner is null then raise exception 'sin sesión' using errcode = 'EI401'; end if;
+  if p_grade is null or p_grade not between 1 and 4 then raise exception 'nota inválida' using errcode = 'EI422'; end if;
+  if not exists (select 1 from public.study_items
+                 where id = p_item_id and owner_id = v_owner and type = 'flashcard' and not blocked) then
+    raise exception 'tarjeta no encontrada' using errcode = 'EI404';
+  end if;
+  select ease, interval_days, reps into v_prev from public.card_schedule
+  where study_item_id = p_item_id and owner_id = v_owner;
+
+  if p_grade = 1 then
+    v_ease := greatest(1.3, v_prev.ease - 0.2);
+    v_reps := 0;
+    v_interval := 1;
+  else
+    v_ease := least(5, greatest(1.3, v_prev.ease + case p_grade when 4 then 0.15 when 2 then -0.15 else 0 end));
+    v_reps := v_prev.reps + 1;
+    v_interval := case
+      when v_reps = 1 then case when p_grade = 4 then 4 else 1 end
+      when v_reps = 2 then case when p_grade = 4 then 8 else 3 end
+      else round(v_prev.interval_days * case p_grade when 2 then 1.2 when 4 then v_ease * 1.3 else v_ease end)
+    end;
+    v_interval := least(36500, greatest(1, v_interval));
+  end if;
+
+  insert into public.reviews (owner_id, study_item_id, grade, ease, interval_days, reps, due_at)
+  values (v_owner, p_item_id, p_grade, v_ease, v_interval, v_reps, now() + make_interval(days => v_interval))
+  returning * into v_row;
+  return v_row;
+end $$;
+
+revoke all on function public.record_review(uuid, integer) from public, anon;
+grant execute on function public.record_review(uuid, integer) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Simulacros (DU-04): examen, sus preguntas (ítems) e intentos.
@@ -284,6 +356,7 @@ declare
   v_count integer;
   v_max integer;
   v_time integer;
+  v_existing jsonb;
 begin
   if v_owner is null then raise exception 'sin sesión' using errcode = 'EI401'; end if;
   if not exists (select 1 from public.courses where id = p_course_id and owner_id = v_owner) then
@@ -318,19 +391,36 @@ begin
       'count', v_count, 'time_limit_min', v_time, 'topic_id', v_params ->> 'topic_id'));
   end if;
 
-  if not exists (select 1 from public.chunks c where c.course_id = p_course_id and c.owner_id = v_owner) then
+  if not exists (select 1 from public.chunks c join public.uploads u on u.id = c.upload_id
+                 where c.course_id = p_course_id and c.owner_id = v_owner and u.status = 'listo') then
     raise exception 'sin material listo' using errcode = 'EI409';
   end if;
 
-  select id into v_job from public.jobs
+  -- La misma petición repetida devuelve el mismo trabajo; otra distinta espera a que termine (409).
+  select id, params into v_job, v_existing from public.jobs
   where owner_id = v_owner and course_id = p_course_id and kind = p_kind and status in ('pendiente', 'en_curso')
   limit 1;
-  if v_job is not null then return v_job; end if;
+  if v_job is not null then
+    if v_existing = v_params then return v_job; end if;
+    raise exception 'generación en curso' using errcode = 'EI423';
+  end if;
 
-  insert into public.jobs (owner_id, kind, course_id, params) values (v_owner, p_kind, p_course_id, v_params)
-  returning id into v_job;
+  begin
+    insert into public.jobs (owner_id, kind, course_id, params) values (v_owner, p_kind, p_course_id, v_params)
+    returning id into v_job;
+  exception when unique_violation then
+    raise exception 'generación en curso' using errcode = 'EI423';
+  end;
   return v_job;
 end $$;
 
 revoke all on function public.enqueue_generation(uuid, text, jsonb) from public, anon;
 grant execute on function public.enqueue_generation(uuid, text, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- El worker (service_role) escribe planes, ítems y simulacros; no se depende de los privilegios por
+-- defecto de la plataforma.
+-- ---------------------------------------------------------------------------
+grant select, insert, update, delete on public.study_plans, public.study_items, public.reviews,
+  public.mock_exams, public.mock_questions, public.mock_attempts to service_role;
+grant select on public.card_schedule to service_role;

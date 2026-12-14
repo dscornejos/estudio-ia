@@ -28,7 +28,7 @@ do $$
 declare v_up uuid; v_owner uuid := '55555555-5555-5555-5555-555555555555';
 begin
   insert into public.uploads (owner_id, course_id, file_name, object_key, bytes, kind, status, pages)
-  values (v_owner, current_setting('test.cd')::uuid, 'fisio.pdf', 'k', 1000, 'apuntes', 'listo', 2)
+  values (v_owner, current_setting('test.cd')::uuid, 'fisio.pdf', 'k', 1000, 'apuntes', 'procesando', 2)
   returning id into v_up;
   perform set_config('test.up', v_up::text, false);
   insert into public.upload_texts (upload_id, page, owner_id, content) values
@@ -39,6 +39,18 @@ begin
           'El corazón bombea sangre a todo el cuerpo. Los riñones filtran la sangre y producen orina.');
   perform set_config('test.ch', (select id::text from public.chunks where upload_id = v_up), false);
 end $$;
+
+-- test_enqueue_requires_ready_upload: trozos de un archivo aún procesando no cuentan.
+set role authenticated;
+do $$ begin
+  begin
+    perform public.enqueue_generation(current_setting('test.cd')::uuid, 'plan', '{}');
+    raise exception 'encoló con el archivo aún procesando';
+  exception when sqlstate 'EI409' then null;
+  end;
+end $$;
+reset role;
+update public.uploads set status = 'listo' where id = current_setting('test.up')::uuid;
 
 -- test_enqueue_generation: validación, idempotencia y aislamiento.
 set role authenticated;
@@ -66,8 +78,13 @@ begin
   exception when sqlstate 'EI422' then null;
   end;
   v_a := public.enqueue_generation(current_setting('test.cd')::uuid, 'flashcards', '{"count": 5, "extra": "x"}');
-  v_b := public.enqueue_generation(current_setting('test.cd')::uuid, 'flashcards', '{"count": 7}');
-  assert v_a = v_b, 'dos trabajos iguales en curso';
+  v_b := public.enqueue_generation(current_setting('test.cd')::uuid, 'flashcards', '{"count": 5}');
+  assert v_a = v_b, 'la misma petición creó dos trabajos';
+  begin
+    perform public.enqueue_generation(current_setting('test.cd')::uuid, 'flashcards', '{"count": 7}');
+    raise exception 'aceptó otra generación distinta en curso';
+  exception when sqlstate 'EI423' then null;
+  end;
   assert (select params from public.jobs where id = v_a) = '{"count": 5}'::jsonb, 'guardó parámetros desconocidos';
   v_plan := public.enqueue_generation(current_setting('test.cd')::uuid, 'plan', '{"count": 3}');
   assert (select params from public.jobs where id = v_plan) = '{}'::jsonb, 'el plan no lleva parámetros';
@@ -86,7 +103,8 @@ do $$ begin
 end $$;
 reset role;
 
--- El worker guarda un plan, dos flashcards, una pregunta y un simulacro.
+-- El worker (service_role, sin privilegios de superusuario) guarda un plan, ítems y un simulacro.
+set role service_role;
 do $$
 declare
   v_owner uuid := '55555555-5555-5555-5555-555555555555';
@@ -126,6 +144,7 @@ begin
   exception when check_violation then null;
   end;
 end $$;
+reset role;
 
 -- test_study_isolation: Caro no ve nada de Dani y no puede repasar sus tarjetas.
 set role authenticated;
@@ -136,10 +155,9 @@ do $$ begin
   assert (select count(*) from public.card_schedule) = 0, 'Caro ve tarjetas ajenas';
   assert (select count(*) from public.mock_exams) = 0, 'Caro ve simulacros ajenos';
   begin
-    insert into public.reviews (study_item_id, grade, ease, interval_days, reps, due_at)
-    values (current_setting('test.card')::uuid, 3, 2.5, 1, 1, now() + interval '1 day');
+    perform public.record_review(current_setting('test.card')::uuid, 3);
     raise exception 'Caro repasó una tarjeta ajena';
-  exception when insufficient_privilege then null;
+  exception when sqlstate 'EI404' then null;
   end;
   begin
     insert into public.mock_attempts (mock_exam_id) values (current_setting('test.mock')::uuid);
@@ -152,21 +170,28 @@ end $$;
 do $$ begin perform set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false); end $$;
 do $$ begin
   assert (select count(*) from public.card_schedule where due_at <= now()) = 1, 'la tarjeta nueva debería vencer ya';
-  insert into public.reviews (study_item_id, grade, ease, interval_days, reps, due_at)
-  values (current_setting('test.card')::uuid, 3, 2.5, 3, 1, now() + interval '3 days');
+  -- SM-2 como web/lib/study/scheduler.ts: bien → 1 día; bien → 3 días; fácil → round(3 * 2.65 * 1.3) = 10.
+  assert (public.record_review(current_setting('test.card')::uuid, 3)).interval_days = 1, 'primer repaso';
+  assert (public.record_review(current_setting('test.card')::uuid, 3)).interval_days = 3, 'segundo repaso';
+  assert (public.record_review(current_setting('test.card')::uuid, 4)).interval_days = 10, 'tercer repaso (fácil)';
   assert (select count(*) from public.card_schedule where due_at <= now()) = 0, 'el repaso no movió la fecha';
-  assert (select reps from public.card_schedule) = 1, 'no tomó el último repaso';
+  assert (select reps from public.card_schedule) = 3, 'no tomó el último repaso';
+  assert (public.record_review(current_setting('test.card')::uuid, 1)).reps = 0, 'otra vez reinicia';
   begin
-    insert into public.reviews (study_item_id, grade, ease, interval_days, reps, due_at)
-    values (current_setting('test.mcq')::uuid, 3, 2.5, 1, 1, now());
+    perform public.record_review(current_setting('test.mcq')::uuid, 3);
     raise exception 'repasó una pregunta que no es flashcard';
-  exception when insufficient_privilege then null;
+  exception when sqlstate 'EI404' then null;
+  end;
+  begin
+    perform public.record_review(current_setting('test.card')::uuid, 5);
+    raise exception 'aceptó una nota fuera de 1-4';
+  exception when sqlstate 'EI422' then null;
   end;
   begin
     insert into public.reviews (study_item_id, grade, ease, interval_days, reps, due_at)
-    values (current_setting('test.card')::uuid, 5, 2.5, 1, 1, now());
-    raise exception 'aceptó una nota fuera de 1-4';
-  exception when check_violation then null;
+    values (current_setting('test.card')::uuid, 3, 2.5, 36500, 1, now() + interval '100 years');
+    raise exception 'el estudiante escribió un repaso a mano';
+  exception when insufficient_privilege then null;
   end;
   -- El estudiante no puede escribir ítems ni simulacros: eso lo hace el worker.
   begin
@@ -183,9 +208,31 @@ do $$ begin
   -- Sí puede bloquear un ítem y corregir su plan.
   update public.study_items set blocked = true where id = current_setting('test.card')::uuid;
   assert (select count(*) from public.card_schedule) = 0, 'una tarjeta bloqueada sigue en el repaso';
+  begin
+    perform public.record_review(current_setting('test.card')::uuid, 3);
+    raise exception 'repasó una tarjeta bloqueada';
+  exception when sqlstate 'EI404' then null;
+  end;
   update public.study_items set blocked = false where id = current_setting('test.card')::uuid;
   update public.study_plans set domain = 'ciencias_exactas', edited_at = now();
   assert (select domain from public.study_plans) = 'ciencias_exactas', 'no corrigió el plan';
+end $$;
+
+-- test_item_topic_must_be_own: no se puede asignar un tema de otra cuenta.
+reset role;
+with c as (
+  insert into public.courses (owner_id, name) values ('44444444-4444-4444-4444-444444444444', 'Química de Caro') returning id)
+insert into public.topics (owner_id, course_id, name)
+select '44444444-4444-4444-4444-444444444444', id, 'Tema de Caro' from c;
+select set_config('test.topic_caro', id::text, false) from public.topics where name = 'Tema de Caro' \g /dev/null
+set role authenticated;
+do $$ begin
+  begin
+    update public.study_items set topic_id = current_setting('test.topic_caro')::uuid
+    where id = current_setting('test.card')::uuid;
+    raise exception 'asignó un tema ajeno';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 -- test_submit_attempt: corrige opción múltiple, deja la abierta para autoevaluar, no se reenvía.
@@ -220,6 +267,14 @@ do $$ begin
   end;
 end $$;
 reset role;
+
+-- Reprocesar el archivo (se borran y recrean los trozos) no quita la cita.
+do $$ begin
+  delete from public.chunks where upload_id = current_setting('test.up')::uuid;
+  assert (select bool_and(not source_deleted and source_quote is not null and source_chunk_id is null)
+          from public.study_items where owner_id = '55555555-5555-5555-5555-555555555555'),
+    'reprocesar el archivo quitó las citas';
+end $$;
 
 -- test_source_deleted (REQ-016): al borrar el archivo, los ítems quedan sin cita y marcados.
 do $$ begin

@@ -9,10 +9,14 @@ type Ctx = { params: Promise<{ id: string }> };
 const querySchema = z.object({
   type: z.enum(["flashcard", "exercise", "mcq", "open"]).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
-  before: z.iso.datetime({ offset: true }).optional(),
+  /** Cursor: id del último ítem de la página anterior. */
+  after: z.uuid().optional(),
 });
 
-/** Ítems generados de la materia, del más nuevo al más antiguo (paginado con before). */
+/**
+ * Ítems generados de la materia, del más nuevo al más antiguo, paginados con after=<id del último>.
+ * Las preguntas de simulacro no salen aquí: se ven en GET /api/mocks/{id}, sin respuesta.
+ */
 export async function GET(request: Request, { params }: Ctx) {
   const { id } = await params;
   const s = await requireSession();
@@ -22,15 +26,27 @@ export async function GET(request: Request, { params }: Ctx) {
   const parsed = querySchema.safeParse({
     type: sp.get("type") ?? undefined,
     limit: sp.get("limit") ?? undefined,
-    before: sp.get("before") ?? undefined,
+    after: sp.get("after") ?? undefined,
   });
   if (!parsed.success) return problem(422, "Datos inválidos");
 
   const { data: course } = await s.supabase.from("courses").select("id").eq("id", id).maybeSingle();
   if (!course) return notFound();
-  let q = s.supabase.from("study_items").select(ITEM_COLUMNS).eq("course_id", id).order("created_at", { ascending: false }).limit(parsed.data.limit);
+  let q = s.supabase
+    .from("study_items")
+    .select(ITEM_COLUMNS)
+    .eq("course_id", id)
+    .eq("in_mock", false)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(parsed.data.limit);
   if (parsed.data.type) q = q.eq("type", parsed.data.type);
-  if (parsed.data.before) q = q.lt("created_at", parsed.data.before);
+  if (parsed.data.after) {
+    // Cursor compuesto (created_at, id): un lote insertado comparte created_at.
+    const { data: last } = await s.supabase.from("study_items").select("created_at").eq("id", parsed.data.after).maybeSingle();
+    if (!last) return problem(422, "Cursor inválido");
+    q = q.or(`created_at.lt.${last.created_at},and(created_at.eq.${last.created_at},id.lt.${parsed.data.after})`);
+  }
   const { data, error } = await q;
   if (error) return fromDbError(error, ROUTE, s.userId);
   const rows = (data ?? []) as ItemDb[];
@@ -40,5 +56,6 @@ export async function GET(request: Request, { params }: Ctx) {
     const { data: ups } = await s.supabase.from("uploads").select("id, file_name").in("id", ids);
     for (const u of ups ?? []) names.set(u.id, u.file_name);
   }
-  return Response.json({ items: rows.map((r) => itemJson(r, names)) });
+  const items = rows.map((r) => itemJson(r, names));
+  return Response.json({ items, next: rows.length === parsed.data.limit ? rows[rows.length - 1].id : null });
 }

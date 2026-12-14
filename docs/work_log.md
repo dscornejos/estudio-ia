@@ -88,3 +88,19 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Decisiones: generación en el worker y no en la petición, porque tarda minutos; el plan corregido por el estudiante manda en las generaciones siguientes; la metodología siempre sale de la tabla determinista; el worker corre con `--conditions=react-server`, porque la pasarela LLM importa `server-only`.
 - Verificado: tests SQL (nuevo `study.test.sql`), reversión y reaplicación, 145 tests unitarios, lint, typecheck y build.
 - No verificado: generación con el modelo real, porque no hay API key en el entorno; el worker contra Supabase real con trabajos de generación.
+- Revisión independiente (contexto limpio): 13 hallazgos, ninguno grave y 7 medios. Aplicados:
+  - permisos explícitos al worker, con su escritura probada como `service_role`;
+  - preguntas de simulacro fuera de `/items`;
+  - tema solo propio y de la misma materia;
+  - cursor compuesto;
+  - `finish`/`fail` lanzan error y `claim_job` cierra un trabajo tras 5 caídas (lease de 30 min para la generación);
+  - reintentos sin duplicados;
+  - cita resuelta al trozo que la contiene;
+  - reprocesar el archivo no borra citas;
+  - `record_review()` calcula el repaso en la base;
+  - una sola generación en curso por materia y tipo;
+  - solo cuenta el material listo;
+  - `chunk_id` y códigos de error en el contrato.
+- Riesgos aceptados, que solo afectan a datos propios:
+  - el estudiante puede leer por PostgREST la respuesta de una pregunta de simulacro;
+  - puede escribir otra metodología en su plan.

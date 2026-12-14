@@ -15,7 +15,7 @@ import {
 } from "./run";
 
 /** El material de ejemplo, con un trozo que cubre las páginas 1-3. */
-const PAGES: MaterialPage[] = FARMACO.map((p) => ({ ...p, chunks: [{ id: "chunk-1", page_start: 1, page_end: 3 }] }));
+const PAGES: MaterialPage[] = FARMACO.map((p) => ({ ...p, chunks: [{ id: "chunk-1", page_start: 1, page_end: 3, content: FARMACO.map((x) => x.text).join(" "), topic_id: null }] }));
 
 const classification = {
   subject: "Farmacología cardiovascular",
@@ -192,20 +192,26 @@ describe("runGenerationJob", () => {
 });
 
 describe("toItemRows", () => {
-  it("descarta el ítem cuya página no tiene trozo", () => {
-    const item = {
-      type: "flashcard" as const,
-      format: "Formato Raro!",
-      origin: "inspirado" as const,
-      front: "a",
-      back: "b",
-      options: [],
-      solution_steps: [],
-      source: { source_id: "up-farmaco", page: 9, quote: "x" },
-    };
-    expect(toItemRows([item], PAGES, null)).toEqual({ rows: [], unresolved: 1 });
-    const ok = toItemRows([{ ...item, source: { ...item.source, page: 1 } }], PAGES, "t1");
-    expect(ok.rows[0]).toMatchObject({ format: "", topic_id: "t1", source_chunk_id: "chunk-1" });
+  const item = {
+    type: "flashcard" as const,
+    format: "Formato Raro!",
+    origin: "inspirado" as const,
+    front: "a",
+    back: "b",
+    options: [],
+    solution_steps: [],
+    source: { source_id: "up-farmaco", page: 1, quote: "Los  BETABLOQUEANTES reducen la frecuencia cardiaca" },
+  };
+
+  it("resuelve el trozo que contiene la cita (sin distinguir mayúsculas ni espacios)", () => {
+    const ok = toItemRows([item], PAGES, null, true);
+    expect(ok.rows[0]).toMatchObject({ format: "", topic_id: null, in_mock: true, source_chunk_id: "chunk-1" });
+  });
+
+  it("descarta si la página no tiene trozo, si la cita no está en el trozo o si el trozo es de otro tema", () => {
+    expect(toItemRows([{ ...item, source: { ...item.source, page: 9 } }], PAGES, null).unresolved).toBe(1);
+    expect(toItemRows([{ ...item, source: { ...item.source, quote: "frase que no aparece" } }], PAGES, null).unresolved).toBe(1);
+    expect(toItemRows([item], PAGES, "tema-b").unresolved).toBe(1);
   });
 });
 

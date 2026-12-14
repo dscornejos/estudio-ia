@@ -40,6 +40,9 @@ export async function enqueueGeneration(request: Request, courseId: string, kind
   }
 
   const { data, error } = await s.supabase.rpc("enqueue_generation", { p_course_id: courseId, p_kind: kind, p_params: params });
+  if (error?.code === "EI423") {
+    return problem(409, "Ya hay una generación de este tipo en curso", "Espera a que termine para pedir otra.");
+  }
   if (error?.code === "EI409") {
     return problem(409, "Aún no hay material listo", "Sube material y espera a que termine de procesarse.");
   }

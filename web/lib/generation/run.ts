@@ -23,7 +23,9 @@ export type GenerationJob = {
 };
 
 /** Página del material listo, con el trozo que la contiene (para guardar la cita). */
-export type MaterialPage = SourcePage & { chunks: { id: string; page_start: number; page_end: number }[] };
+export type MaterialPage = SourcePage & {
+  chunks: { id: string; page_start: number; page_end: number; content: string; topic_id: string | null }[];
+};
 
 /** Plan vigente tal como se guardó (o null si no hay). */
 export type SavedPlan = {
@@ -44,6 +46,7 @@ export type ItemRow = {
   source_page: number;
   source_quote: string;
   topic_id: string | null;
+  in_mock: boolean;
 };
 
 export type JobResult = { created: number; discarded: number; warnings: string[]; pages_without_text: number };
@@ -71,16 +74,36 @@ export type GenerationOutcome =
   | { status: "error"; errorCode: string; retry: boolean };
 
 /** Códigos de error que vale la pena reintentar (el proveedor falló, no el material). */
-const RETRYABLE = new Set(["llm_unavailable", "llm_rate_limited", "llm_truncated", "llm_bad_output"]);
+const RETRYABLE = new Set(["llm_unavailable", "llm_rate_limited", "llm_truncated", "llm_bad_output", "db_unavailable"]);
 
-/** Resuelve el trozo que contiene la página citada; sin trozo no hay ítem (cero invención). */
-export function toItemRows(items: StudyItem[], pages: MaterialPage[], topicId: string | null): { rows: ItemRow[]; unresolved: number } {
+/** Minúsculas, sin tildes y con espacios simples: para buscar la cita dentro del trozo. */
+export function normalize(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Resuelve el trozo que contiene la cita (contrato: la cita debe aparecer en ese trozo). Con filtro
+ * de tema, solo vale un trozo de ese tema. Sin trozo no hay ítem (cero invención).
+ */
+export function toItemRows(
+  items: StudyItem[],
+  pages: MaterialPage[],
+  topicId: string | null,
+  inMock = false,
+): { rows: ItemRow[]; unresolved: number } {
   const byKey = new Map(pages.map((p) => [`${p.sourceId}:${p.page}`, p]));
   const rows: ItemRow[] = [];
   let unresolved = 0;
   for (const it of items) {
     const page = byKey.get(`${it.source.source_id}:${it.source.page}`);
-    const chunk = page?.chunks.find((c) => c.page_start <= it.source.page && it.source.page <= c.page_end);
+    const quote = normalize(it.source.quote);
+    const chunk = page?.chunks.find(
+      (c) =>
+        c.page_start <= it.source.page &&
+        it.source.page <= c.page_end &&
+        (!topicId || c.topic_id === topicId) &&
+        normalize(c.content).includes(quote),
+    );
     if (!page || !chunk) {
       unresolved++;
       continue;
@@ -95,6 +118,7 @@ export function toItemRows(items: StudyItem[], pages: MaterialPage[], topicId: s
       source_page: it.source.page,
       source_quote: it.source.quote,
       topic_id: topicId,
+      in_mock: inMock,
     });
   }
   return { rows, unresolved };
@@ -117,9 +141,15 @@ export function planFromSaved(saved: SavedPlan): StudyPlan {
   };
 }
 
+/** Fallo de la base al leer o guardar: se reintenta. */
+export class DbError extends Error {
+  readonly code = "db_unavailable";
+}
+
 function errorCode(e: unknown): string {
   if (e instanceof LlmError) return e.code;
   if (e instanceof StudyInputError) return e.code;
+  if (e instanceof DbError) return e.code;
   return "generation_failed";
 }
 
@@ -158,7 +188,7 @@ export async function runGenerationJob(
         questionCount: job.params.count,
         timeLimitMin: job.params.time_limit_min,
       });
-      const { rows, unresolved } = toItemRows(res.items, pages, topicId);
+      const { rows, unresolved } = toItemRows(res.items, pages, topicId, true);
       if (rows.length === 0) {
         await port.fail(job.id, "sin_items", null);
         return { status: "error", errorCode: "sin_items", retry: false };
@@ -193,7 +223,8 @@ export async function runGenerationJob(
   } catch (e) {
     const code = errorCode(e);
     const retry = RETRYABLE.has(code) && job.attempts < MAX_GENERATION_ATTEMPTS;
-    await port.fail(job.id, code, retry ? 60 * 2 ** job.attempts : null);
+    // Si tampoco se puede marcar el fallo, el trabajo queda en curso y claim_job lo retoma o lo cierra.
+    await port.fail(job.id, code, retry ? 60 * 2 ** job.attempts : null).catch(() => undefined);
     return { status: "error", errorCode: code, retry };
   }
 }
