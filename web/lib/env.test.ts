@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkServerEnv } from "./env";
+import { checkAuthEnv, checkServerEnv } from "./env";
 
 describe("checkServerEnv", () => {
   it("acepta una configuración completa", () => {
@@ -36,5 +36,17 @@ describe("checkServerEnv", () => {
       LOGIN_THROTTLE_SECRET: "x".repeat(32),
     });
     expect(r).toEqual({ ok: false, missing: ["NEXT_PUBLIC_SUPABASE_URL"] });
+  });
+});
+
+describe("checkAuthEnv", () => {
+  it("las cuentas funcionan sin ANTHROPIC_API_KEY", () => {
+    const r = checkAuthEnv({
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "pk",
+      SITE_URL: "http://127.0.0.1:3000",
+      LOGIN_THROTTLE_SECRET: "x".repeat(32),
+    });
+    expect(r.ok).toBe(true);
   });
 });
