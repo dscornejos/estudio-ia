@@ -14,7 +14,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | FU-01 | FU | Scaffolding + CI | M1 Base | done |
 | FU-02 | FU | Cuentas y aislamiento | M1 Base | review |
 | FU-03 | FU | Datos e ingesta | M1 Base | pending |
-| FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | pending |
+| FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | review |
 | FU-05 | FU | Superficie agéntica base | M1 Base | pending |
 | DU-01 | DU | Biblioteca de material | M2 Material y plan | pending |
 | DU-02 | DU | Plan de estudio por materia | M2 Material y plan | pending |
