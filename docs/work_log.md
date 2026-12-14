@@ -36,3 +36,9 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: tests SQL en Postgres 16 (14 bloques: alta, menor sin rastro, RLS 404, rol no editable, consentimientos, auditoría inmutable, concesiones, límite por par y global, operador con aal2, cascada); reversión y reaplicación; 18 tests unitarios; lint, tipos y build; humo con Playwright (validación, menor de 16 sin llamar al proveedor, servicio caído, /cuenta sin sesión → /entrar, enlace inválido, redirección abierta bloqueada).
 - No verificado: flujo real contra Supabase (no hay Docker en este entorno): correo de confirmación, inicio de sesión, cambio de contraseña y formularios de Mi cuenta. Hash de contraseña y banderas de cookie las pone el proveedor; sin test propio.
 - Riesgos residuales: términos y privacidad son borradores (DU-04, abogado); falta UI de cambio de correo y aviso al correo anterior por cambio de contraseña.
+
+## 2026-12-14 — integración de hilos paralelos
+
+- Convenciones comunes enviadas a los hilos de material, IA y pantallas (tablas, RLS, migraciones, tests SQL, API, logs).
+- `docs/guia-probar-supabase.md` + `web/scripts/env-local.sh`; redirección `http://127.0.0.1:3000/auth/confirm` permitida en la config local.
+- Tracker: responsables por hilo y orden de fusión.
