@@ -3,7 +3,16 @@ import { fromDbError, isUuid, notFound, requireSession } from "@/lib/material/ap
 const ROUTE = "/api/jobs/[id]";
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Estado de un trabajo largo (ingesta). Nunca devuelve contenido, solo códigos. */
+/** Dónde leer el resultado de un trabajo terminado. */
+function resultRef(d: { kind: string; upload_id: string | null; course_id: string | null; result_ref: string | null }): string | null {
+  if (d.kind === "ingest") return d.upload_id ? `/api/uploads/${d.upload_id}` : null;
+  if (!d.course_id) return null;
+  if (d.kind === "plan") return `/api/courses/${d.course_id}/plan`;
+  if (d.kind === "mock") return d.result_ref ? `/api/mocks/${d.result_ref}` : null;
+  return `/api/courses/${d.course_id}/items?type=${d.kind === "flashcards" ? "flashcard" : "exercise"}`;
+}
+
+/** Estado de un trabajo largo (ingesta o generación). Nunca devuelve contenido, solo cifras y códigos. */
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   const s = await requireSession();
@@ -11,7 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return notFound();
   const { data, error } = await s.supabase
     .from("jobs")
-    .select("id, kind, status, progress, upload_id, last_error_code, updated_at")
+    .select("id, kind, status, progress, upload_id, course_id, result_ref, result, last_error_code, updated_at")
     .eq("id", id)
     .maybeSingle();
   if (error) return fromDbError(error, ROUTE, s.userId);
@@ -21,7 +30,9 @@ export async function GET(_req: Request, { params }: Ctx) {
     kind: data.kind,
     status: data.status,
     progress: data.progress,
-    result_ref: data.upload_id ? `/api/uploads/${data.upload_id}` : null,
+    result_ref: data.status === "hecho" || data.kind === "ingest" ? resultRef(data) : null,
+    /** Generación: {created, discarded, warnings[], pages_without_text}. */
+    result: data.result ?? null,
     error_code: data.last_error_code,
   });
 }

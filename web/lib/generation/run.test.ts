@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import { FakeLlm } from "@/lib/llm/fake";
+import { LlmError, type JsonRequest } from "@/lib/llm/types";
+import { FARMACO } from "@/lib/study/core/__fixtures__/material";
+import {
+  planFromSaved,
+  runGenerationJob,
+  toItemRows,
+  type GenerationJob,
+  type GenerationPort,
+  type ItemRow,
+  type JobResult,
+  type MaterialPage,
+  type SavedPlan,
+} from "./run";
+
+/** El material de ejemplo, con un trozo que cubre las páginas 1-3. */
+const PAGES: MaterialPage[] = FARMACO.map((p) => ({ ...p, chunks: [{ id: "chunk-1", page_start: 1, page_end: 3, content: FARMACO.map((x) => x.text).join(" "), topic_id: null }] }));
+
+const classification = {
+  subject: "Farmacología cardiovascular",
+  domain: "medicina_salud",
+  level: "universitario",
+  language: "es",
+  confidence: 0.92,
+  rationale: "Fármacos y efectos adversos.",
+};
+
+const card = (page: number, quote: string) => ({
+  type: "flashcard",
+  format: "definicion",
+  origin: "inspirado",
+  front: "¿Qué efecto adverso tienen los IECA?",
+  back: "Tos seca.",
+  options: [],
+  solution_steps: [],
+  doc: "d1",
+  page,
+  quote,
+});
+
+const mcq = {
+  type: "mcq",
+  format: "caso_clinico",
+  origin: "inspirado",
+  front: "Paciente con tos seca tras iniciar enalapril. ¿Mecanismo?",
+  back: "acumulación de bradicinina",
+  options: ["bloqueo beta1", "acumulación de bradicinina", "hipopotasemia", "vasodilatación directa"],
+  solution_steps: [],
+  doc: "d1",
+  page: 3,
+  quote: "El efecto adverso más grave es el angioedema",
+};
+
+function llm(extra: Partial<Record<JsonRequest["purpose"], () => unknown>> = {}) {
+  return new FakeLlm((req) => {
+    if (extra[req.purpose]) return extra[req.purpose]!();
+    if (req.purpose === "classify") return classification;
+    if (req.purpose === "mock" && req.role === "planning") {
+      return { question_count: 2, question_types: ["mcq"], time_limit_min: 30, topics: ["IECA"], style_notes: "" };
+    }
+    return {
+      items: [
+        card(3, "pueden causar tos seca persistente por acumulación de bradicinina"),
+        card(1, "los betabloqueantes curan la diabetes"), // inventada: se descarta
+        mcq,
+      ],
+    };
+  });
+}
+
+class MemoryPort implements GenerationPort {
+  pages = PAGES;
+  plans: { id: string; plan: SavedPlan }[] = [];
+  items: (ItemRow & { id: string })[] = [];
+  mocks: { id: string; title: string; itemIds: string[]; time_limit_min: number; warnings: string[] }[] = [];
+  finished: { id: string; ref: string | null; result: JobResult }[] = [];
+  failed: { id: string; code: string; retry: number | null }[] = [];
+
+  async loadPages() {
+    return this.pages;
+  }
+  async latestPlan() {
+    return this.plans.at(-1)?.plan ?? null;
+  }
+  async savePlan(_job: GenerationJob, plan: { subject: string; domain: string; level: string; confidence: number; rationale: string }) {
+    const id = `plan-${this.plans.length + 1}`;
+    this.plans.push({ id, plan: { subject: plan.subject, domain: plan.domain, level: plan.level, confidence: plan.confidence, rationale: plan.rationale } });
+    return id;
+  }
+  async saveItems(_job: GenerationJob, rows: ItemRow[]) {
+    const ids = rows.map((_, i) => `item-${this.items.length + i + 1}`);
+    rows.forEach((r, i) => this.items.push({ ...r, id: ids[i] }));
+    return ids;
+  }
+  async saveMock(_job: GenerationJob, mock: { title: string; time_limit_min: number; warnings: string[] }, itemIds: string[]) {
+    const id = `mock-${this.mocks.length + 1}`;
+    this.mocks.push({ id, title: mock.title, itemIds, time_limit_min: mock.time_limit_min, warnings: mock.warnings });
+    return id;
+  }
+  async countMocks() {
+    return this.mocks.length;
+  }
+  async finish(id: string, ref: string | null, result: JobResult) {
+    this.finished.push({ id, ref, result });
+  }
+  async fail(id: string, code: string, retry: number | null) {
+    this.failed.push({ id, code, retry });
+  }
+}
+
+const job = (kind: GenerationJob["kind"], params: GenerationJob["params"] = {}, attempts = 1): GenerationJob => ({
+  id: "job-1",
+  owner_id: "owner-1",
+  course_id: "course-1",
+  kind,
+  params,
+  attempts,
+});
+
+describe("runGenerationJob", () => {
+  it("plan: clasifica el material y guarda el plan", async () => {
+    const port = new MemoryPort();
+    const res = await runGenerationJob(port, llm(), job("plan"), "fake-model");
+    expect(res).toMatchObject({ status: "hecho", resultRef: "plan-1" });
+    expect(port.plans[0].plan.domain).toBe("medicina_salud");
+    expect(port.finished[0].result.pages_without_text).toBe(1); // la página 2 está en blanco
+  });
+
+  it("flashcards: crea el plan si falta y guarda solo ítems con cita real y su trozo", async () => {
+    const port = new MemoryPort();
+    const res = await runGenerationJob(port, llm(), job("flashcards", { count: 5 }), "fake-model");
+    expect(res.status).toBe("hecho");
+    expect(port.plans).toHaveLength(1);
+    expect(port.items.length).toBeGreaterThan(0);
+    for (const it of port.items) {
+      expect(it.source_chunk_id).toBe("chunk-1");
+      expect(it.source_upload_id).toBe("up-farmaco");
+      expect(it.source_page).toBe(3);
+    }
+    expect(port.items.some((i) => i.source_quote.includes("diabetes"))).toBe(false);
+    expect(port.finished[0].result.discarded).toBeGreaterThan(0);
+  });
+
+  it("reutiliza el plan vigente (también el corregido por el estudiante)", async () => {
+    const port = new MemoryPort();
+    port.plans.push({ id: "p0", plan: { subject: "Cálculo", domain: "matematica", level: "", confidence: 0.3, rationale: "" } });
+    const fake = llm();
+    await runGenerationJob(port, fake, job("exercises", { count: 3 }), "fake-model");
+    expect(fake.calls.some((c) => c.purpose === "classify")).toBe(false);
+    expect(port.plans).toHaveLength(1);
+  });
+
+  it("simulacro: guarda las preguntas en orden y el examen con su tiempo", async () => {
+    const port = new MemoryPort();
+    const res = await runGenerationJob(port, llm(), job("mock", { count: 2, time_limit_min: 30 }), "fake-model");
+    expect(res).toMatchObject({ status: "hecho", resultRef: "mock-1" });
+    expect(port.mocks[0].title).toBe("Simulacro 1");
+    expect(port.mocks[0].itemIds.length).toBe(port.items.length);
+    expect(port.mocks[0].time_limit_min).toBe(30);
+  });
+
+  it("sin texto: error sin_texto y sin reintento ni llamadas al modelo", async () => {
+    const port = new MemoryPort();
+    port.pages = PAGES.map((p) => ({ ...p, text: " " }));
+    const fake = llm();
+    const res = await runGenerationJob(port, fake, job("flashcards"), "fake-model");
+    expect(res).toEqual({ status: "error", errorCode: "sin_texto", retry: false });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("proveedor caído: reintenta con espera creciente hasta 3 intentos", async () => {
+    const down = () => {
+      throw new LlmError("llm_unavailable", "caído");
+    };
+    const port = new MemoryPort();
+    const first = await runGenerationJob(port, llm({ classify: down }), job("plan", {}, 1), "m");
+    expect(first).toMatchObject({ status: "error", retry: true });
+    expect(port.failed[0].retry).toBe(120);
+    const last = await runGenerationJob(port, llm({ classify: down }), job("plan", {}, 3), "m");
+    expect(last).toMatchObject({ status: "error", retry: false });
+  });
+
+  it("tope de gasto: error estable sin reintento", async () => {
+    const over = () => {
+      throw new LlmError("llm_budget_exceeded", "tope");
+    };
+    const port = new MemoryPort();
+    const res = await runGenerationJob(port, llm({ classify: over }), job("plan"), "m");
+    expect(res).toEqual({ status: "error", errorCode: "llm_budget_exceeded", retry: false });
+  });
+});
+
+describe("toItemRows", () => {
+  const item = {
+    type: "flashcard" as const,
+    format: "Formato Raro!",
+    origin: "inspirado" as const,
+    front: "a",
+    back: "b",
+    options: [],
+    solution_steps: [],
+    source: { source_id: "up-farmaco", page: 1, quote: "Los  BETABLOQUEANTES reducen la frecuencia cardiaca" },
+  };
+
+  it("resuelve el trozo que contiene la cita (sin distinguir mayúsculas ni espacios)", () => {
+    const ok = toItemRows([item], PAGES, null, true);
+    expect(ok.rows[0]).toMatchObject({ format: "", topic_id: null, in_mock: true, source_chunk_id: "chunk-1" });
+  });
+
+  it("descarta si la página no tiene trozo, si la cita no está en el trozo o si el trozo es de otro tema", () => {
+    expect(toItemRows([{ ...item, source: { ...item.source, page: 9 } }], PAGES, null).unresolved).toBe(1);
+    expect(toItemRows([{ ...item, source: { ...item.source, quote: "frase que no aparece" } }], PAGES, null).unresolved).toBe(1);
+    expect(toItemRows([item], PAGES, "tema-b").unresolved).toBe(1);
+  });
+});
+
+describe("planFromSaved", () => {
+  it("la metodología sale de la tabla según el dominio guardado", () => {
+    const p = planFromSaved({ subject: "Cálculo", domain: "matematica", level: "", confidence: 0.2, rationale: "" });
+    expect(p.domain).toBe("matematica");
+    expect(p.fallback_used).toBe(false);
+    expect(planFromSaved({ subject: "x", domain: "astrologia", level: "", confidence: 1, rationale: "" }).domain).toBe("general");
+  });
+});

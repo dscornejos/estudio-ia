@@ -1,0 +1,51 @@
+import "server-only";
+import { z } from "zod";
+import { problem } from "@/lib/http/problem";
+import { monthlyTokenCap } from "@/lib/llm/metered";
+import { SupabaseUsageSink } from "@/lib/llm/usage-store";
+import { fromDbError, isUuid, notFound, readJson, requireSession } from "@/lib/material/api";
+import type { GenerationKind } from "./run";
+
+const LIMITS: Record<Exclude<GenerationKind, "plan">, number> = { flashcards: 50, exercises: 20, mock: 60 };
+
+export function generationSchema(kind: Exclude<GenerationKind, "plan">) {
+  const base = { count: z.int().min(1).max(LIMITS[kind]).optional(), topic_id: z.uuid().optional() };
+  return kind === "mock"
+    ? z.object({ ...base, time_limit_min: z.int().min(5).max(240).optional() }).strict()
+    : z.object(base).strict();
+}
+
+/**
+ * POST de generación: valida, aplica el tope mensual de tokens (429) y encola el trabajo.
+ * Responde 202 {job_id}; el cliente sigue el estado en GET /api/jobs/{id}. Idempotente: si ya hay
+ * un trabajo igual en curso para la materia, devuelve ese.
+ */
+export async function enqueueGeneration(request: Request, courseId: string, kind: GenerationKind, route: string): Promise<Response> {
+  const s = await requireSession();
+  if (s instanceof Response) return s;
+  if (!isUuid(courseId)) return notFound();
+
+  let params: Record<string, unknown> = {};
+  if (kind !== "plan") {
+    const raw = (await readJson(request)) ?? {};
+    const parsed = generationSchema(kind).safeParse(raw);
+    if (!parsed.success) return problem(422, "Datos inválidos", `Revisa la cantidad (máximo ${LIMITS[kind]}).`);
+    params = parsed.data;
+  }
+
+  const cap = monthlyTokenCap();
+  if (cap > 0) {
+    const used = await new SupabaseUsageSink(s.supabase).tokensThisMonth().catch(() => 0);
+    if (used >= cap) return problem(429, "Alcanzaste el tope mensual de generación con IA", "Se renueva el primer día del mes.");
+  }
+
+  const { data, error } = await s.supabase.rpc("enqueue_generation", { p_course_id: courseId, p_kind: kind, p_params: params });
+  if (error?.code === "EI423") {
+    return problem(409, "Ya hay una generación de este tipo en curso", "Espera a que termine para pedir otra.");
+  }
+  if (error?.code === "EI409") {
+    return problem(409, "Aún no hay material listo", "Sube material y espera a que termine de procesarse.");
+  }
+  if (error) return fromDbError(error, route, s.userId);
+  return Response.json({ job_id: data }, { status: 202, headers: { location: `/api/jobs/${data}` } });
+}

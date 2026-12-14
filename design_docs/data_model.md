@@ -44,14 +44,14 @@ erDiagram
   upload_texts { uuid upload_id PK; int page PK; uuid owner_id; text content; text source }
   chunks { uuid id PK; uuid owner_id; uuid course_id FK; uuid upload_id FK; uuid topic_id FK; int chunk_index; int page_start; int page_end; text content; tsvector fts }
   topics { uuid id PK; uuid owner_id; uuid course_id FK; text name; int position }
-  study_plans { uuid id PK; uuid owner_id; uuid course_id FK; text subject_profile; jsonb methods; text rationale; text model; timestamptz created_at }
-  study_items { uuid id PK; uuid owner_id; uuid course_id FK; uuid topic_id; text type; jsonb body; uuid source_chunk_id FK; text source_quote; bool source_deleted; bool blocked; text model; timestamptz created_at }
-  reviews { uuid id PK; uuid owner_id; uuid study_item_id FK; int grade; jsonb fsrs_state; timestamptz due_at; timestamptz reviewed_at }
-  mock_exams { uuid id PK; uuid owner_id; uuid course_id FK; jsonb blueprint; int time_limit_min; timestamptz created_at }
+  study_plans { uuid id PK; uuid owner_id; uuid course_id FK; text subject; text domain; text level; text methodology_id; jsonb methods; text rationale; numeric confidence; bool fallback_used; text model; timestamptz edited_at; timestamptz created_at }
+  study_items { uuid id PK; uuid owner_id; uuid course_id FK; uuid topic_id; uuid job_id; text type; text format; text origin; jsonb body; uuid source_chunk_id FK; uuid source_upload_id FK; int source_page; text source_quote; bool source_deleted; bool blocked; bool in_mock; text model; timestamptz created_at }
+  reviews { bigint id PK; uuid owner_id; uuid study_item_id FK; int grade; numeric ease; int interval_days; int reps; timestamptz due_at; timestamptz reviewed_at }
+  mock_exams { uuid id PK; uuid owner_id; uuid course_id FK; uuid job_id; text title; jsonb blueprint; int time_limit_min; text_array warnings; timestamptz created_at }
   mock_questions { uuid id PK; uuid owner_id; uuid mock_exam_id FK; uuid study_item_id FK; int position; numeric points }
-  mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb feedback; numeric score; timestamptz started_at; timestamptz submitted_at }
+  mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb grading; numeric score; numeric max_score; timestamptz started_at; timestamptz submitted_at }
   llm_usage { bigint id PK; uuid owner_id; text purpose; text model; int input_tokens; int output_tokens; timestamptz at }
-  jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; text status; int progress; int attempts; text last_error_code; timestamptz run_after; timestamptz locked_at }
+  jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; uuid course_id; jsonb params; uuid result_ref; jsonb result; text status; int progress; int attempts; text last_error_code; timestamptz run_after; timestamptz locked_at }
 ```
 
 ## Entidades clave
@@ -63,12 +63,12 @@ erDiagram
 | `upload_texts` | Texto extraído, una fila por página. | `source`: text u ocr. |
 | `chunks` | Trozos de texto con página de origen. | Búsqueda por `fts` (configuración `spanish`) con `search_chunks()`; la columna `embedding` se añade al elegir proveedor de embeddings (P-014). Solo los escribe el worker. |
 | `topics` | Temas del curso (del sílabo o detectados). | Base del progreso por tema. |
-| `study_plans` | Metodología recomendada y su porqué. | `methods`: lista de técnicas con peso y frecuencia. Se versiona creando un plan nuevo. |
-| `study_items` | Flashcards, ejercicios y preguntas de simulacro. | `type`: flashcard, exercise, mcq, open. `body` validado por esquema. Sin `source_chunk_id` válido no se guarda (cero invención). |
-| `reviews` | Historial de repaso espaciado. | `fsrs_state` y `due_at` del algoritmo de programación. |
-| `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados (número de preguntas, tipos, tiempo). |
+| `study_plans` | Metodología recomendada y su porqué. | El vigente es el más reciente. `methodology_id` y `methods` salen de la tabla determinista del núcleo; el estudiante corrige `subject` o `domain` y la API recalcula. Regenerar crea otro plan. |
+| `study_items` | Flashcards, ejercicios y preguntas de simulacro. | `type`: flashcard, exercise, mcq, open. `body` = `{front, back, options, solution_steps}`. Un check exige archivo, página y cita salvo que el archivo se haya borrado (cero invención); reprocesar el archivo deja el trozo en null y conserva la cita. `in_mock`: pregunta de simulacro. Solo los escribe el worker; el estudiante bloquea o borra. |
+| `reviews` | Historial de repaso espaciado. | Solo se escriben con `record_review(item, nota)`, que calcula el SM-2 simplificado de `web/lib/study/scheduler.ts`. La vista `card_schedule` da el estado vigente de cada flashcard; una nueva vence al crearse. |
+| `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados. `submit_attempt()` corrige las de opción múltiple; abiertas y ejercicios se autoevalúan con la respuesta modelo. La nota no la puede escribir el estudiante. |
 | `llm_usage` | Tokens por usuario y propósito. | Alimenta el tope de gasto y el ledger de tokens. Sin contenido. |
-| `jobs` | Cola simple de trabajos (ingesta; la generación añade su `kind`). | `claim_job()` con SKIP LOCKED; reintentos con backoff; sin contenido en `last_error_code`. |
+| `jobs` | Cola de trabajos: `ingest` y generación (`plan`, `flashcards`, `exercises`, `mock`). | `claim_job()` con SKIP LOCKED; reintentos con backoff; `enqueue_generation()` valida parámetros y es idempotente por materia y tipo; `result` solo cifras y códigos. |
 
 ## Índices
 

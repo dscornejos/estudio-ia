@@ -13,9 +13,10 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 |----|------|------|-----------|--------|
 | FU-01 | FU | Scaffolding + CI | M1 Base | done |
 | FU-02 | FU | Cuentas y aislamiento | M1 Base | done |
-| FU-03 | FU | Datos e ingesta (subida, extracción por página, búsqueda; OCR planificado) | M1 Base | review |
-| FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | review |
+| FU-03 | FU | Datos e ingesta (subida, extracción por página, búsqueda; OCR planificado) | M1 Base | done |
+| FU-04 | FU | Gateway LLM + citas + tokens | M1 Base | done |
 | FU-05 | FU | Superficie agéntica base | M1 Base | done |
+| FU-06 | FU | Guardar lo generado: plan, ítems, repasos, simulacros; trabajos de generación en el worker | M1 Base | review |
 | DU-01 | DU | Biblioteca de material | M2 Material y plan | pending |
 | DU-02 | DU | Plan de estudio por materia | M2 Material y plan | pending |
 | DU-03 | DU | Flashcards + repaso espaciado | M3 Práctica | pending |

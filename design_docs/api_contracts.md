@@ -35,16 +35,18 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/uploads/{id}/download` | `{url, expires_in: 300}` URL firmada (REQ-013) | 404, 409 | FU-03 |
 | `GET /api/courses/{id}/search?q=` | `{results: [{chunk_id, upload_id, file_name, page_start, page_end, snippet, snippet_parts}]}` | 404, 422 | FU-03 |
 | `DELETE /api/uploads/{id}` | 204 | 404 | DU-01 |
-| `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera plan | 409 (sin material), 429 | DU-02 |
-| `GET /api/courses/{id}/plan` · `PATCH` | `{subject_profile, methods[], rationale}` | 404, 422 | DU-02 |
-| `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 | 409, 429 | DU-03 |
+| `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera (o regenera) el plan | 409 (sin material), 429 (tope mensual) | FU-06 |
+| `GET /api/courses/{id}/plan` · `PATCH` | plan vigente `{subject, domain, level, methodology_id, methods, rationale, confidence, fallback_used, edited_at}`; `PATCH {subject?, domain?}` recalcula la metodología con la tabla, sin llamar al modelo | 404, 422 | FU-06 |
+| `GET /api/courses/{id}/items?type=&limit=&after=` | `{items: [ítem], next}` (forma de abajo, con `source.file_name`); `after` = `next` de la página anterior; sin las preguntas de simulacro | 404, 422 | FU-06 |
+| `GET /api/mocks/{id}` | simulacro con `questions[{position, points, item}]`, sin respuestas ni citas | 404 | FU-06 |
+| `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 `{job_id}`; repetir la misma petición devuelve el mismo trabajo; otra distinta con una en curso → 409 | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
-| `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha | 404, 422 | DU-03 |
-| `POST /api/courses/{id}/mocks` | `{time_limit_min?, topic_ids?}` → 202 | 409 (sin examen pasado: usa sílabo y avisa), 429 | DU-04 |
+| `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha; la calcula `record_review()` en la base (SM-2) | 404, 422 | DU-03 |
+| `POST /api/courses/{id}/mocks` | `{count≤60?, time_limit_min? (5-240), topic_id?}` → 202 `{job_id}`; sin examen pasado usa formato por metodología y lo avisa en `result.warnings` | 409, 422, 429 | FU-06 |
 | `POST /api/mocks/{id}/attempts` · `PUT /api/attempts/{id}` | inicia; envía respuestas → corrección | 404, 409 (ya enviado), 422 | DU-04 |
-| `POST /api/courses/{id}/exercises` | `{topic_id?, count≤20}` → 202 | 409, 429 | DU-05 |
+| `POST /api/courses/{id}/exercises` | `{topic_id?, count≤20}` → 202 `{job_id}` | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/progress` | dominio por tema, próximos repasos | 404 | DU-06 |
-| `GET /api/jobs/{id}` | `{status, progress, result_ref?, error_code?}` | 404 | FU-03 |
+| `GET /api/jobs/{id}` | `{kind, status, progress, result_ref?, result?, error_code?}`; en generación `result = {created, discarded, warnings[], pages_without_text}` y `error_code` estable (`sin_texto`, `sin_items`, `llm_budget_exceeded`, `llm_not_configured`, `llm_*`, `db_unavailable` (se reintenta), `generation_failed`, `abandonado` (el worker cayó 5 veces)) | 404 | FU-03, FU-06 |
 
 ## Esquema de un ítem generado
 
@@ -59,7 +61,7 @@ Todo ítem que devuelve el generador cumple este contrato (validado antes de gua
   "back": "string (en mcq, igual a una de las opciones)",
   "options": ["string"],
   "solution_steps": ["string"],
-  "source": { "chunk_id": "uuid", "page": 12, "quote": "5-50 palabras y ≤ 300 caracteres de esa página" }
+  "source": { "chunk_id": "uuid", "upload_id": "uuid", "file_name": "string", "page": 12, "quote": "5-50 palabras y ≤ 300 caracteres de esa página" }
 }
 ```
 

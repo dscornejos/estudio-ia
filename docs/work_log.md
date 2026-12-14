@@ -88,3 +88,28 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: contra la app real con Supabase (sin Docker en este entorno).
 - Decisión: sin migraciones ni cambios de auth en la app. Subir/borrar archivos no se expone (la subida es en dos pasos con URL firmada; sin capacidades destructivas).
 - Riesgo residual: la cookie de sesión es un secreto de larga vida; un token de agente con alcance limitado (cambio de auth, SDD) queda como propuesta P-050.
+
+## 2026-12-14 — FU-06: guardar lo que genera la IA
+
+- Migración `20261214080000_estudio`: `study_plans`, `study_items` (con trozo, archivo, página y cita; al borrar el archivo queda `source_deleted`), `reviews` + vista `card_schedule`, `mock_exams`/`mock_questions`/`mock_attempts` con `submit_attempt()` (corrige opción múltiple; la nota no la escribe el estudiante), y `jobs` con tipos de generación, `params`, `result` y `enqueue_generation()` (valida rangos, idempotente, 409 sin material).
+- `web/lib/generation/`: `runGenerationJob` (plan → flashcards, ejercicios o simulacro con el núcleo de FU-04; la cita se resuelve a su trozo; sin trozo no hay ítem), puerto Supabase con la clave de servicio filtrando por dueño, `OwnerUsageSink` (tope mensual por cuenta desde el worker). El worker despacha por tipo; sin `ANTHROPIC_API_KEY` la generación falla con `llm_not_configured` y la ingesta sigue.
+- API: `POST /api/courses/{id}/{plan,flashcards,exercises,mocks}` → 202 `{job_id}` (422, 409, 429 por tope), `GET/PATCH /api/courses/{id}/plan`, `GET /api/courses/{id}/items`, `GET /api/mocks/{id}` (sin respuestas), `GET /api/jobs/{id}` con `result`.
+- Decisiones: generación en el worker y no en la petición, porque tarda minutos; el plan corregido por el estudiante manda en las generaciones siguientes; la metodología siempre sale de la tabla determinista; el worker corre con `--conditions=react-server`, porque la pasarela LLM importa `server-only`.
+- Verificado: tests SQL (nuevo `study.test.sql`), reversión y reaplicación, 145 tests unitarios, lint, typecheck y build.
+- No verificado: generación con el modelo real, porque no hay API key en el entorno; el worker contra Supabase real con trabajos de generación.
+- Revisión independiente (contexto limpio): 13 hallazgos, ninguno grave y 7 medios. Aplicados:
+  - permisos explícitos al worker, con su escritura probada como `service_role`;
+  - preguntas de simulacro fuera de `/items`;
+  - tema solo propio y de la misma materia;
+  - cursor compuesto;
+  - `finish`/`fail` lanzan error y `claim_job` cierra un trabajo tras 5 caídas (lease de 30 min para la generación);
+  - reintentos sin duplicados;
+  - cita resuelta al trozo que la contiene;
+  - reprocesar el archivo no borra citas;
+  - `record_review()` calcula el repaso en la base;
+  - una sola generación en curso por materia y tipo;
+  - solo cuenta el material listo;
+  - `chunk_id` y códigos de error en el contrato.
+- Riesgos aceptados, que solo afectan a datos propios:
+  - el estudiante puede leer por PostgREST la respuesta de una pregunta de simulacro;
+  - puede escribir otra metodología en su plan.

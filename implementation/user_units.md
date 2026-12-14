@@ -20,6 +20,7 @@ Completitud (perfil software-app): backend + frontend, flujo de punta a punta co
 | FU-03 | Modelo de datos e ingesta: cursos, documentos, trozos con embeddings, almacenamiento de archivos | IDD | Migraciones reversibles; un PDF de ejemplo queda indexado y buscable. |
 | FU-04 | Gateway LLM + generación con citas verificadas + ledger de tokens + tope de gasto | IDD | Cada ítem generado trae cita a un trozo existente; los ítems sin respaldo se descartan; tokens registrados. |
 | FU-05 | Superficie agéntica base (ads.yaml, skill operate, MCP) | IDD | `./abm ads-check` y `./abm agent-conformance` en verde. |
+| FU-06 | Persistencia de lo generado (plan, ítems, repasos, simulacros) y trabajos de generación en el worker | IDD | Un trabajo de generación guarda ítems con trozo y cita; borrar el archivo deja el ítem sin cita; otra cuenta no ve nada (tests SQL). |
 
 ## Deliverable Units
 
