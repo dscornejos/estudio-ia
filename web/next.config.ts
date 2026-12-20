@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // En dev la app se abre por 127.0.0.1 (SITE_URL); sin esto Next bloquea el WebSocket de HMR.
+  allowedDevOrigins: ["127.0.0.1"],
   // /materias se unió a /estudio (P-019); los enlaces antiguos siguen funcionando.
   async redirects() {
     return [
