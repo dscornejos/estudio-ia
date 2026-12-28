@@ -1,5 +1,5 @@
 /**
- * Bucle del tutor dentro del worker. Va aparte del de generación para que una pregunta no espere
+ * Cola del tutor: bucle dentro del worker, o un turno suelto en la app en la nube (inline.ts). Va aparte del de generación para que una pregunta no espere
  * detrás de un trabajo de varios minutos.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -38,33 +38,38 @@ async function answerOrRelease(db: SupabaseClient, job: TutorJob, answer: Promis
   return result;
 }
 
-export async function runTutorLoop(db: SupabaseClient, llm: LlmClient | null, model: string, stopping: () => boolean): Promise<void> {
+type Turn = "vacio" | "hecho" | "detenido";
+
+/** Toma un mensaje de la cola y lo responde. "detenido": se devolvió a la cola porque había que parar. */
+export async function runTutorOnce(db: SupabaseClient, llm: LlmClient | null, model: string, stopping: () => boolean): Promise<Turn> {
   const port = tutorPort(db);
+  const { data, error } = await db.rpc("claim_tutor_message");
+  const job = (Array.isArray(data) ? data[0] : null) as TutorJob | null;
+  if (error || !job) return "vacio";
+  const started = Date.now();
+  let res: TutorOutcome | null;
+  if (llm) {
+    res = await answerOrRelease(db, job, answerTutorMessage(port, metered(llm, new OwnerUsageSink(db, job.owner_id)), job, model), stopping);
+    if (!res) return "detenido";
+  } else {
+    await port.fail(job, "llm_not_configured");
+    res = { status: "error", errorCode: "llm_not_configured" };
+  }
+  log(res.status === "hecho" ? "info" : "warn", {
+    event: "tutor_message",
+    job_id: job.id,
+    user_id: job.owner_id,
+    status: res.status,
+    error_code: res.status === "error" ? res.errorCode : undefined,
+    duration_ms: Date.now() - started,
+  });
+  return "hecho";
+}
+
+export async function runTutorLoop(db: SupabaseClient, llm: LlmClient | null, model: string, stopping: () => boolean): Promise<void> {
   while (!stopping()) {
     try {
-      const { data, error } = await db.rpc("claim_tutor_message");
-      const job = (Array.isArray(data) ? data[0] : null) as TutorJob | null;
-      if (error || !job) {
-        await sleep(IDLE_MS);
-        continue;
-      }
-      const started = Date.now();
-      let res: TutorOutcome | null;
-      if (llm) {
-        res = await answerOrRelease(db, job, answerTutorMessage(port, metered(llm, new OwnerUsageSink(db, job.owner_id)), job, model), stopping);
-        if (!res) return;
-      } else {
-        await port.fail(job, "llm_not_configured");
-        res = { status: "error", errorCode: "llm_not_configured" };
-      }
-      log(res.status === "hecho" ? "info" : "warn", {
-        event: "tutor_message",
-        job_id: job.id,
-        user_id: job.owner_id,
-        status: res.status,
-        error_code: res.status === "error" ? res.errorCode : undefined,
-        duration_ms: Date.now() - started,
-      });
+      if ((await runTutorOnce(db, llm, model, stopping)) === "vacio") await sleep(IDLE_MS);
     } catch {
       // Un fallo aquí no debe tumbar la ingesta ni la generación, que corren en el mismo proceso.
       log("error", { event: "tutor_loop", error_code: "unexpected" });

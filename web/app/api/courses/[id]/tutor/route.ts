@@ -3,6 +3,7 @@ import { problem } from "@/lib/http/problem";
 import { monthlyTokenCap } from "@/lib/llm/metered";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
 import { fromDbError, isUuid, notFound, readJson, requireSession } from "@/lib/material/api";
+import { kickTutor } from "@/lib/tutor/inline";
 import { MAX_MESSAGE_CHARS, TUTOR_MODES } from "@/lib/tutor/types";
 
 const ROUTE = "/api/courses/[id]/tutor";
@@ -62,5 +63,6 @@ export async function POST(request: Request, { params }: Ctx) {
   if (error?.code === "EI423") return problem(409, "El tutor todavía está respondiendo", "Espera su respuesta antes de enviar otro mensaje.");
   if (error) return fromDbError(error, ROUTE, s.userId);
   const row = (data as { thread_id: string; message_id: string }[])[0];
+  kickTutor();
   return Response.json(row, { status: 202, headers: { location: `/api/tutor/${row.thread_id}` } });
 }

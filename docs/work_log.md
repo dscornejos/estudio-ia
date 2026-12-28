@@ -190,9 +190,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Se abre también desde una flashcard, un ejercicio o una pregunta de simulacro corregida.
 - Una sola llamada al modelo por mensaje; la búsqueda es de Postgres y la flashcard propuesta viene en la misma respuesta.
 - El worker responde al tutor en un bucle aparte, para que no espere detrás de una generación.
+- Con `JOBS_RUNNER=inline` (la app en la nube, sin worker) responde la propia app tras contestar la petición (`web/lib/tutor/inline.ts`).
+- Revisión independiente: 11 hallazgos, ninguno bloqueante; corregidos los que afectaban a la búsqueda al cambiar de tema, los campos sin cita, los reintentos y los estados de la pantalla. Aceptado: abrir el tutor desde una pregunta de un simulacro sin entregar mostraría la respuesta, solo a uno mismo.
 - Migración `20261228224500_tutor.sql` con rollback y tests SQL.
 - Verificado: tests SQL, unitarios, tipos, lint, build y recorrido en navegador móvil (390 px) con Postgres, PostgREST y worker reales, sesión simulada y un servidor que imita a Gemini.
 - No verificado: calidad, tiempo y esquema con el Gemini real (la clave está solo en la laptop de Diego) y Supabase completo.
+
 ## 2026-12-28 — Seguridad, errores y rendimiento
 
 - Permisos: Supabase concede EXECUTE a `anon` y `authenticated` por defecto, así que `revoke ... from public` no cerraba las funciones internas. Con la clave pública y sin sesión se podía llamar a `claim_job()` y quedarse con trabajos ajenos (ids y estado, nunca contenido). Lo corrige `20261228211500_seguridad.sql`; `supabase/tests/shim.sql` imita ahora esos permisos y `seguridad.test.sql` falla si una función o tabla nueva queda abierta.
@@ -211,3 +214,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Repaso: gestos en pantallas táctiles, atajos visibles y modo concentración con temporizador.
 - App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
 - Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.
+
+## 2026-12-28 — Generación con IA más rápida y retomable
+
+- Flashcards: hasta 20 tarjetas por llamada con ventanas grandes de material; cada tarjeta se guarda y se ve en cuanto la IA la escribe, y se puede repasar sin esperar al final. No se repite lo ya creado.
+- Cuota agotada: se prueba otro modelo (`LLM_FALLBACK_MODEL`, por defecto `gemini-3.5-flash-lite`) y, si tampoco queda, el trabajo se pausa con la hora de reanudación y sigue solo donde quedó (7 días como máximo). Botones para reintentar ya o cancelar. Vale para plan, flashcards, ejercicios y simulacros.
+- Calidad: guía de formatos y reglas por materia, filtro de tarjetas pobres y reparación de LaTeX. Dominio nuevo: economía y negocios. El plan muestra temas, enfoque y rutina de estudio.
+- Worker: un carril reservado para archivos, latido cada minuto (una generación caída se retoma en 5 min, antes 30) y un error ya no lo tumba. Migración `20261228221000_generacion_reanudable.sql`, con rollback.
+- Verificado: lint, tipos, 318 pruebas, 6 archivos SQL con rollback y reaplicación, build, y en navegador con base real (Postgres y PostgREST) y un Gemini simulado: generar, pausa, recarga, reanudar, cancelar, plan y 390 px, sin errores de consola. Primeras tarjetas a los 4,9 s con ese simulador.
+- No verificado: velocidad, calidad y cuotas con el modelo real (no hay clave en este entorno), ni el Supabase de la laptop.

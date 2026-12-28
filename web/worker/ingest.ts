@@ -20,6 +20,7 @@ import { metered } from "../lib/llm/metered";
 import { modelRoles } from "../lib/llm/models";
 import { createLlm } from "../lib/llm/provider";
 import { runTutorLoop } from "../lib/tutor/loop";
+import { workLoop } from "../lib/worker/loop";
 
 const IDLE_MS = 2000;
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
@@ -44,25 +45,26 @@ async function main() {
   // El tutor responde en paralelo: no espera a que termine una generación.
   const tutor = runTutorLoop(db, llmBase, model, () => stopping);
 
-  while (!stopping) {
+  type Claimed = JobRow & { kind: string; owner_id: string };
+  const claim = (fn: "claim_job" | "claim_ingest_job") => async (): Promise<Claimed | null> => {
     if (Date.now() - lastCleanup > CLEANUP_EVERY_MS) {
       lastCleanup = Date.now();
       const removed = await cleanupStaging(db).catch(() => 0);
       if (removed) log("info", { event: "staging_cleanup", status: removed });
     }
-    const { data, error } = await db.rpc("claim_job");
-    const job = (Array.isArray(data) ? data[0] : null) as (JobRow & { kind: string; owner_id: string }) | null;
-    if (error || !job) {
-      await new Promise((r) => setTimeout(r, IDLE_MS));
-      continue;
-    }
+    const { data, error } = await db.rpc(fn);
+    if (error) throw new Error("db");
+    return (Array.isArray(data) ? data[0] : null) as Claimed | null;
+  };
+
+  async function run(job: Claimed) {
     const started = Date.now();
     if (job.kind !== "ingest") {
       const gen = job as unknown as GenerationJob;
       if (!llmBase) {
         await genPort.fail(gen.id, "llm_not_configured", null);
         log("warn", { event: "generation_job", job_id: gen.id, user_id: gen.owner_id, status: "error", error_code: "llm_not_configured" });
-        continue;
+        return;
       }
       const llm = metered(llmBase, new OwnerUsageSink(db, gen.owner_id));
       const res = await runGenerationJob(genPort, llm, gen, model);
@@ -71,10 +73,10 @@ async function main() {
         job_id: gen.id,
         user_id: gen.owner_id,
         status: res.status,
-        error_code: res.status === "error" ? res.errorCode : undefined,
+        error_code: res.status === "hecho" ? undefined : res.errorCode,
         duration_ms: Date.now() - started,
       });
-      continue;
+      return;
     }
     const outcome = await runIngestJob(port, job, { scan });
     log(outcome.status === "listo" || outcome.status === "omitido" ? "info" : "warn", {
@@ -86,7 +88,19 @@ async function main() {
       duration_ms: Date.now() - started,
     });
   }
-  await tutor;
+
+  const shared = {
+    run,
+    async heartbeat(id: string) {
+      await db.from("jobs").update({ locked_at: new Date().toISOString() }).eq("id", id).eq("status", "en_curso");
+    },
+    stopping: () => stopping,
+    onError: (event: string, job_id?: string) => log("error", { event, job_id }),
+    running: new Set<string>(),
+    idleMs: IDLE_MS,
+  };
+  // El segundo ciclo solo procesa archivos: una generación larga no deja esperando a una subida.
+  await Promise.all([workLoop({ ...shared, claim: claim("claim_job") }), workLoop({ ...shared, claim: claim("claim_ingest_job") }), tutor]);
   log("info", { event: "worker_stopped" });
   // Puede quedar abierta la llamada al modelo de una respuesta del tutor ya devuelta a la cola.
   process.exit(0);

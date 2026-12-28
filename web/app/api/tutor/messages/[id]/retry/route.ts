@@ -1,5 +1,6 @@
 import { problem } from "@/lib/http/problem";
 import { fromDbError, isUuid, notFound, requireSession } from "@/lib/material/api";
+import { kickTutor } from "@/lib/tutor/inline";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -13,5 +14,6 @@ export async function POST(_req: Request, { params }: Ctx) {
   if (error?.code === "EI409") return problem(409, "Este mensaje ya no se puede reintentar", "Escribe tu pregunta de nuevo.");
   if (error?.code === "EI423") return problem(409, "Ya tienes varias respuestas en camino", "Espera a que llegue alguna para reintentar esta.");
   if (error) return fromDbError(error, "/api/tutor/messages/[id]/retry", s.userId);
+  kickTutor();
   return Response.json({ thread_id: data, message_id: id }, { status: 202 });
 }

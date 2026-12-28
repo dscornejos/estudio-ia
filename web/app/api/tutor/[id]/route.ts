@@ -1,4 +1,5 @@
 import { fromDbError, isUuid, notFound, requireSession } from "@/lib/material/api";
+import { kickTutor } from "@/lib/tutor/inline";
 import { threadJson } from "@/lib/tutor/thread-json";
 
 const ROUTE = "/api/tutor/[id]";
@@ -12,7 +13,10 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return notFound();
   const r = await threadJson(s.supabase, id);
   if (r.error) return fromDbError(r.error, ROUTE, s.userId);
-  return r.body ? Response.json(r.body) : notFound();
+  if (!r.body) return notFound();
+  // Sin worker aparte, consultar también retoma lo que quedó en la cola.
+  if (r.body.messages.some((m) => m.status === "pendiente" || m.status === "en_curso")) kickTutor();
+  return Response.json(r.body);
 }
 
 /** Borra la conversación. Las flashcards guardadas desde ella se conservan. */
