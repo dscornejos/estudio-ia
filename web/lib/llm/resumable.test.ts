@@ -46,3 +46,24 @@ describe("resumable", () => {
     expect(store.map.size).toBe(1);
   });
 });
+
+describe("resumable con respuestas por partes", () => {
+  it("test_text_after_the_cut_is_ignored", async () => {
+    let send: ((t: string) => void) | undefined;
+    const llm: LlmClient = {
+      completeJson: (r) => {
+        send = r.onText;
+        return new Promise(() => undefined);
+      },
+    };
+    const onText = vi.fn();
+    const t0 = Date.now();
+    const r = resumable(llm, memory(), { startBefore: t0 + 1000, stopAt: t0 + 300 });
+    const p = r.completeJson({ ...req("a"), onText });
+    await vi.waitFor(() => expect(send).toBeDefined());
+    send?.("antes");
+    await expect(p).rejects.toBeInstanceOf(JobPaused);
+    send?.("después");
+    expect(onText.mock.calls).toEqual([["antes"]]);
+  });
+});

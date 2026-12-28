@@ -9,9 +9,11 @@ import { JobPaused } from "../llm/resumable";
 import { LlmError } from "../llm/types";
 import { classifyMaterial, generateItems, generateMock, StudyInputError } from "../study/core/pipeline";
 import type { StudyPlan } from "../study/core/pipeline";
+import { generateCards, type KnownCard } from "../study/core/cards";
 import type { SourcePage, StudyItem } from "../study/core/types";
 import type { StudyPreferences } from "../study/preferences";
 import { chooseMethodology } from "../study/core/methodology";
+import { newTopics } from "../study/core/topics";
 
 export type GenerationKind = "plan" | "flashcards" | "exercises" | "mock";
 
@@ -22,6 +24,10 @@ export type GenerationJob = {
   kind: GenerationKind;
   params: { count?: number; time_limit_min?: number; topic_id?: string };
   attempts: number;
+  /** Cuándo se pidió; acota cuántos días puede seguir en pausa por cuota. */
+  created_at?: string;
+  /** Avance con el que quedó, si se retoma. */
+  progress?: number;
 };
 
 /** Página del material listo, con el trozo que la contiene (para guardar la cita). */
@@ -36,7 +42,12 @@ export type SavedPlan = {
   level: string;
   confidence: number;
   rationale: string;
+  topics?: string[];
+  focus?: string[];
 };
+
+/** Tarjeta que la materia ya tiene, con su página y el trabajo que la creó. */
+export type SavedCard = KnownCard & { jobId: string | null };
 
 export type ItemRow = {
   type: StudyItem["type"];
@@ -53,7 +64,7 @@ export type ItemRow = {
   topic_name: string;
 };
 
-export type JobResult = { created: number; discarded: number; warnings: string[]; pages_without_text: number; duplicates?: number };
+export type JobResult = { created: number; discarded: number; warnings: string[]; pages_without_text: number; duplicates?: number; requested?: number };
 
 /** Etapas visibles para la persona: el progreso (0-100) del trabajo se reparte así. */
 export const PROGRESS = { loaded: 5, planning: 10, planned: 20, generated: 90, saving: 95 } as const;
@@ -77,7 +88,15 @@ export interface GenerationPort {
   /** Anverso y reverso de las tarjetas/ejercicios ya guardados, para no repetirlos. */
   existingItems(ownerId: string, courseId: string, kind: "flashcards" | "exercises"): Promise<{ front: string; back: string }[]>;
   /** Avance del trabajo (0-100). Es informativo: un fallo aquí no debe romper la generación. */
-  setProgress(jobId: string, progress: number): Promise<void>;
+  setProgress(jobId: string, progress: number, result?: JobResult): Promise<void>;
+  /** Flashcards de la materia (también las ocultas), para no repetirlas y retomar un trabajo a medias. */
+  savedCards(ownerId: string, courseId: string): Promise<SavedCard[]>;
+  /** Agrega tarjetas al trabajo sin tocar las que ya guardó. Devuelve cuántas. */
+  appendCards(job: GenerationJob, items: ItemRow[], model: string): Promise<number>;
+  /** false si la persona lo canceló mientras corría. */
+  isActive(jobId: string): Promise<boolean>;
+  /** Deja el trabajo en espera hasta `until` sin gastar uno de sus intentos. */
+  pause(job: GenerationJob, errorCode: string, until: Date): Promise<void>;
   finish(jobId: string, resultRef: string | null, result: JobResult): Promise<void>;
   fail(jobId: string, errorCode: string, retryInSeconds: number | null): Promise<void>;
 }
@@ -87,11 +106,25 @@ export const MAX_GENERATION_ATTEMPTS = 3;
 export type GenerationOutcome =
   | { status: "hecho"; resultRef: string | null; result: JobResult }
   | { status: "error"; errorCode: string; retry: boolean }
-  /** Se acabó el tiempo del tramo: quien llama devuelve el trabajo a la cola. */
-  | { status: "pausado" };
+  /** Se acabó el tiempo del tramo: quien llama devuelve el trabajo a la cola. advanced: guardó tarjetas nuevas. */
+  | { status: "tramo"; advanced: boolean }
+  /** Cuota diaria agotada: sigue solo a partir de `until`. */
+  | { status: "pausado"; errorCode: string; until: Date };
 
 /** Códigos de error que vale la pena reintentar (el proveedor falló, no el material). */
-const RETRYABLE = new Set(["llm_unavailable", "llm_rate_limited", "llm_truncated", "llm_bad_output", "db_unavailable"]);
+const RETRYABLE = new Set(["llm_unavailable", "llm_rate_limited", "llm_truncated", "llm_bad_output", "llm_interrupted", "db_unavailable"]);
+
+/** Una generación en pausa por cuota se abandona si pasaron estos días sin poder terminarla. */
+const MAX_PAUSED_DAYS = 7;
+/** Si el proveedor no dice cuándo se renueva la cuota. */
+const DEFAULT_PAUSE_MS = 6 * 3_600_000;
+
+/** Hasta cuándo esperar, o null si este error no se arregla esperando (o ya se esperó demasiado). */
+function pauseUntil(e: unknown, job: GenerationJob, now = Date.now()): Date | null {
+  if (!(e instanceof LlmError) || e.code !== "llm_quota_day") return null;
+  if (job.created_at && now - Date.parse(job.created_at) > MAX_PAUSED_DAYS * 86_400_000) return null;
+  return e.retryAt ?? new Date(now + DEFAULT_PAUSE_MS);
+}
 
 /** Minúsculas, sin tildes y con espacios simples: para buscar la cita dentro del trozo. */
 export function normalize(text: string): string {
@@ -156,6 +189,8 @@ export function planFromSaved(saved: SavedPlan): StudyPlan {
     rationale: saved.rationale,
     methodology,
     fallback_used: domain === "general",
+    topics: saved.topics ?? [],
+    focus: saved.focus ?? [],
   };
 }
 
@@ -177,7 +212,7 @@ export async function runGenerationJob(
   job: GenerationJob,
   model: string,
 ): Promise<GenerationOutcome> {
-  let last = 0;
+  let last = job.progress ?? 0;
   const progress = (n: number) => {
     const v = Math.min(99, Math.max(last, Math.round(n)));
     if (v === last) return Promise.resolve();
@@ -188,6 +223,9 @@ export async function runGenerationJob(
   const onProgress = (done: number, total: number) => {
     void progress(PROGRESS.planned + ((PROGRESS.generated - PROGRESS.planned) * done) / Math.max(1, total));
   };
+  /** Tarjetas ya guardadas por este trabajo: si algo falla después, no se pierden. */
+  let partial: JobResult | null = null;
+  let advanced = false;
   try {
     const pages = await port.loadPages(job.owner_id, job.course_id, job.params.topic_id);
     await progress(PROGRESS.loaded);
@@ -216,7 +254,9 @@ export async function runGenerationJob(
 
     // Las preferencias mejoran el resultado pero no son imprescindibles: si no se leen, se sigue sin ellas.
     plan.preferences = await port.preferences(job.owner_id).catch(() => null);
-    plan.topics = await port.topicNames(job.owner_id, job.course_id).catch(() => []);
+    // Temas con contenido primero; luego los que detectó el plan y aún no tienen nada.
+    const names = await port.topicNames(job.owner_id, job.course_id).catch(() => []);
+    plan.topics = [...names, ...newTopics(plan.topics ?? [], names)];
     await progress(PROGRESS.planned);
     const topicId = job.params.topic_id ?? null;
     if (job.kind === "mock") {
@@ -248,7 +288,37 @@ export async function runGenerationJob(
       return { status: "hecho", resultRef: mockId, result };
     }
 
-    const kind = job.kind === "flashcards" ? "flashcards" : "exercises";
+    if (job.kind === "flashcards") {
+      const requested = job.params.count ?? 10;
+      const existing = await port.savedCards(job.owner_id, job.course_id);
+      const before = existing.filter((c) => c.jobId === job.id).length;
+      const state: JobResult = { created: before, discarded: 0, warnings: [], pages_without_text: pages.length - withText.length, duplicates: 0, requested };
+      if (before > 0) partial = state;
+      if (before < requested) {
+        const res = await generateCards(llm, withText, plan, {
+          count: requested - before,
+          existing,
+          cancelled: async () => !(await port.isActive(job.id).catch(() => true)),
+          save: async (cards) => {
+            const { rows } = toItemRows(cards, pages, topicId);
+            const n = rows.length ? await port.appendCards(job, rows, model) : 0;
+            state.created += n;
+            if (n > 0) advanced = true;
+            if (state.created > 0) partial = state;
+            last = Math.min(99, Math.round(PROGRESS.planned + ((PROGRESS.generated - PROGRESS.planned) * state.created) / requested));
+            await port.setProgress(job.id, last, state).catch(() => undefined);
+            return n;
+          },
+        });
+        state.discarded = res.discarded;
+        state.duplicates = res.duplicates;
+      }
+      if (state.created === 0) state.warnings.push("sin_items");
+      await port.finish(job.id, null, state);
+      return { status: "hecho", resultRef: null, result: state };
+    }
+
+    const kind = "exercises" as const;
     // Si no se pueden leer las existentes, se genera igual (la deduplicación interna sigue activa).
     const existing = await port.existingItems(job.owner_id, job.course_id, kind).catch(() => []);
     const res = await generateItems(llm, pages, plan, {
@@ -265,9 +335,20 @@ export async function runGenerationJob(
     await port.finish(job.id, null, result);
     return { status: "hecho", resultRef: null, result };
   } catch (e) {
-    if (e instanceof JobPaused) return { status: "pausado" };
+    if (e instanceof JobPaused) return { status: "tramo", advanced };
     const code = errorCode(e);
+    const until = pauseUntil(e, job);
+    if (until) {
+      await port.pause(job, code, until).catch(() => undefined);
+      return { status: "pausado", errorCode: code, until };
+    }
     const retry = RETRYABLE.has(code) && job.attempts < MAX_GENERATION_ATTEMPTS;
+    if (!retry && partial) {
+      // Mejor entregar las tarjetas que sí salieron que mostrar un error.
+      const result: JobResult = { ...(partial as JobResult), warnings: ["incompleto"] };
+      const saved = await port.finish(job.id, null, result).then(() => true, () => false);
+      if (saved) return { status: "hecho", resultRef: null, result };
+    }
     // Si tampoco se puede marcar el fallo, el trabajo queda en curso y claim_job lo retoma o lo cierra.
     await port.fail(job.id, code, retry ? 60 * 2 ** job.attempts : null).catch(() => undefined);
     return { status: "error", errorCode: code, retry };

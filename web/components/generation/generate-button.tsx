@@ -34,6 +34,7 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
   const [count, setCount] = useState(counts[0]);
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  const [job, setJob] = useState<{ id: string; error_code: string | null; resume_at?: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [isError, setIsError] = useState(false);
@@ -50,6 +51,7 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
     setMsg("");
     setProgress(0);
     setRetrying(false);
+    setJob(null);
     try {
       const job_id = await getJob();
       for (let i = 0; i < MAX_POLLS && alive.current; i++) {
@@ -57,8 +59,9 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
         if (!alive.current) return;
         const jr = await fetch(`/api/jobs/${job_id}`);
         if (!jr.ok) throw new Error(await problemText(jr));
-        const j = (await jr.json()) as { status: string; progress?: number; error_code: string | null; result: { created?: number; warnings?: string[]; duplicates?: number } | null };
+        const j = (await jr.json()) as { status: string; progress?: number; error_code: string | null; resume_at?: string | null; result: { created?: number; warnings?: string[]; duplicates?: number } | null };
         setProgress(j.progress ?? 0);
+        setJob({ id: job_id, error_code: j.error_code, resume_at: j.resume_at });
         setRetrying(isRetrying(j.status, j.error_code));
         if (j.status === "hecho") {
           const n = j.result?.created ?? 0;
@@ -104,7 +107,7 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
         </button>
         <CountSelect value={count} options={counts} disabled={busy} onChange={setCount} />
       </div>
-      {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} />}
+      {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} job={job} />}
       {msg && (
         <p role={isError ? "alert" : "status"} className={isError ? "text-red-800 dark:text-red-300" : "text-zinc-700 dark:text-zinc-300"}>
           {msg}

@@ -11,9 +11,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { cleanupStaging } from "../lib/ingest/cleanup";
 import { processJob, type ClaimedJob } from "../lib/jobs/process";
+import { heartbeat } from "../lib/jobs/slices";
 import { scanConfigFromEnv } from "../lib/ingest/scan";
 import { log } from "../lib/log";
 import { createLlm } from "../lib/llm/provider";
+import { workLoop } from "../lib/worker/loop";
 
 const IDLE_MS = 2000;
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
@@ -33,20 +35,31 @@ async function main() {
   for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => (stopping = true));
   log("info", { event: "worker_started" });
 
-  while (!stopping) {
+  const claim = (fn: "claim_job" | "claim_ingest_job") => async (): Promise<ClaimedJob | null> => {
     if (Date.now() - lastCleanup > CLEANUP_EVERY_MS) {
       lastCleanup = Date.now();
       const removed = await cleanupStaging(db).catch(() => 0);
       if (removed) log("info", { event: "staging_cleanup", status: removed });
     }
-    const { data, error } = await db.rpc("claim_job");
-    const job = (Array.isArray(data) ? data[0] : null) as ClaimedJob | null;
-    if (error || !job) {
-      await new Promise((r) => setTimeout(r, IDLE_MS));
-      continue;
-    }
+    const { data, error } = await db.rpc(fn);
+    if (error) throw new Error("db");
+    return (Array.isArray(data) ? data[0] : null) as ClaimedJob | null;
+  };
+
+  async function run(job: ClaimedJob) {
     await processJob(db, job, { llm, ingest: { scan } });
   }
+
+  const shared = {
+    run,
+    heartbeat: (id: string) => heartbeat(db, id),
+    stopping: () => stopping,
+    onError: (event: string, job_id?: string) => log("error", { event, job_id }),
+    running: new Set<string>(),
+    idleMs: IDLE_MS,
+  };
+  // El segundo ciclo solo procesa archivos: una generación larga no deja esperando a una subida.
+  await Promise.all([workLoop({ ...shared, claim: claim("claim_job") }), workLoop({ ...shared, claim: claim("claim_ingest_job") })]);
   log("info", { event: "worker_stopped" });
 }
 

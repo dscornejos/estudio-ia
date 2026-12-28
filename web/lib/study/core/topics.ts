@@ -6,7 +6,7 @@ const MAX_TOPIC_CHARS = 60;
 
 /** Etiqueta en una línea, sin etiquetas ni puntuación final; "" si no sirve. Es texto del modelo: solo dato. */
 export function cleanTopic(raw: string | undefined): string {
-  const t = (raw ?? "").replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/[.:;,]+$/, "");
+  const t = (raw ?? "").replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/[.:;,\s]+$/, "");
   if (t.length < 2 || t.length > MAX_TOPIC_CHARS) return "";
   return t[0].toLocaleUpperCase("es") + t.slice(1);
 }

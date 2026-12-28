@@ -264,7 +264,7 @@ function vercelSecrets(env, key) {
   };
   put("SUPABASE_SECRET_KEY", key);
   put("GEMINI_API_KEY", env.GEMINI_API_KEY);
-  for (const k of ["LLM_GENERATION_MODEL", "LLM_PLANNING_MODEL"]) if (env[k]) put(k, env[k]);
+  for (const k of ["LLM_GENERATION_MODEL", "LLM_PLANNING_MODEL", "LLM_FALLBACK_MODEL"]) if (env[k]) put(k, env[k]);
   put("LOGIN_THROTTLE_SECRET", randomBytes(32).toString("hex"), true);
   put("CRON_SECRET", randomBytes(32).toString("hex"), true);
 }

@@ -20,8 +20,8 @@ export type ProcessOptions = {
   slice?: SliceLimits;
 };
 
-/** Ejecuta un trabajo ya reclamado. "pausado": queda pendiente y hay que seguirlo en otro tramo. */
-export async function processJob(db: SupabaseClient, job: ClaimedJob, opts: ProcessOptions): Promise<"terminado" | "pausado"> {
+/** Ejecuta un trabajo ya reclamado. "tramo": queda pendiente y hay que seguirlo ya mismo en otro tramo. */
+export async function processJob(db: SupabaseClient, job: ClaimedJob, opts: ProcessOptions): Promise<"terminado" | "tramo"> {
   const started = Date.now();
   if (job.kind === "ingest") {
     const outcome = await runIngestJob(supabasePort(db), job, opts.ingest);
@@ -48,30 +48,32 @@ export async function processJob(db: SupabaseClient, job: ClaimedJob, opts: Proc
   if (sliced) {
     // Al retomar, la barra no retrocede: solo se informa un avance mayor que el ya guardado.
     const report = port.setProgress;
-    port.setProgress = (id, n) => (n > (job.progress ?? 0) ? report(id, n) : Promise.resolve());
+    port.setProgress = (id, n, result) => (result || n > (job.progress ?? 0) ? report(id, n, result) : Promise.resolve());
   }
   const res = await runGenerationJob(port, sliced ?? base, gen, modelRoles().generation);
   if (sliced) await sliced.settle();
 
-  let paused = res.status === "pausado";
-  if (paused && sliced) {
+  let sliceEnded = res.status === "tramo";
+  if (res.status === "tramo" && sliced) {
+    const moved = sliced.saved > 0 || res.advanced;
     // Un tramo sin ninguna respuesta nueva cuenta como intento: así no se repite para siempre.
-    if (sliced.saved === 0 && gen.attempts >= MAX_GENERATION_ATTEMPTS) {
+    if (!moved && gen.attempts >= MAX_GENERATION_ATTEMPTS) {
       await port.fail(gen.id, "llm_unavailable", null);
-      paused = false;
+      sliceEnded = false;
     } else {
-      await pauseJob(db, gen.id, sliced.saved > 0 ? 0 : gen.attempts);
+      await pauseJob(db, gen.id, moved ? 0 : gen.attempts);
     }
   }
-  const willRetry = paused || (res.status === "error" && res.retry);
+  // Con la cuota agotada ("pausado") también se conserva lo ya respondido, para seguir cuando se renueve.
+  const willRetry = sliceEnded || res.status === "pausado" || (res.status === "error" && res.retry);
   if (sliced && !willRetry) await forgetResponses(db, gen.id);
-  log(res.status === "hecho" || paused ? "info" : "warn", {
+  log(res.status === "hecho" || sliceEnded ? "info" : "warn", {
     event: "generation_job",
     job_id: gen.id,
     user_id: gen.owner_id,
-    status: paused ? "pausado" : res.status === "hecho" ? "hecho" : "error",
-    error_code: res.status === "error" ? res.errorCode : undefined,
+    status: sliceEnded ? "tramo" : res.status === "tramo" ? "error" : res.status,
+    error_code: "errorCode" in res ? res.errorCode : undefined,
     duration_ms: Date.now() - started,
   });
-  return paused ? "pausado" : "terminado";
+  return sliceEnded ? "tramo" : "terminado";
 }

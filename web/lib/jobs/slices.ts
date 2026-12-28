@@ -32,3 +32,8 @@ export async function forgetResponses(db: SupabaseClient, jobId: string): Promis
   // Si falla no importa: se borran con el trabajo y no son visibles para nadie.
   await db.from("job_llm_responses").delete().eq("job_id", jobId);
 }
+
+/** Señal de vida del trabajo: sin ella en 5 min, claim_job lo da por caído y lo retoma. */
+export async function heartbeat(db: SupabaseClient, jobId: string): Promise<void> {
+  await db.from("jobs").update({ locked_at: new Date().toISOString() }).eq("id", jobId).eq("status", "en_curso");
+}

@@ -7,7 +7,9 @@ import { scanConfigFromEnv } from "../ingest/scan";
 import { createLlm } from "../llm/provider";
 import { log } from "../log";
 import { createAdminClient } from "../material/admin";
+import { HEARTBEAT_MS } from "../worker/loop";
 import { processJob, type ClaimedJob } from "./process";
+import { heartbeat } from "./slices";
 
 /**
  * Cola sin worker aparte (JOBS_RUNNER=inline, para la app en la nube): los trabajos corren dentro de
@@ -33,6 +35,7 @@ export async function drainJobs(): Promise<void> {
       const { data, error } = await db.rpc("claim_job");
       const job = (Array.isArray(data) ? data[0] : null) as ClaimedJob | null;
       if (error || !job) return;
+      const beat = setInterval(() => void heartbeat(db, job.id).catch(() => undefined), HEARTBEAT_MS);
       const result = await processJob(db, job, {
         llm: createLlm(),
         ingest: {
@@ -41,8 +44,8 @@ export async function drainJobs(): Promise<void> {
             extractInSandbox(file, limits, { ...o, childPath: join(process.cwd(), "dist", "sandbox-child.mjs"), useTsx: false }),
         },
         slice: { startBefore: t0 + RUN_MS.startBefore, stopAt: t0 + RUN_MS.stopAt },
-      });
-      if (result === "pausado") break;
+      }).finally(() => clearInterval(beat));
+      if (result === "tramo") break;
     }
     // Quedó trabajo: se pide otro tramo. Si esto falla, lo retoma la consulta de estado de la pantalla.
     await requestRun();

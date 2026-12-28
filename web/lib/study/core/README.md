@@ -29,10 +29,11 @@ import { AnthropicLlm } from "@/lib/llm/anthropic";
 import { metered } from "@/lib/llm/metered";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
 import { classifyMaterial, generateItems, generateMock } from "@/lib/study/core";
+import { generateCards } from "@/lib/study/core/cards";
 
 const llm = metered(new AnthropicLlm(), new SupabaseUsageSink(supabase)); // tope mensual + llm_usage
 const plan = await classifyMaterial(llm, pages);           // materia, dominio, metodología (tabla)
-const cards = await generateItems(llm, pages, plan, { mode: "flashcards", count: 20 }); // ≤ 50
+const cards = await generateCards(llm, pages, plan, { count: 20, existing, save }); // guarda por tandas
 const exs = await generateItems(llm, pages, plan, { mode: "exercises", count: 10 });    // ≤ 20
 const mock = await generateMock(llm, pages, plan, { questionCount: 20 });             // ≤ 60
 ```
@@ -44,6 +45,14 @@ options, solution_steps, source: { source_id, page, quote, page_corrected_from? 
 (solo motivo y tipo, sin contenido) y `stats` (páginas sin texto, bloques procesados, omitidos y fallidos).
 `generateMock` añade `blueprint` (formato inferido de exámenes pasados o por metodología) y `warnings`
 (`sin_examen_pasado`, `menos_preguntas_de_las_pedidas`).
+
+## Flashcards (`cards.ts`)
+
+- Ventanas grandes de material (`windows.ts`) y hasta 20 tarjetas por llamada: menos peticiones.
+- `save` recibe cada tarjeta validada en cuanto el modelo la escribe, y así se guarda y se muestra.
+- `existing` (tarjetas ya creadas) evita repetir y permite retomar un trabajo a medias.
+- `card-guides.ts`: formatos y reglas por dominio. `card-quality.ts`: descarta sí/no, respuestas
+  larguísimas o que ya están en la pregunta, y repara LaTeX.
 
 ## Garantías
 

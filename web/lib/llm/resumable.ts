@@ -49,16 +49,20 @@ export function resumable(llm: LlmClient, store: ResponseStore, limits: SliceLim
       return { data: hit, usage: { purpose: req.purpose, model: "guardado", input_tokens: 0, output_tokens: 0 } };
     }
     if (now() >= limits.startBefore) throw new JobPaused();
+    // Al cortar, lo que siga llegando ya no cuenta: el trabajo puede estar corriendo en otro tramo.
+    let live = true;
+    const onText = req.onText && ((text: string) => void (live && req.onText?.(text)));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new JobPaused()), Math.max(0, limits.stopAt - now()));
     });
     try {
-      const res = await Promise.race([llm.completeJson(req), stop]);
+      const res = await Promise.race([llm.completeJson({ ...req, onText }), stop]);
       await store.put(key, res.data);
       saved++;
       return res;
     } finally {
+      live = false;
       clearTimeout(timer);
     }
   }

@@ -1,5 +1,7 @@
+import { z } from "zod";
+import { problem } from "@/lib/http/problem";
 import { kickJobs } from "@/lib/jobs/inline";
-import { fromDbError, isUuid, notFound, requireSession } from "@/lib/material/api";
+import { fromDbError, isUuid, notFound, readJson, requireSession } from "@/lib/material/api";
 
 const ROUTE = "/api/jobs/[id]";
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,7 +23,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return notFound();
   const { data, error } = await s.supabase
     .from("jobs")
-    .select("id, kind, status, progress, upload_id, course_id, result_ref, result, last_error_code, updated_at")
+    .select("id, kind, status, progress, upload_id, course_id, result_ref, result, last_error_code, run_after, updated_at")
     .eq("id", id)
     .maybeSingle();
   if (error) return fromDbError(error, ROUTE, s.userId);
@@ -34,8 +36,26 @@ export async function GET(_req: Request, { params }: Ctx) {
     status: data.status,
     progress: data.progress,
     result_ref: data.status === "hecho" || data.kind === "ingest" ? resultRef(data) : null,
-    /** Generación: {created, discarded, warnings[], pages_without_text}. */
+    /** Generación: {created, discarded, warnings[], pages_without_text}. En flashcards se va llenando mientras corre. */
     result: data.result ?? null,
     error_code: data.last_error_code,
+    /** En espera tras un fallo pasajero o por cuota: cuándo sigue solo. */
+    resume_at: data.status === "pendiente" && data.last_error_code && Date.parse(data.run_after) > Date.now() ? data.run_after : null,
   });
+}
+
+const patchSchema = z.object({ action: z.enum(["cancel", "resume"]) }).strict();
+
+/** Cancela una generación en curso o en espera (lo ya creado se conserva), o reintenta ya una que espera. */
+export async function PATCH(request: Request, { params }: Ctx) {
+  const { id } = await params;
+  const s = await requireSession();
+  if (s instanceof Response) return s;
+  if (!isUuid(id)) return notFound();
+  const parsed = patchSchema.safeParse(await readJson(request));
+  if (!parsed.success) return problem(422, "Datos inválidos", "action debe ser cancel o resume.");
+  const { error } = await s.supabase.rpc(parsed.data.action === "cancel" ? "cancel_generation" : "resume_generation", { p_job_id: id });
+  if (error) return fromDbError(error, ROUTE, s.userId);
+  if (parsed.data.action === "resume") kickJobs();
+  return new Response(null, { status: 204 });
 }

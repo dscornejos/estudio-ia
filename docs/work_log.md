@@ -212,3 +212,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Repaso: gestos en pantallas táctiles, atajos visibles y modo concentración con temporizador.
 - App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
 - Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.
+
+## 2026-12-28 — Generación con IA más rápida y retomable
+
+- Flashcards: hasta 20 tarjetas por llamada con ventanas grandes de material; cada tarjeta se guarda y se ve en cuanto la IA la escribe, y se puede repasar sin esperar al final. No se repite lo ya creado.
+- Cuota agotada: se prueba otro modelo (`LLM_FALLBACK_MODEL`, por defecto `gemini-3.5-flash-lite`) y, si tampoco queda, el trabajo se pausa con la hora de reanudación y sigue solo donde quedó (7 días como máximo). Botones para reintentar ya o cancelar. Vale para plan, flashcards, ejercicios y simulacros.
+- Calidad: guía de formatos y reglas por materia, filtro de tarjetas pobres y reparación de LaTeX. Dominio nuevo: economía y negocios. El plan muestra temas, enfoque y rutina de estudio.
+- Worker: un carril reservado para archivos, latido cada minuto (una generación caída se retoma en 5 min, antes 30) y un error ya no lo tumba. Migración `20261228221000_generacion_reanudable.sql`, con rollback.
+- Verificado: lint, tipos, 318 pruebas, 6 archivos SQL con rollback y reaplicación, build, y en navegador con base real (Postgres y PostgREST) y un Gemini simulado: generar, pausa, recarga, reanudar, cancelar, plan y 390 px, sin errores de consola. Primeras tarjetas a los 4,9 s con ese simulador.
+- No verificado: velocidad, calidad y cuotas con el modelo real (no hay clave en este entorno), ni el Supabase de la laptop.
