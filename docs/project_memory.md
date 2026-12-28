@@ -21,6 +21,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 ## Last completed unit
 
 - FU-01 scaffolding + CI (fusionado). FU-02 cuentas fusionado (PR #2).
+- Simulacros y ejercicios v2 (2026-12-28): ver `docs/work_log.md`. Falta probar la calidad con el modelo real.
 
 ## Next unit
 

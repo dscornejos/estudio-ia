@@ -100,7 +100,7 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
       sb.from("card_schedule").select("topic_id, due_at, interval_days, reps").eq("course_id", courseId).order("study_item_id").range(from, to),
     ),
     sb.from("topics").select("id, name").eq("course_id", courseId),
-    sb.from("mock_exams").select("id, title").eq("course_id", courseId),
+    sb.from("mock_exams").select("id, title, based_on:blueprint->>based_on").eq("course_id", courseId),
   ]);
   const err = sched.error ?? topics.error ?? exams.error;
   if (err) return { error: err };
@@ -142,9 +142,11 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
     });
     // El dominio cuenta solo el primer intento a tiempo de cada simulacro: repetirlo ya conociendo las
     // respuestas inflaría el resultado. La lista de intentos recientes sí los muestra todos.
+    // Tampoco cuentan los armados con preguntas ya vistas (based_on = bank).
+    const seenBefore = new Set((exams.data ?? []).filter((e) => e.based_on === "bank").map((e) => e.id));
     const firstOnTime = new Map<string, string>();
     for (const a of [...(attempts ?? [])].reverse()) {
-      if (!a.late && !firstOnTime.has(a.mock_exam_id)) firstOnTime.set(a.mock_exam_id, a.id);
+      if (!a.late && !seenBefore.has(a.mock_exam_id) && !firstOnTime.has(a.mock_exam_id)) firstOnTime.set(a.mock_exam_id, a.id);
     }
     for (const a of attempts ?? []) {
       if (firstOnTime.get(a.mock_exam_id) !== a.id) {

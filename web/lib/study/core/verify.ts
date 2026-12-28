@@ -25,6 +25,9 @@ export function normalize(s: string): string {
     .replace(/\s+/g, " ");
 }
 
+/** Clave para detectar opciones repetidas. Con números o fórmulas cuentan los signos: 1 y -1 son distintas. */
+const optionKey = (s: string) => (/[\d$\\^=<>+]/.test(s) ? s.replace(/\s+/g, "") : normalize(s));
+
 const words = (s: string) => (s ? s.split(" ") : []);
 
 /** Ítem crudo tal como sale del modelo, antes de verificar. doc es el alias (d1...). */
@@ -99,7 +102,7 @@ export function verifyItems(raw: RawItem[], index: SourceIndex): { ok: StudyItem
     const back = it.back.trim();
     if (
       it.type === "mcq" &&
-      (options.length < 2 || new Set(options.map(normalize)).size !== options.length || !options.includes(back))
+      (options.length < 2 || new Set(options.map(optionKey)).size !== options.length || !options.includes(back))
     ) {
       reject("opciones_invalidas");
       continue;
@@ -110,7 +113,7 @@ export function verifyItems(raw: RawItem[], index: SourceIndex): { ok: StudyItem
       reject("cita_no_encontrada");
       continue;
     }
-    const content = [it.front, it.back, ...it.options, ...it.solution_steps].join("\n");
+    const content = [it.front, it.back, ...it.options, ...it.solution_steps, ...(it.option_notes ?? [])].join("\n");
     if (index.copiesTooMuch(content)) {
       reject("copia_textual_excesiva");
       continue;
@@ -126,6 +129,9 @@ export function verifyItems(raw: RawItem[], index: SourceIndex): { ok: StudyItem
       options: it.type === "mcq" ? options : it.options,
       solution_steps: it.solution_steps,
       topic: cleanTopic(it.topic),
+      // Una nota por opción o ninguna: desalineadas confundirían más que ayudar.
+      ...(it.type === "mcq" && it.option_notes?.length === options.length ? { option_notes: it.option_notes } : {}),
+      ...(it.difficulty ? { difficulty: it.difficulty } : {}),
       source,
     });
   }

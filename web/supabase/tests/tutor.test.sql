@@ -4,7 +4,7 @@ reset role;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('77777777-7777-7777-7777-777777777777', 'eva@example.test',
    '{"display_name":"Eva","age_confirmed_16":true,"terms_version":"2026-12","privacy_version":"2026-12"}'),
-  ('88888888-8888-8888-8888-888888888888', 'fer@example.test',
+  ('7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', 'fer@example.test',
    '{"display_name":"Fer","age_confirmed_16":true,"terms_version":"2026-12","privacy_version":"2026-12"}');
 do $$
 declare v_owner uuid := '77777777-7777-7777-7777-777777777777'; v_c uuid; v_u uuid; v_u2 uuid;
@@ -101,7 +101,7 @@ do $$ begin
 end $$;
 
 -- test_isolation: otra cuenta no ve, no escribe, no reintenta, no guarda, no borra.
-do $$ begin perform set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false); end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', false); end $$;
 do $$
 declare v_n integer;
 begin
@@ -140,7 +140,7 @@ begin
   assert (select content from public.tutor_search(v_owner, v_c, '¿y por qué?', 'nefrona') limit 1) like '%nefrona%', 'ignoró el contexto';
   assert (select count(*) from public.tutor_search(v_owner, v_c, 'sangre', '', 2)) = 2, 'ignoró el límite';
   perform public.tutor_search(v_owner, v_c, E'O''Brien \\ a:* & | ! ( <-> "x', E'''\\');
-  assert (select count(*) from public.tutor_search('88888888-8888-8888-8888-888888888888', v_c, 'sangre')) = 0, 'encontró material ajeno';
+  assert (select count(*) from public.tutor_search('7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', v_c, 'sangre')) = 0, 'encontró material ajeno';
 end $$;
 
 -- test_queue_and_finish

@@ -14,6 +14,14 @@ describe("splitMath", () => {
       { math: false, display: false, value: " fin" },
     ]);
   });
+  it("acepta \\( \\) y \\[ \\], y no confunde dos precios con una fórmula", () => {
+    expect(splitMath("Sea \\(x\\) y \\[y\\]").filter((p) => p.math)).toEqual([
+      { math: true, display: false, value: "x" },
+      { math: true, display: true, value: "y" },
+    ]);
+    expect(splitMath("Cuesta $5 y luego $10 más").some((p) => p.math)).toBe(false);
+    expect(splitMath("Si $5$ es primo").filter((p) => p.math)).toHaveLength(1);
+  });
   it("un signo $ suelto (precio) no es fórmula", () => {
     expect(splitMath("Cuesta $5 hoy")).toEqual([{ math: false, display: false, value: "Cuesta $5 hoy" }]);
   });
