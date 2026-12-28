@@ -7,6 +7,7 @@ import type { UsageSink } from "../llm/metered";
 import { LlmError, type LlmUsage } from "../llm/types";
 import { toCoreKind, type UploadKind } from "../material/kinds";
 import { PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
+import { stripInvisible } from "../text/invisible";
 import { newTopics, topicKey } from "../study/core/topics";
 import type { StudyPlan } from "../study/core/pipeline";
 import { DbError, type GenerationJob, type GenerationPort, type ItemRow, type JobResult, type MaterialPage, type SavedPlan } from "./run";
@@ -80,6 +81,9 @@ export function generationPort(db: SupabaseClient): GenerationPort {
           .range(from, to),
       );
 
+      // Material procesado antes de que la ingesta quitara los caracteres invisibles. Se limpian igual texto y
+      // trozos para que la cita del modelo siga encontrándose en ambos.
+      for (const c of chunks) c.content = stripInvisible(c.content);
       const pages: MaterialPage[] = [];
       for (const t of texts) {
         const covering = chunks.filter((c) => c.upload_id === t.upload_id && c.page_start <= t.page && t.page <= c.page_end);
@@ -88,7 +92,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
           sourceId: t.upload_id,
           kind: kinds.get(t.upload_id) ?? "notes",
           page: t.page,
-          text: t.content,
+          text: stripInvisible(t.content),
           chunks: covering.map((c) => ({ id: c.id, page_start: c.page_start, page_end: c.page_end, content: c.content, topic_id: c.topic_id })),
         });
       }

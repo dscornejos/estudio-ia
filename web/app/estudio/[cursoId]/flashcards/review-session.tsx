@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, card as cardBox, EmptyState, ProgressBar } from "@/components/study-ui";
 import { setHidden } from "@/lib/generation/client";
 import { intervalLabel } from "@/lib/study/scheduler";
+import { swipeResult } from "@/lib/study/swipe";
 import type { Grade } from "@/lib/study/types";
 
 /** Tarjeta lista para repasar (viene de GET /api/courses/{id}/reviews/due). */
@@ -46,6 +47,8 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
   const [last, setLast] = useState<string | null>(null);
   const [hidden, setHiddenCard] = useState<{ id: string; note: string; undo: boolean } | null>(null);
   const showRef = useRef<HTMLButtonElement>(null);
+  const [drag, setDrag] = useState(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
   const done = index >= queue.length;
   const current = queue[index];
   const practice = practiceOnly || index >= cards.length;
@@ -117,6 +120,23 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [done, shown, reveal, grade]);
+
+  // En pantallas táctiles, con la respuesta a la vista: deslizar a la derecha es "Bien" y a la izquierda "Otra vez".
+  function onPointerDown(e: React.PointerEvent) {
+    if (shown && e.pointerType !== "mouse" && e.isPrimary) start.current = { x: e.clientX, y: e.clientY };
+  }
+  function onPointerMove(e: React.PointerEvent) {
+    if (start.current) setDrag(e.clientX - start.current.x);
+  }
+  function onPointerEnd(e: React.PointerEvent) {
+    const from = start.current;
+    start.current = null;
+    setDrag(0);
+    if (!from || e.type === "pointercancel") return;
+    const result = swipeResult(e.clientX - from.x, e.clientY - from.y);
+    const g = GRADES.find((x) => x.grade === result);
+    if (g) grade(g);
+  }
 
   // Tras calificar, el foco vuelve al botón "Mostrar respuesta" de la siguiente tarjeta.
   useEffect(() => {
@@ -211,7 +231,12 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         key={`${current.id}-${index}`}
         aria-label={`Tarjeta ${index + 1}`}
         onClick={() => !shown && reveal()}
-        className={`${cardBox} animate-fade-up flex min-h-56 flex-col justify-center gap-4 p-6 sm:p-8 ${shown ? "" : "cursor-pointer"}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        style={drag ? { translate: `${drag / 2}px 0`, rotate: `${drag / 60}deg` } : undefined}
+        className={`${cardBox} animate-fade-up flex min-h-56 touch-pan-y flex-col justify-center gap-4 p-6 sm:p-8 ${shown ? "" : "cursor-pointer"} ${swipeResult(drag, 0) === "good" ? "border-teal-500! bg-teal-50! dark:bg-teal-950/40!" : swipeResult(drag, 0) === "again" ? "border-rose-500! bg-rose-50! dark:bg-rose-950/40!" : ""}`}
       >
         <p className="text-xl leading-relaxed"><MathText text={current.front} /></p>
         <div aria-live="polite">
@@ -232,13 +257,13 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
       {last && failed.length === 0 && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
       {!shown ? (
         <button ref={showRef} type="button" className={`${btnPrimary} py-3`} onClick={reveal}>
-          Mostrar respuesta <span className="text-sm opacity-80">(espacio)</span>
+          Mostrar respuesta <span className="hidden text-sm opacity-80 pointer-fine:inline">(espacio)</span>
         </button>
       ) : (
         <div role="group" aria-label="¿Qué tan bien la recordaste?" className="animate-fade-up grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (
             <button key={g.grade} type="button" className={`${btnSecondary} py-3 ${g.tone}`} onClick={() => grade(g)}>
-              {g.label} <span className="text-sm text-zinc-600 dark:text-zinc-400">({g.key})</span>
+              {g.label} <span className="hidden text-sm text-zinc-600 pointer-fine:inline dark:text-zinc-400">({g.key})</span>
             </button>
           ))}
         </div>
@@ -248,6 +273,13 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
           No me sirve, ocultar esta tarjeta
         </button>
       )}
+      <p className="hidden text-sm text-zinc-600 pointer-coarse:block dark:text-zinc-400">
+        Toca la tarjeta para ver la respuesta. Luego desliza a la derecha si la sabías o a la izquierda para repetirla.
+      </p>
+      <details className="hidden text-sm text-zinc-600 pointer-fine:block dark:text-zinc-400">
+        <summary className="cursor-pointer py-1 underline underline-offset-2">Atajos de teclado</summary>
+        <p className="mt-1">Espacio o Enter: mostrar respuesta. 1 a 4: calificar. Flecha izquierda: volver a ocultarla.</p>
+      </details>
     </div>
   );
 }

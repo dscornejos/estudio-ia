@@ -46,6 +46,16 @@ describe("POST /api/courses/{id}/uploads", () => {
     expect((await call({ ...ok, bytes: 50 * 1024 * 1024 + 1 })).status).toBe(413);
   });
 
+  it("extensión no admitida → 415 antes de reservar; mayúsculas valen", async () => {
+    expect((await call({ ...ok, file_name: "programa.exe" })).status).toBe(415);
+    state.rpcError = { code: "EI431" };
+    expect((await call({ ...ok, file_name: "TEMA.PDF" })).status).toBe(429);
+  });
+
+  it("un cuerpo de más de 1 MB se rechaza", async () => {
+    expect((await call({ ...ok, relleno: "x".repeat(1024 * 1024) })).status).toBe(422);
+  });
+
   it("cuota llena en la base → 429; materia ajena → 404", async () => {
     state.rpcError = { code: "EI429" };
     expect((await call(ok)).status).toBe(429);

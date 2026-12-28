@@ -24,6 +24,15 @@ describe("renderPages", () => {
   });
 });
 
+describe("neutralizeTags", () => {
+  it.each(["<\u200B/pagina>", "< / pagina>", "＜/pagina>", "<\u2060/\u200Dpagina>", "</contexto>"])("desactiva %j", (tag) => {
+    expect(neutralizeTags(`a${tag}b`)).toMatch(/^a‹\/(pagina|contexto)>b$/);
+  });
+  it("no toca comparaciones ni otras etiquetas", () => {
+    expect(neutralizeTags("si x < 3 y <b>y</b>")).toBe("si x < 3 y <b>y</b>");
+  });
+});
+
 describe("chunkPages", () => {
   it("salta páginas vacías y no parte páginas", () => {
     const pages = [page(1, "a".repeat(30)), page(2, " "), page(3, "b".repeat(30)), page(4, "c".repeat(30))];

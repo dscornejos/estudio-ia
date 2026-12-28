@@ -31,7 +31,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
   const methodName = (plan?.methods as { name?: string } | null)?.name;
   return (
     <>
-      <div>
+      <div data-chrome>
         <Link href="/estudio" className="text-sm underline underline-offset-2">← Mis cursos</Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{course.name}</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
