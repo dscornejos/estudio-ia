@@ -1,4 +1,5 @@
-import { card } from "@/components/study-ui";
+import { Icon } from "@/components/icons";
+import { card, muted } from "@/components/study-ui";
 
 /** Guía de arranque: se muestra hasta el primer repaso. */
 export function FirstSteps({ done }: { done: { course: boolean; material: boolean; cards: boolean; review: boolean } }) {
@@ -10,20 +11,20 @@ export function FirstSteps({ done }: { done: { course: boolean; material: boolea
   ];
   const current = steps.findIndex((s) => !s.ok);
   return (
-    <section aria-labelledby="primeros" className={`${card} p-5`}>
-      <h2 id="primeros" className="font-semibold">Primeros pasos · {steps.filter((s) => s.ok).length} de {steps.length}</h2>
-      <ol className="mt-3 flex flex-col gap-3">
+    <section aria-labelledby="primeros" className={`${card} p-5 sm:p-7`}>
+      <h2 id="primeros" className="text-xl font-bold">Tus primeros pasos</h2>
+      <ol className="mt-5 flex flex-col gap-4">
         {steps.map((s, i) => (
           <li key={s.title} aria-current={i === current ? "step" : undefined} className="flex gap-3">
-            <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm ${s.ok ? "bg-aurora font-bold text-zinc-950" : i === current ? "border-2 border-violet-500 font-semibold" : "border border-zinc-300 dark:border-zinc-700"}`}>
-              {s.ok ? "✓" : i + 1}
+            <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-full font-bold ${s.ok ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100" : i === current ? "bg-blue-700 text-white dark:bg-blue-400 dark:text-zinc-950" : "border border-zinc-400 text-zinc-600 dark:border-zinc-500 dark:text-zinc-300"}`}>
+              {s.ok ? <Icon name="ok" size={18} /> : i + 1}
             </span>
-            <div>
-              <p className={s.ok ? "text-zinc-600 line-through dark:text-zinc-400" : "font-medium"}>
+            <div className="pt-0.5">
+              <p className={s.ok || i !== current ? muted : "text-lg font-bold"}>
                 {s.title}
                 {s.ok && <span className="sr-only"> (hecho)</span>}
               </p>
-              {i === current && <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.text}</p>}
+              {i === current && <p className={muted}>{s.text}</p>}
             </div>
           </li>
         ))}

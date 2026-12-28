@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { btnSecondary, card } from "@/components/study-ui";
+import { btnSecondary, card, linkBtn } from "@/components/study-ui";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 const KEY = "estudiora-sin-instalar";
@@ -35,16 +35,16 @@ export function InstallHint() {
     } catch {}
   };
   return (
-    <aside aria-label="Instalar la app" className={`${card} flex flex-wrap items-center justify-between gap-3 p-4 text-sm`}>
+    <aside aria-label="Instalar la app" className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
       <p className="min-w-0 flex-1 basis-60">
-        <span className="font-medium">Ten Estudiora a un toque.</span>{" "}
+        <span className="font-bold">Ten Estudiora a un toque.</span>{" "}
         {event ? "Instálala en tu dispositivo, sin tienda de apps." : "En Safari, toca Compartir y luego «Agregar a inicio»."}
       </p>
       <div className="flex gap-2">
         {event && (
           <button type="button" className={btnSecondary} onClick={() => void event.prompt().finally(close)}>Instalar</button>
         )}
-        <button type="button" className="px-2 py-2 underline underline-offset-2" onClick={close}>Ahora no</button>
+        <button type="button" className={`${linkBtn} min-h-11 px-2`} onClick={close}>Ahora no</button>
       </div>
     </aside>
   );

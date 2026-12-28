@@ -32,7 +32,7 @@ export function ThemeChoice() {
     <fieldset className="flex flex-wrap gap-2">
       <legend className="sr-only">Tema</legend>
       {OPTIONS.map((o) => (
-        <label key={o.value} className="cursor-pointer rounded-lg border border-zinc-300 px-4 py-2.5 has-checked:border-violet-500 has-checked:bg-blue-50 has-focus-visible:outline-2 has-focus-visible:outline-violet-500 dark:border-zinc-700 dark:has-checked:bg-zinc-800">
+        <label key={o.value} className="cursor-pointer flex min-h-11 items-center rounded-[0.625rem] border border-zinc-300 bg-surface px-4 font-medium has-checked:border-blue-700 has-checked:bg-blue-700 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-500 dark:border-zinc-600 dark:has-checked:border-blue-400 dark:has-checked:bg-blue-400 dark:has-checked:text-zinc-950">
           <input type="radio" name="tema" value={o.value} checked={theme === o.value} onChange={() => choose(o.value)} className="sr-only" />
           {o.label}
         </label>

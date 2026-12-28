@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field, Notice, Submit } from "@/components/form";
+import { linkBtn } from "@/components/styles";
 import { initialState } from "@/lib/auth/state";
 import { signup } from "../actions";
 
@@ -24,15 +25,15 @@ export function SignupForm() {
         error={e.password}
       />
       <fieldset className="flex flex-col gap-1" aria-describedby={e.age ? "age-error" : undefined}>
-        <legend className="font-medium">¿Tienes 16 años o más?</legend>
-        <label className="flex items-center gap-2">
+        <legend className="font-semibold">¿Tienes 16 años o más?</legend>
+        <label className="flex min-h-9 items-center gap-2.5">
           <input type="radio" name="age" value="16_o_mas" /> Sí
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-9 items-center gap-2.5">
           <input type="radio" name="age" value="menor_16" /> No
         </label>
         {e.age && (
-          <p id="age-error" className="text-sm text-red-700 dark:text-red-400">
+          <p id="age-error" className="text-sm text-red-700 dark:text-red-300">
             {e.age}
           </p>
         )}
@@ -40,12 +41,12 @@ export function SignupForm() {
       <label className="flex items-start gap-2">
         <input type="checkbox" name="accept_terms" className="mt-1" aria-describedby={e.accept_terms ? "terms-error" : undefined} />
         <span>
-          Acepto los <Link href="/legal/terminos" className="underline">términos</Link> y la{" "}
-          <Link href="/legal/privacidad" className="underline">política de privacidad</Link>.
+          Acepto los <Link href="/legal/terminos" className={linkBtn}>términos</Link> y la{" "}
+          <Link href="/legal/privacidad" className={linkBtn}>política de privacidad</Link>.
         </span>
       </label>
       {e.accept_terms && (
-        <p id="terms-error" className="text-sm text-red-700 dark:text-red-400">
+        <p id="terms-error" className="text-sm text-red-700 dark:text-red-300">
           {e.accept_terms}
         </p>
       )}
@@ -55,7 +56,7 @@ export function SignupForm() {
       </label>
       <Submit pending={pending}>Crear cuenta</Submit>
       <p className="text-sm">
-        ¿Ya tienes cuenta? <Link href="/entrar" className="underline">Entra</Link>
+        ¿Ya tienes cuenta? <Link href="/entrar" className={linkBtn}>Entra</Link>
       </p>
     </form>
   );

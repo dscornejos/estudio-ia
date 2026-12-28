@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnSecondary, EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { dueCards, studyPreferences } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
@@ -49,11 +49,11 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
         <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} />
         </>
       )}
-      <div data-chrome className="flex flex-col gap-4">
+      <div data-chrome className="mt-2 flex flex-col gap-4">
       <GenerateButton courseId={cursoId} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         Repasas hasta {prefs.daily_cards} por sesión.{" "}
-        <Link href="/cuenta#preferencias" className="underline underline-offset-2">Cambiar mis preferencias</Link>
+        <Link href="/cuenta#preferencias" className={linkBtn}>Cambiar mis preferencias</Link>
       </p>
       </div>
     </>
@@ -62,8 +62,8 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/flashcards">) {
   return (
-    <section aria-labelledby="t" className="flex flex-col gap-4">
-      <h2 id="t" className="text-lg font-semibold">Repaso de hoy</h2>
+    <section aria-labelledby="t" className="flex flex-col gap-5">
+      <h2 id="t" className="text-2xl font-bold">Repaso de hoy</h2>
       <Suspense fallback={<ListSkeleton label="Cargando tarjetas…" />}>
         <Due params={props.params} searchParams={props.searchParams} />
       </Suspense>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { EmptyState, ProgressBar, ListSkeleton } from "@/components/study-ui";
+import { card, EmptyState, ListSkeleton, muted, ProgressBar } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { NextSteps } from "@/components/study/next-steps";
 import { courseProgress, courseSuggestions } from "@/lib/study/queries";
@@ -9,7 +9,9 @@ import { sessionOrRedirect } from "../../session";
 
 export const metadata: Metadata = { title: "Progreso · Estudiora" };
 
-const dayLabel = (n: number) => (n === 0 ? "Hoy" : n === 1 ? "Mañana" : `En ${n} días`);
+/** Día de la semana corto, en hora de Lima. */
+const dayLabel = (n: number) =>
+  n === 0 ? "Hoy" : new Date(Date.now() + n * 86_400_000).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "short" }).replace(".", "");
 
 async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
@@ -18,6 +20,7 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
   const p = await courseProgress(sb, cursoId);
   if ("error" in p) return <EmptyState title="No pudimos cargar tu progreso">Recarga la página en un momento.</EmptyState>;
   const steps = await courseSuggestions(sb, cursoId, p);
+  const busiest = Math.max(1, ...p.upcoming.map((u) => u.count));
   if (p.totals.cards === 0 && p.topics.length === 0) {
     return (
       <div className="flex flex-col gap-6">
@@ -27,25 +30,27 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
     );
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
       <NextSteps courseId={cursoId} steps={steps} />
-      <p>
-        {p.totals.cards} tarjetas · {p.totals.mastered} dominadas · {p.totals.due} para repasar hoy
-      </p>
+      <section aria-labelledby="total" className="flex flex-col gap-3">
+        <h3 id="total" className="text-2xl font-bold">Dominas {p.totals.mastered} de {p.totals.cards} tarjetas</h3>
+        <ProgressBar value={p.totals.mastered} max={p.totals.cards} label="Tarjetas dominadas" />
+        <p className={muted}>{p.totals.due === 0 ? "Hoy no tienes repasos pendientes." : p.totals.due === 1 ? "Hoy te toca repasar 1." : `Hoy te toca repasar ${p.totals.due}.`}</p>
+      </section>
 
       <section aria-labelledby="dom" className="flex flex-col gap-3">
-        <h2 id="dom" className="text-lg font-semibold">Dominio por tema</h2>
-        <ul className="flex flex-col gap-4">
+        <h3 id="dom" className="text-xl font-bold">Dominio por tema</h3>
+        <ul className="flex flex-col gap-6">
           {p.topics.map((t) => (
-            <li key={t.topic_id ?? "sin-tema"} className="flex flex-col gap-1">
+            <li key={t.topic_id ?? "sin-tema"} className="flex flex-col gap-2">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium">{t.name}</span>
-                <span className="text-sm">{t.domain === null ? "Sin datos" : `${t.domain}%`}</span>
+                <span className="font-serif text-lg font-semibold">{t.name}</span>
+                <span className="font-bold tabular-nums">{t.domain === null ? "Sin datos" : `${t.domain}%`}</span>
               </div>
               <ProgressBar value={t.domain ?? 0} max={100} label={`Dominio de ${t.name}`} />
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p className={`text-[0.95rem] ${muted}`}>
                 {t.cards} tarjetas ({t.mastered} dominadas, {t.learning} aprendiendo, {t.new} nuevas)
-                {t.mock_accuracy !== null && ` · simulacros: ${Math.round(t.mock_accuracy * 100)}% de acierto en ${t.mock_questions} preguntas`}
+                {t.mock_accuracy !== null && `. En simulacros, ${Math.round(t.mock_accuracy * 100)}% de acierto en ${t.mock_questions} preguntas.`}
               </p>
             </li>
           ))}
@@ -53,25 +58,31 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
       </section>
 
       <section aria-labelledby="prox" className="flex flex-col gap-3">
-        <h2 id="prox" className="text-lg font-semibold">Próximos repasos</h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <h3 id="prox" className="text-xl font-bold">Próximos repasos</h3>
+        <ol className={`${card} flex items-stretch gap-1.5 p-4 sm:gap-3 sm:p-6`}>
           {p.upcoming.map((u) => (
-            <li key={u.in_days} className="rounded-lg border border-zinc-300 p-3 dark:border-zinc-700">
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">{dayLabel(u.in_days)}</p>
-              <p className="text-lg font-semibold">{u.count}</p>
+            <li key={u.in_days} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+              <span className={`flex h-32 w-full flex-col justify-end text-center tabular-nums ${u.count > 0 ? "font-bold" : muted}`}>
+                {u.count}
+                <span aria-hidden="true" className={`mt-1 block w-full rounded-t-[3px] ${u.in_days === 0 ? "bg-franja" : "bg-blue-500 dark:bg-blue-400"}`} style={{ height: `${Math.max(2, (u.count / busiest) * 100)}px` }} />
+              </span>
+              <span className={`text-center text-xs sm:text-sm ${muted}`}>{dayLabel(u.in_days)}</span>
             </li>
           ))}
-        </ul>
+        </ol>
       </section>
 
       {p.mocks.length > 0 && (
         <section aria-labelledby="sim" className="flex flex-col gap-3">
-          <h2 id="sim" className="text-lg font-semibold">Últimos simulacros</h2>
-          <ul className="flex flex-col gap-1">
+          <h3 id="sim" className="text-xl font-bold">Últimos simulacros</h3>
+          <ul className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700`}>
             {p.mocks.map((m) => (
-              <li key={m.attempt_id} className="text-sm">
-                {m.title}: {m.max_score ? `${m.score ?? 0} de ${m.max_score}` : "para autoevaluar"} ·{" "}
-                {new Date(m.submitted_at).toLocaleDateString("es-PE", { timeZone: "America/Lima" })}
+              <li key={m.attempt_id} className="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-5">
+                <span className="min-w-0">
+                  <span className="block font-semibold">{m.title}</span>
+                  <span className={`text-[0.95rem] ${muted}`}>{new Date(m.submitted_at).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "long" })}</span>
+                </span>
+                <span className="shrink-0 font-bold tabular-nums">{m.max_score ? `${m.score ?? 0} de ${m.max_score}` : "Para autoevaluar"}</span>
               </li>
             ))}
           </ul>
@@ -83,8 +94,8 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/progreso">) {
   return (
-    <section aria-labelledby="t" className="flex flex-col gap-4">
-      <h2 id="t" className="text-lg font-semibold">Tu progreso</h2>
+    <section aria-labelledby="t" className="flex flex-col gap-5">
+      <h2 id="t" className="text-2xl font-bold">Tu progreso</h2>
       <Suspense fallback={<ListSkeleton label="Cargando progreso…" />}>
         <Progress params={props.params} />
       </Suspense>

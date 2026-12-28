@@ -2,12 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Notice } from "@/components/form";
+import { btnSecondary, card, field, linkBtn, muted } from "@/components/styles";
 import { api, ApiError, type Upload } from "@/components/material/api";
 
 type Page = { page: number; content: string; source: string };
 type Data = { pages: Page[]; total_pages: number };
-const linkBtn = "underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600";
-const navBtn = "rounded-md border border-zinc-400 px-4 py-2 font-medium focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 disabled:opacity-50";
 
 export function TextViewer({ courseId, uploadId }: { courseId: string; uploadId: string }) {
   const [upload, setUpload] = useState<Upload | null>(null);
@@ -66,8 +65,8 @@ export function TextViewer({ courseId, uploadId }: { courseId: string; uploadId:
   return (
     <>
       <div>
-        <a href={`/estudio/${courseId}/material`} className={`${linkBtn} text-sm`}>← Volver al material</a>
-        <h1 className="mt-2 break-all text-2xl font-semibold tracking-tight">{upload?.file_name ?? "Texto extraído"}</h1>
+        <a href={`/estudio/${courseId}/material`} className={linkBtn}>Volver al material</a>
+        <h2 className="mt-3 font-serif text-2xl font-semibold [overflow-wrap:anywhere]">{upload?.file_name ?? "Texto extraído"}</h2>
       </div>
 
       {error ? (
@@ -80,9 +79,9 @@ export function TextViewer({ courseId, uploadId }: { courseId: string; uploadId:
       ) : (
         <>
           <nav aria-label="Paginación del texto" className="flex flex-wrap items-end gap-3">
-            <button type="button" className={navBtn} disabled={page <= 1 || loading} onClick={() => go(page - 1)}>Anterior</button>
+            <button type="button" className={btnSecondary} disabled={page <= 1 || loading} onClick={() => go(page - 1)}>Anterior</button>
             <p role="status" aria-live="polite" className="py-2">Página {page} de {total}</p>
-            <button type="button" className={navBtn} disabled={page >= total || loading} onClick={() => go(page + 1)}>Siguiente</button>
+            <button type="button" className={btnSecondary} disabled={page >= total || loading} onClick={() => go(page + 1)}>Siguiente</button>
             <form onSubmit={onGoto} noValidate className="ml-auto flex items-end gap-2">
               <div className="flex flex-col gap-1">
                 <label htmlFor="goto" className="text-sm font-medium">Ir a la página</label>
@@ -93,19 +92,19 @@ export function TextViewer({ courseId, uploadId }: { courseId: string; uploadId:
                   onChange={(e) => setGoto(e.target.value)}
                   aria-invalid={gotoError ? true : undefined}
                   aria-describedby={gotoError ? "goto-error" : undefined}
-                  className="w-24 rounded-md border border-zinc-400 bg-transparent px-3 py-2 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 aria-[invalid=true]:border-red-700"
+                  className={`${field} w-24!`}
                 />
               </div>
-              <button type="submit" className={navBtn}>Ir</button>
+              <button type="submit" className={btnSecondary}>Ir</button>
             </form>
           </nav>
-          <p id="goto-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{gotoError}</p>
+          <p id="goto-error" role="alert" className="empty:hidden text-sm text-red-700 dark:text-red-400">{gotoError}</p>
           <article aria-busy={loading} className="flex flex-col gap-2">
             {current?.source === "ocr" && <p className="text-sm text-amber-800 dark:text-amber-300">Esta página viene de reconocimiento de texto (OCR); puede tener errores.</p>}
             {current && current.content.trim() ? (
-              <div className="whitespace-pre-wrap rounded-md border border-zinc-300 p-4 leading-relaxed dark:border-zinc-700">{current.content}</div>
+              <div className={`${card} px-5 py-6 font-serif text-lg leading-[1.75] whitespace-pre-wrap sm:px-9 sm:py-9`}>{current.content}</div>
             ) : (
-              <p className="rounded-md border border-dashed border-zinc-400 p-6 text-center">Esta página no tiene texto.</p>
+              <p className={`${card} p-8 text-center ${muted}`}>Esta página no tiene texto.</p>
             )}
           </article>
         </>

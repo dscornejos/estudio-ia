@@ -2,6 +2,8 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Notice, Submit } from "@/components/form";
+import { Icon } from "@/components/icons";
+import { card, field, muted } from "@/components/styles";
 import { ACCEPT, api, ApiError, formatBytes, KIND_LABELS, MAX_BYTES, type Upload, type UploadKind } from "./api";
 
 const RIGHTS_TEXT =
@@ -27,6 +29,8 @@ function putFile(url: string, file: File, onProgress: (pct: number) => void): Pr
 export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploaded: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<UploadKind>("apuntes");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
   const [rights, setRights] = useState(false);
   const [errors, setErrors] = useState<{ file?: string; rights?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -65,6 +69,7 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
       await api(`/api/uploads/${uploadId}/complete`, { method: "POST" });
       setOkMsg(`«${file.name}» se subió y quedó en cola para procesarse.`);
       if (fileRef.current) fileRef.current.value = "";
+      setPicked(null);
       setRights(false);
       onUploaded();
     } catch (err) {
@@ -75,30 +80,52 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
     }
   }
 
-  const inputCls =
-    "rounded-md border border-zinc-400 bg-transparent px-3 py-2 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 aria-[invalid=true]:border-red-700";
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+    <form onSubmit={onSubmit} noValidate className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
       {formError && <Notice>{formError}</Notice>}
-      <div role="status">{okMsg && <Notice ok>{okMsg}</Notice>}</div>
+      <div role="status" className="empty:hidden">{okMsg && <Notice ok>{okMsg}</Notice>}</div>
       <div className="flex flex-col gap-1">
-        <label htmlFor="file" className="font-medium">Archivo</label>
-        <input
-          ref={fileRef}
-          id="file"
-          type="file"
-          accept={ACCEPT}
-          disabled={busy}
-          aria-invalid={errors.file ? true : undefined}
-          aria-describedby={`file-hint${errors.file ? " file-error" : ""}`}
-          className={inputCls}
-        />
-        <p id="file-hint" className="text-sm text-zinc-600 dark:text-zinc-400">PDF, DOCX, PPTX, TXT, MD, PNG o JPG. Máximo 50 MB.</p>
-        <p id="file-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{errors.file}</p>
+        <label
+          htmlFor="file"
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!busy) setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            if (busy || !fileRef.current || !e.dataTransfer.files.length) return;
+            // Solo el primero: cada archivo lleva su propio tipo de material.
+            const one = new DataTransfer();
+            one.items.add(e.dataTransfer.files[0]);
+            fileRef.current.files = one.files;
+            setPicked(e.dataTransfer.files[0].name);
+          }}
+          className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-500 has-disabled:cursor-not-allowed has-disabled:opacity-60 ${over ? "border-blue-500 bg-blue-50 dark:bg-blue-950" : errors.file ? "border-red-700 dark:border-red-400" : "border-zinc-400 hover:border-blue-500 hover:bg-blue-50 dark:border-zinc-500 dark:hover:bg-zinc-800"}`}
+        >
+          <span className="text-blue-700 dark:text-blue-300"><Icon name="subir" size={30} /></span>
+          <span className="text-lg font-bold [overflow-wrap:anywhere]">{picked ?? "Elige un archivo"}</span>
+          <span id="file-hint" className={`text-[0.95rem] ${muted}`}>
+            {picked ? "Toca para cambiarlo." : <><span className="hidden pointer-fine:inline">O arrástralo aquí. </span>PDF, Word, PowerPoint, texto o foto, hasta 50 MB.</>}
+          </span>
+          <input
+            ref={fileRef}
+            id="file"
+            type="file"
+            accept={ACCEPT}
+            disabled={busy}
+            onChange={(e) => setPicked(e.target.files?.[0]?.name ?? null)}
+            aria-invalid={errors.file ? true : undefined}
+            aria-describedby={`file-hint${errors.file ? " file-error" : ""}`}
+            className="sr-only"
+          />
+        </label>
+        <p id="file-error" role="alert" className="text-sm text-red-700 dark:text-red-300">{errors.file}</p>
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor="kind" className="font-medium">Tipo de material</label>
-        <select id="kind" value={kind} disabled={busy} onChange={(e) => setKind(e.target.value as UploadKind)} className={`${inputCls} bg-white dark:bg-zinc-900`}>
+        <label htmlFor="kind" className="font-semibold">Tipo de material</label>
+        <select id="kind" value={kind} disabled={busy} onChange={(e) => setKind(e.target.value as UploadKind)} className={field}>
           {(Object.keys(KIND_LABELS) as UploadKind[]).map((k) => (
             <option key={k} value={k}>{KIND_LABELS[k]}</option>
           ))}
@@ -115,14 +142,14 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
               onChange={(e) => setRights(e.target.checked)}
               aria-invalid={errors.rights ? true : undefined}
               aria-describedby={errors.rights ? "rights-error" : undefined}
-              className="mt-1 size-4 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
+              className="mt-1"
             />
             <label htmlFor="rights">{RIGHTS_TEXT}</label>
           </div>
           <p id="rights-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{errors.rights}</p>
         </div>
       )}
-      <p className="rounded-md border border-amber-700 p-3 text-sm">
+      <p className={`text-[0.95rem] ${muted}`}>
         Si son apuntes de medicina, no incluyas nombres ni datos que identifiquen a pacientes.
       </p>
       {busy && (
@@ -134,7 +161,7 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
       <div>
         <Submit pending={busy}>Subir material</Submit>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className={`text-[0.95rem] ${muted}`}>
         Tu material es privado: solo tú lo ves y nunca se usa para entrenar modelos.
       </p>
     </form>

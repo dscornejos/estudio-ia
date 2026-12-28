@@ -14,7 +14,7 @@ export type Activity = {
   /** Días seguidos con al menos un repaso. Si hoy aún no hay, cuenta hasta ayer: el día no ha terminado. */
   streak: number;
   /** Los últimos 7 días, del más antiguo a hoy. */
-  week: { key: string; initial: string; active: boolean }[];
+  week: { key: string; initial: string; active: boolean; count: number }[];
 };
 
 const INITIALS = ["D", "L", "M", "X", "J", "V", "S"];
@@ -33,7 +33,7 @@ export function activity(reviews: { reviewed_at: string; study_item_id: string }
   for (let back = byDay.has(key(0)) ? 0 : 1; byDay.has(key(back)); back++) streak++;
   const week = Array.from({ length: 7 }, (_, i) => {
     const k = key(6 - i);
-    return { key: k, initial: INITIALS[new Date(`${k}T12:00:00Z`).getUTCDay()], active: byDay.has(k) };
+    return { key: k, initial: INITIALS[new Date(`${k}T12:00:00Z`).getUTCDay()], active: byDay.has(k), count: byDay.get(k)?.size ?? 0 };
   });
   return { today: byDay.get(key(0))?.size ?? 0, streak, week };
 }

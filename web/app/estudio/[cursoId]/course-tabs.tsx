@@ -2,47 +2,86 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { Icon, type IconName } from "@/components/icons";
 
-const TABS = [
-  { slug: "material", label: "Material" },
-  { slug: "plan", label: "Plan" },
-  { slug: "flashcards", label: "Flashcards" },
-  { slug: "progreso", label: "Progreso" },
-  { slug: "simulacro", label: "Simulacros" },
-  { slug: "ejercicios", label: "Ejercicios" },
+/** Secciones del curso, en el orden del menú. bar: va directo en la barra del celular; las demás, en «Más». */
+const TABS: { slug: string; label: string; icon: IconName; bar?: true }[] = [
+  { slug: "material", label: "Material", icon: "material", bar: true },
+  { slug: "plan", label: "Plan", icon: "plan" },
+  { slug: "flashcards", label: "Flashcards", icon: "flashcards", bar: true },
+  { slug: "ejercicios", label: "Ejercicios", icon: "ejercicios", bar: true },
+  { slug: "simulacro", label: "Simulacros", icon: "simulacro", bar: true },
+  { slug: "progreso", label: "Progreso", icon: "progreso" },
 ];
 
+const barItem = "flex w-full flex-col items-center gap-0.5 rounded-lg px-1 pt-2 pb-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500";
+const on = "text-blue-700 dark:text-blue-300";
+const off = "text-zinc-600 dark:text-zinc-300";
+
+/** Navegación del curso: menú al costado en pantallas anchas y barra fija abajo en el celular. */
 export function CourseTabs({ cursoId }: { cursoId: string }) {
   const pathname = usePathname();
-  const navRef = useRef<HTMLElement>(null);
-  // En pantallas angostas la pestaña activa puede quedar fuera de la vista: se centra sin mover la página.
-  useEffect(() => {
-    const nav = navRef.current;
-    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !tab) return;
-    const offset = tab.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-    nav.scrollLeft += offset - (nav.clientWidth - tab.clientWidth) / 2;
-  }, [pathname]);
+  const more = useRef<HTMLDivElement>(null);
+  const tabs = TABS.map((t) => {
+    const href = `/estudio/${cursoId}/${t.slug}`;
+    return { ...t, href, current: pathname === href || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
+  });
+  const rest = tabs.filter((t) => !t.bar);
   return (
-    <nav ref={navRef} data-chrome aria-label="Secciones del curso" className="-mx-4 overflow-x-auto [scrollbar-width:none] border-b border-zinc-200 px-4 sm:mx-0 sm:px-0 dark:border-zinc-800">
-      <ul className="flex min-w-max gap-1">
-        {TABS.map((t) => {
-          const href = `/estudio/${cursoId}/${t.slug}`;
-          const current = pathname === href || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`));
-          return (
+    <>
+      <nav aria-label="Secciones del curso" className="hidden lg:block">
+        <ul className="flex flex-col gap-0.5">
+          {tabs.map((t) => (
             <li key={t.slug}>
               <Link
-                href={href}
-                aria-current={current ? "page" : undefined}
-                className={`inline-block whitespace-nowrap border-b-2 px-3 py-2.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-violet-500 ${current ? "border-violet-500 text-blue-800 dark:text-blue-200" : "border-transparent text-zinc-600 hover:border-zinc-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"}`}
+                href={t.href}
+                aria-current={t.current ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-[0.625rem] px-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-500 ${t.current ? "bg-blue-700 font-bold text-white dark:bg-blue-400 dark:text-zinc-950" : "hover:bg-zinc-200/70 dark:hover:bg-zinc-800"}`}
               >
+                <Icon name={t.icon} size={20} />
                 {t.label}
               </Link>
             </li>
-          );
-        })}
-      </ul>
-    </nav>
+          ))}
+        </ul>
+      </nav>
+
+      <nav aria-label="Secciones del curso" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-300 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-zinc-700">
+        <ul className="mx-auto grid max-w-lg grid-cols-5 px-1">
+          {tabs.filter((t) => t.bar).map((t) => (
+            <li key={t.slug}>
+              <Link href={t.href} aria-current={t.current ? "page" : undefined} className={`${barItem} ${t.current ? on : off}`}>
+                <Icon name={t.icon} size={24} />
+                {t.label}
+              </Link>
+            </li>
+          ))}
+          <li>
+            <button type="button" popoverTarget="mas-secciones" className={`${barItem} ${rest.some((t) => t.current) ? on : off}`}>
+              <Icon name="mas" size={24} />
+              Más
+            </button>
+          </li>
+        </ul>
+        <div ref={more} id="mas-secciones" popover="auto" className="inset-auto right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] m-0 w-56 rounded-xl border border-zinc-300 bg-surface p-1.5 text-foreground shadow-[0_12px_32px_rgb(10_31_45/0.28)] dark:border-zinc-600">
+          <ul>
+            {rest.map((t) => (
+              <li key={t.slug}>
+                <Link
+                  href={t.href}
+                  aria-current={t.current ? "page" : undefined}
+                  onClick={() => more.current?.hidePopover()}
+                  className={`flex min-h-12 items-center gap-3 rounded-lg px-3 font-semibold focus-visible:outline-2 focus-visible:outline-blue-500 ${t.current ? on : ""}`}
+                >
+                  <Icon name={t.icon} />
+                  {t.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+    </>
   );
 }

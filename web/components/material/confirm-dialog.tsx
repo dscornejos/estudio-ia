@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { btnSecondary } from "@/components/styles";
 
 /** Diálogo modal accesible basado en <dialog>: atrapa el foco, Esc cancela, devuelve el foco al cerrar. */
 export function ConfirmDialog({
@@ -38,21 +39,19 @@ export function ConfirmDialog({
         e.preventDefault();
         if (!busy) onCancel();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-zinc-400 bg-white p-6 text-zinc-900 backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl bg-surface p-6 text-foreground backdrop:bg-zinc-950/60 dark:border dark:border-zinc-600"
     >
-      <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
+      <h2 id={titleId} className="text-xl font-bold">{title}</h2>
       <div className="mt-2 text-zinc-700 dark:text-zinc-300">{children}</div>
       <div role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">{error}</div>
-      <div className="mt-4 flex justify-end gap-3">
-        <button type="button" onClick={onCancel} disabled={busy} className={`${btn} border border-zinc-400`}>
+      <div className="mt-5 flex flex-wrap justify-end gap-3">
+        <button type="button" onClick={onCancel} disabled={busy} className={btnSecondary}>
           Cancelar
         </button>
-        <button type="button" onClick={onConfirm} disabled={busy} className={`${btn} bg-red-700 text-white hover:bg-red-800`}>
+        <button type="button" onClick={onConfirm} disabled={busy} className={`${btnSecondary} border-red-700! bg-red-700! text-white hover:bg-red-800!`}>
           {busy ? "Borrando…" : confirmLabel}
         </button>
       </div>
     </dialog>
   );
 }
-
-const btn = "rounded-md px-4 py-2 font-medium focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 disabled:opacity-60";

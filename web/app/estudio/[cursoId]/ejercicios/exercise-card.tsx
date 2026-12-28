@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { MathText } from "@/components/math-text";
-import { btnSecondary, card } from "@/components/study-ui";
+import { btnSecondary, card, linkBtn, muted } from "@/components/study-ui";
 import type { ApiItem } from "@/lib/generation/client";
 
 /**
@@ -20,45 +20,45 @@ export function ExerciseCard({ item, number, onHide }: { item: ApiItem; number: 
   const visibleSteps = open ? total : steps;
 
   return (
-    <li className={`${card} flex flex-col gap-3 p-4`}>
+    <li className={`${card} flex flex-col gap-4 p-5 sm:p-7`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-semibold">Ejercicio {number}</h3>
-        <button type="button" className="py-1 text-sm text-zinc-600 underline underline-offset-2 dark:text-zinc-400" onClick={onHide}>
+        <h3 className="text-lg font-bold">Ejercicio {number}</h3>
+        <button type="button" className={`${linkBtn} py-1 text-sm`} onClick={onHide}>
           Ocultar<span className="sr-only"> el ejercicio {number}</span>
         </button>
       </div>
-      <p className="whitespace-pre-line"><MathText text={item.front} /></p>
+      <p className="font-serif text-lg leading-relaxed whitespace-pre-line"><MathText text={item.front} /></p>
 
       {mcq && (
         <div role="group" aria-label={`Opciones del ejercicio ${number}`} className="flex flex-col gap-2">
           {item.options.map((o) => {
             const right = o === item.back;
             const tone = !open
-              ? "border-zinc-300 hover:border-blue-400 dark:border-zinc-700"
+              ? "border-zinc-300 hover:border-zinc-500 hover:bg-zinc-50 dark:border-zinc-600 dark:hover:bg-zinc-800"
               : right
-                ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40"
+                ? "border-blue-600 bg-blue-100 dark:border-blue-400 dark:bg-blue-900"
                 : o === choice
-                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40"
-                  : "border-zinc-300 opacity-70 dark:border-zinc-700";
+                  ? "border-rose-600 bg-rose-100 dark:border-rose-400 dark:bg-rose-950"
+                  : "border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300";
             return (
-              <button key={o} type="button" disabled={open} onClick={() => setChoice(o)} className={`rounded-lg border p-3 text-left transition ${tone}`}>
+              <button key={o} type="button" disabled={open} onClick={() => setChoice(o)} className={`min-h-12 rounded-[0.625rem] border px-4 py-3 text-left font-serif text-[1.05rem] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${tone}`}>
                 <MathText text={o} />
-                {open && right && <span className="ml-2 text-sm font-medium">✓ Correcta</span>}
-                {open && !right && o === choice && <span className="ml-2 text-sm font-medium">✗ Tu respuesta</span>}
+                {open && right && <span className="ml-2 font-sans text-sm font-bold">Correcta</span>}
+                {open && !right && o === choice && <span className="ml-2 font-sans text-sm font-bold">Tu respuesta</span>}
               </button>
             );
           })}
         </div>
       )}
 
-      <div aria-live="polite" className="flex flex-col gap-2">
-        {choice !== null && <p className="font-medium">{choice === item.back ? "¡Correcto!" : "No era esa. Revisa por qué antes de seguir."}</p>}
+      <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
+        {choice !== null && <p className="text-lg font-bold">{choice === item.back ? "¡Correcto!" : "No era esa. Revisa por qué antes de seguir."}</p>}
         {visibleSteps > 0 && (
-          <ol className="list-decimal pl-6">
+          <ol className="flex list-decimal flex-col gap-1.5 pl-6 font-serif text-[1.05rem]">
             {item.solution_steps.slice(0, visibleSteps).map((s, i) => <li key={i}><MathText text={s} /></li>)}
           </ol>
         )}
-        {open && !mcq && item.back && <p className="font-medium">Respuesta: <MathText text={item.back} /></p>}
+        {open && !mcq && item.back && <p className="font-serif text-lg font-semibold">Respuesta: <MathText text={item.back} /></p>}
         {open && <SourceNote source={item.source} />}
       </div>
 
@@ -70,7 +70,7 @@ export function ExerciseCard({ item, number, onHide }: { item: ApiItem; number: 
             </button>
           )}
           <button type="button" className={btnSecondary} onClick={() => setSolved(true)}>Ver solución</button>
-          {steps === 0 && <p className="text-sm text-zinc-600 dark:text-zinc-400">Inténtalo primero: así se aprende más.</p>}
+          {steps === 0 && <p className={`text-sm ${muted}`}>Inténtalo primero: así se aprende más.</p>}
         </div>
       )}
     </li>

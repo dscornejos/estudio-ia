@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { btnSecondary } from "@/components/study-ui";
+import { btnSecondary, field } from "@/components/study-ui";
 
 const MINUTES = [15, 25, 50];
 
@@ -55,17 +55,17 @@ export function FocusMode() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button type="button" aria-pressed={on} className={`${btnSecondary} py-2 aria-pressed:border-violet-500`} onClick={() => setOn((v) => !v)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-pressed={on} className={btnSecondary} onClick={() => setOn((v) => !v)}>
           {on ? "Salir de concentración" : "Modo concentración"}
         </button>
         {on && (
           <>
-            <span role="timer" aria-label="Tiempo restante" className="min-w-14 text-center text-lg font-semibold tabular-nums">{clock(left)}</span>
-            <button type="button" className={`${btnSecondary} py-2`} onClick={toggle}>{end !== null ? "Pausa" : "Iniciar"}</button>
+            <span role="timer" aria-label="Tiempo restante" className="min-w-14 text-center text-2xl font-bold tabular-nums">{clock(left)}</span>
+            <button type="button" className={btnSecondary} onClick={toggle}>{end !== null ? "Pausa" : "Iniciar"}</button>
             <label className="flex items-center gap-1">
               <span className="sr-only">Duración</span>
-              <select value={minutes} onChange={(e) => pick(Number(e.target.value))} className="rounded-md border border-zinc-300 bg-transparent px-2 py-2 dark:border-zinc-700 dark:bg-zinc-900">
+              <select value={minutes} onChange={(e) => pick(Number(e.target.value))} className={`${field} w-auto`}>
                 {MINUTES.map((m) => <option key={m} value={m}>{m} min</option>)}
               </select>
             </label>

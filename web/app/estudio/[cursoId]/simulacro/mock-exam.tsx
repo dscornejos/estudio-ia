@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GenerateButton } from "@/components/generation/generate-button";
 import { SourceNote } from "@/components/generation/source-note";
 import { MathText } from "@/components/math-text";
-import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, EmptyState, field, ListSkeleton, muted } from "@/components/study-ui";
 import { apiJson, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
 
 type Phase = "loading" | "empty" | "intro" | "running" | "done";
@@ -167,27 +167,28 @@ export function MockExam({ cursoId }: { cursoId: string }) {
 
   if (phase === "intro") {
     return (
-      <div className="flex flex-col gap-4 rounded-lg border border-zinc-300 p-6 dark:border-zinc-700">
+      <div className={`${card} flex flex-col gap-5 p-5 sm:p-8`}>
         {list.length > 1 && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-3 font-semibold">
             Simulacro
-            <select value={mock.id} disabled={busy} onChange={(e) => void choose(e.target.value)} className="rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900">
+            <select value={mock.id} disabled={busy} onChange={(e) => void choose(e.target.value)} className={`${field} w-auto min-w-0 flex-1`}>
               {list.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
             </select>
           </label>
         )}
-        <h3 className="font-semibold">{mock.title}</h3>
-        <p>{mock.questions.length} {mock.questions.length === 1 ? "pregunta" : "preguntas"} · {mock.time_limit_min} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
+        <h3 className="font-serif text-2xl font-semibold">{mock.title}</h3>
+        <p className={muted}>Tienes {mock.time_limit_min} minutos para {mock.questions.length} {mock.questions.length === 1 ? "pregunta" : "preguntas"}. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
         {mock.warnings.length > 0 && (
-          <ul role="note" className="list-disc rounded-md border border-amber-700 p-3 pl-7">
+          <ul role="note" className="list-disc rounded-[0.625rem] bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100 pl-8">
             {mock.warnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         )}
         {errorLine}
-        <div className="flex flex-wrap gap-4">
-          <button type="button" className={btnPrimary} onClick={start} disabled={busy}>{busy ? "Preparando…" : "Empezar"}</button>
-        </div>
-        {generator("Generar otro simulacro")}
+        <button type="button" className={`${btnPrimary} min-h-13 text-lg sm:self-start sm:px-10`} onClick={start} disabled={busy}>{busy ? "Preparando…" : "Empezar"}</button>
+        <details className="border-t border-zinc-200 pt-4 dark:border-zinc-700">
+          <summary className="w-fit py-1 font-semibold">Generar otro simulacro</summary>
+          <div className="mt-3">{generator("Generar simulacro")}</div>
+        </details>
       </div>
     );
   }
@@ -200,8 +201,8 @@ export function MockExam({ cursoId }: { cursoId: string }) {
     const pct = max > 0 ? Math.round(((correction.score ?? 0) / max) * 100) : null;
     return (
       <div className="flex flex-col gap-4">
-        <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
-          Resultado: {correction.score ?? 0} de {max} puntos{pct !== null && ` (${pct}%)`}
+        <h3 ref={headingRef} tabIndex={-1} className="text-3xl font-extrabold focus:outline-none">
+          Sacaste {correction.score ?? 0} de {max}{pct !== null && ` (${pct}%)`}
         </h3>
         {missed > 0 && (
           <div className="flex flex-wrap items-center gap-3">
@@ -214,13 +215,13 @@ export function MockExam({ cursoId }: { cursoId: string }) {
         {selfGraded > 0 && (
           <p>{selfGraded} {selfGraded === 1 ? "pregunta es abierta" : "preguntas son abiertas"}: compara tu respuesta con la modelo, no suman al puntaje.</p>
         )}
-        {correction.late && !timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
-        {timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
+        {correction.late && !timedOut && <p role="status" className="rounded-[0.625rem] bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100">Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
+        {timedOut && <p role="status" className="rounded-[0.625rem] bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100">Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
         <ol className="flex flex-col gap-4">
           {correction.questions.map((q, i) => onlyMissed && q.correct !== false ? null : (
-            <li key={q.item.id} className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-              <p className="font-medium">{i + 1}. <MathText text={q.item.front} /></p>
-              <p className={q.correct === null ? "" : q.correct ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}>
+            <li key={q.item.id} className={`${card} flex flex-col gap-3 p-5 sm:p-6`}>
+              <p className="font-serif text-lg leading-snug font-semibold">{i + 1}. <MathText text={q.item.front} /></p>
+              <p className={q.correct === null ? "" : q.correct ? "font-bold text-blue-700 dark:text-blue-300" : "font-bold text-red-800 dark:text-red-300"}>
                 {q.answer === null || q.answer === ""
                   ? "Sin responder"
                   : q.correct === null
@@ -231,7 +232,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
               </p>
               <p>Respuesta {q.correct === null ? "modelo" : "correcta"}: <MathText text={q.item.back ?? ""} /></p>
               {q.item.solution_steps.length > 0 && (
-                <ol className="list-decimal pl-6">{q.item.solution_steps.map((s, si) => <li key={si}><MathText text={s} /></li>)}</ol>
+                <ol className="flex list-decimal flex-col gap-1.5 pl-6 font-serif">{q.item.solution_steps.map((s, si) => <li key={si}><MathText text={s} /></li>)}</ol>
               )}
               <SourceNote source={q.item.source} />
             </li>
@@ -255,18 +256,18 @@ export function MockExam({ cursoId }: { cursoId: string }) {
         else void submit(false);
       }}
     >
-      <div className="sticky top-0 flex items-center justify-between bg-[var(--background)] py-2">
-        <p className="font-medium">Tiempo restante: <span>{fmt(Math.max(0, left))}</span></p>
-        <p className="text-sm">{answered} de {mock.questions.length} respondidas</p>
+      <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-4 bg-noche px-4 py-3 text-white sm:mx-0 sm:rounded-b-xl sm:px-5">
+        <p><span className="sr-only">Tiempo restante: </span><span className="text-2xl font-bold tabular-nums">{fmt(Math.max(0, left))}</span></p>
+        <p>{answered} de {mock.questions.length} respondidas</p>
       </div>
       <p role="status" className="sr-only">{announce}</p>
       <fieldset disabled={left <= 0 || busy} className="contents">
       {mock.questions.map(({ item }, i) => (
-        <fieldset key={item.id} className="flex flex-col gap-2">
-          <legend className="mb-2 font-medium">{i + 1}. <MathText text={item.front} /></legend>
+        <fieldset key={item.id} className="flex flex-col gap-2.5 border-b border-zinc-300 pb-8 last:border-0 last:pb-0 dark:border-zinc-700">
+          <legend className="mb-3 font-serif text-xl leading-snug font-semibold">{i + 1}. <MathText text={item.front} /></legend>
           {item.type === "mcq" && item.options.length > 0 ? (
             item.options.map((opt) => (
-              <label key={opt} className="flex cursor-pointer items-center gap-3 rounded-md border border-zinc-300 p-3 has-[:checked]:border-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue-600 dark:border-zinc-700">
+              <label key={opt} className="flex cursor-pointer items-center gap-3 min-h-12 rounded-[0.625rem] border border-zinc-300 bg-surface px-4 py-3 font-serif text-[1.05rem] transition-colors hover:border-zinc-500 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:border-zinc-600 dark:has-[:checked]:border-blue-400 dark:has-[:checked]:bg-blue-900">
                 <input type="radio" name={item.id} checked={answers[item.id] === opt} onChange={() => setAnswers((a) => ({ ...a, [item.id]: opt }))} />
                 <MathText text={opt} />
               </label>
@@ -276,7 +277,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
               aria-label={`Tu respuesta a la pregunta ${i + 1}`}
               rows={4}
               maxLength={4000}
-              className="rounded-md border border-zinc-400 p-3 dark:bg-transparent"
+              className={field}
               value={answers[item.id] ?? ""}
               onChange={(e) => setAnswers((a) => ({ ...a, [item.id]: e.target.value }))}
             />
@@ -286,7 +287,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
       </fieldset>
       {errorLine}
       {confirming && blank > 0 && !busy && (
-        <p role="alert" className="rounded-md border border-amber-700 p-3">
+        <p role="alert" className="rounded-[0.625rem] bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
           Te {blank === 1 ? "falta 1 pregunta" : `faltan ${blank} preguntas`} por responder. Puedes completarlas o enviar así.
         </p>
       )}

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { Aurora } from "@/components/aurora";
 import { Wordmark } from "@/components/brand";
+import { btnPrimary, field, muted } from "@/components/styles";
 
 export function Field({
   label,
@@ -20,8 +22,8 @@ export function Field({
 }) {
   const describedBy = [hint ? `${name}-hint` : null, error ? `${name}-error` : null].filter(Boolean).join(" ");
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={name} className="font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={name} className="font-semibold">
         {label}
       </label>
       <input
@@ -32,10 +34,10 @@ export function Field({
         defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className="rounded-lg border border-zinc-300 bg-white/60 px-3 py-2.5 transition focus:border-violet-500 focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 aria-[invalid=true]:border-red-700 dark:border-zinc-700 dark:bg-zinc-900/60"
+        className={field}
       />
       {hint && (
-        <p id={`${name}-hint`} className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p id={`${name}-hint`} className={`text-sm ${muted}`}>
           {hint}
         </p>
       )}
@@ -52,7 +54,7 @@ export function Notice({ ok, children }: { ok?: boolean; children: ReactNode }) 
   return (
     <p
       role={ok ? "status" : "alert"}
-      className={`rounded-md border p-3 ${ok ? "border-green-700 text-green-900 dark:text-green-300" : "border-red-700 text-red-900 dark:text-red-300"}`}
+      className={`rounded-[0.625rem] px-4 py-3 ${ok ? "bg-blue-100 text-blue-950 dark:bg-blue-900 dark:text-blue-50" : "bg-red-100 text-red-950 dark:bg-red-950 dark:text-red-100"}`}
     >
       {children}
     </p>
@@ -61,22 +63,24 @@ export function Notice({ ok, children }: { ok?: boolean; children: ReactNode }) 
 
 export function Submit({ pending, children }: { pending: boolean; children: ReactNode }) {
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="rounded-lg bg-blue-700 px-4 py-2.5 font-medium text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.98] focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
-    >
+    <button type="submit" disabled={pending} className={btnPrimary}>
       {pending ? "Un momento…" : children}
     </button>
   );
 }
 
+/** Pantallas de cuenta: el formulario a un lado y el cielo al otro (arriba, en el celular). */
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <Wordmark href="/" size="text-lg" />
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {children}
-    </main>
+    <div className="grid flex-1 grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-1">
+      <div aria-hidden="true" className="relative h-32 overflow-hidden bg-linear-to-b from-noche to-noche-alta sm:h-44 lg:order-2 lg:h-auto">
+        <Aurora id="cielo-cuenta" values={[0.35, 0.6, 0.45, 0.85, 0.7, 1, 0.8]} className="absolute inset-x-0 bottom-0 h-full w-full lg:h-3/4" />
+      </div>
+      <main className="flex w-full max-w-md flex-col gap-6 justify-self-center px-5 py-8 sm:px-6 lg:justify-center lg:py-12">
+        <Wordmark href="/" />
+        <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
+        {children}
+      </main>
+    </div>
   );
 }

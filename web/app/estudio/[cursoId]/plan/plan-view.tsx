@@ -7,7 +7,7 @@ import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
 import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, useGeneration } from "@/components/study/generation";
-import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
 
 type Plan = {
@@ -122,7 +122,7 @@ export function PlanView({ courseId }: { courseId: string }) {
         <EmptyState title="Aún no hay plan de estudio" action={generateButton("Generar plan con IA")}>
           La IA lee tu material, reconoce la materia y recomienda una metodología: por ejemplo, casos clínicos y repaso
           espaciado en medicina, o problemas resueltos paso a paso en matemática. Antes sube material en la pestaña{" "}
-          <Link href={`/estudio/${courseId}/material`} className="underline">Material</Link>.
+          <Link href={`/estudio/${courseId}/material`} className={linkBtn}>Material</Link>.
         </EmptyState>
         {status}
       </div>
@@ -132,53 +132,53 @@ export function PlanView({ courseId }: { courseId: string }) {
   const techniques = plan.methods.techniques ?? [];
   const formats = plan.methods.exercise_formats ?? [];
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="metodo" className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-5 dark:border-zinc-700">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {plan.subject} · {domainLabel(plan.domain)}{plan.level ? ` · nivel ${plan.level}` : ""}
+    <div className="flex flex-col gap-10">
+      <section aria-labelledby="metodo" className={`${card} flex flex-col gap-3 p-5 sm:p-8`}>
+        <h2 id="metodo" className="text-3xl font-extrabold">{plan.methods.name ?? "Metodología general"}</h2>
+        <p className={muted}>
+          Para {plan.subject}, {domainLabel(plan.domain).toLowerCase()}{plan.level ? `, nivel ${plan.level}` : ""}.
         </p>
-        <h2 id="metodo" className="text-xl font-semibold">{plan.methods.name ?? "Metodología general"}</h2>
-        {plan.methods.why && <p>{plan.methods.why}</p>}
+        {plan.methods.why && <p className="max-w-prose text-lg">{plan.methods.why}</p>}
         {techniques.length > 0 && (
           <>
-            <h3 className="mt-2 font-medium">Cómo vas a estudiar</h3>
-            <ul className="list-disc pl-6">
+            <h3 className="mt-4 text-lg font-bold">Cómo vas a estudiar</h3>
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-franja">
               {techniques.map((t) => <li key={t}>{t}</li>)}
             </ul>
           </>
         )}
         {formats.length > 0 && (
-          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+          <p className={`mt-1 ${muted}`}>
             Ejercicios y preguntas en formato de {formats.map(formatLabel).join(", ")}.
           </p>
         )}
       </section>
 
       <section aria-labelledby="porque" className="flex flex-col gap-2">
-        <h2 id="porque" className="text-lg font-medium">Por qué este método</h2>
-        <p>{plan.rationale || "Lo elegimos según el tipo de materia."}</p>
+        <h2 id="porque" className="text-xl font-bold">Por qué este método</h2>
+        <p className="max-w-prose">{plan.rationale || "Lo elegimos según el tipo de materia."}</p>
         {plan.fallback_used && !plan.edited_at && (
           <Notice>
             La IA no estuvo segura de qué materia es, así que usamos un método general. Corrige la materia abajo y el
             método se ajusta.
           </Notice>
         )}
-        {plan.edited_at && <p className="text-sm text-zinc-600 dark:text-zinc-400">Corregiste la materia; el método se ajustó a tu elección.</p>}
+        {plan.edited_at && <p className="text-zinc-600 dark:text-zinc-300">Corregiste la materia; el método se ajustó a tu elección.</p>}
       </section>
 
       <section aria-labelledby="corregir" className="flex flex-col gap-3">
-        <h2 id="corregir" className="text-lg font-medium">¿No es tu materia?</h2>
+        <h2 id="corregir" className="text-xl font-bold">¿No es tu materia?</h2>
         {editing ? (
           <form onSubmit={onSave} className="flex flex-col gap-3" noValidate>
             <div className="flex flex-col gap-1">
-              <label htmlFor="subject" className="font-medium">Materia</label>
+              <label htmlFor="subject" className="font-semibold">Materia</label>
               <input id="subject" name="subject" defaultValue={plan.subject} maxLength={200} required
-                className="rounded-md border border-zinc-400 px-3 py-2 dark:bg-zinc-900" />
+                className={field} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="domain" className="font-medium">Tipo de materia</label>
+              <label htmlFor="domain" className="font-semibold">Tipo de materia</label>
               <select id="domain" name="domain" defaultValue={plan.domain}
-                className="rounded-md border border-zinc-400 px-3 py-2 dark:bg-zinc-900">
+                className={field}>
                 {Object.entries(DOMAIN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
