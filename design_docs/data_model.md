@@ -37,6 +37,8 @@ erDiagram
   study_items ||--o{ mock_questions : "pregunta"
   mock_exams ||--o{ mock_attempts : intento
   users ||--o{ llm_usage : consume
+  courses ||--o{ tutor_threads : conversa
+  tutor_threads ||--o{ tutor_messages : contiene
   uploads ||--o{ jobs : procesa
 
   courses { uuid id PK; uuid owner_id; text name; text subject_area; text language; timestamptz created_at }
@@ -50,6 +52,8 @@ erDiagram
   mock_exams { uuid id PK; uuid owner_id; uuid course_id FK; uuid job_id; text title; jsonb blueprint; int time_limit_min; text_array warnings; timestamptz created_at }
   mock_questions { uuid id PK; uuid owner_id; uuid mock_exam_id FK; uuid study_item_id FK; int position; numeric points }
   mock_attempts { uuid id PK; uuid owner_id; uuid mock_exam_id FK; jsonb answers; jsonb grading; numeric score; numeric max_score; timestamptz started_at; timestamptz submitted_at; boolean late }
+  tutor_threads { uuid id PK; uuid owner_id; uuid course_id FK; uuid study_item_id FK; text title; timestamptz updated_at }
+  tutor_messages { uuid id PK; bigint seq; uuid thread_id FK; uuid owner_id; text role; text mode; text content; jsonb reply; text status; text error_code; uuid card_item_id FK }
   llm_usage { bigint id PK; uuid owner_id; text purpose; text model; int input_tokens; int output_tokens; timestamptz at }
   jobs { uuid id PK; uuid owner_id; text kind; uuid upload_id; uuid course_id; jsonb params; uuid result_ref; jsonb result; text status; int progress; int attempts; text last_error_code; timestamptz run_after; timestamptz locked_at }
 ```
@@ -67,6 +71,7 @@ erDiagram
 | `study_items` | Flashcards, ejercicios y preguntas de simulacro. | `type`: flashcard, exercise, mcq, open. `body` = `{front, back, options, solution_steps, option_notes?, difficulty?}` (una nota por opción; dificultad 1-3). Un check exige archivo, página y cita salvo que el archivo se haya borrado (cero invención); reprocesar el archivo deja el trozo en null y conserva la cita. `in_mock`: pregunta de simulacro. Solo los escribe el worker; el estudiante bloquea o borra. |
 | `reviews` | Historial de repaso espaciado. | Solo se escriben con `record_review(item, nota)`, que calcula el SM-2 simplificado de `web/lib/study/scheduler.ts`. La vista `card_schedule` da el estado vigente de cada flashcard; una nueva vence al crearse. |
 | `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados. `submit_attempt()` corrige las de opción múltiple; abiertas y ejercicios se autoevalúan con la respuesta modelo. La nota no la puede escribir el estudiante. `late`: enviado después de `time_limit_min` + 2 min (lo calcula el servidor); se corrige pero no cuenta para el progreso. Las preguntas bloqueadas no se corrigen. |
+| `tutor_threads` / `tutor_messages` | Conversaciones con el tutor. La respuesta pendiente es su propia cola. | Escriben `ask_tutor()`, `retry_tutor_message()` y `save_tutor_card()`; la respuesta, solo el worker. Borrar un archivo quita sus citas. Ver [tutor.md](tutor.md). |
 | `practice_answers` | Historial de respuestas a ejercicios y simulacros, con puntaje 0-1. | Solo se escribe con `record_practice()`, `grade_open_answer()` o al enviar un intento (trigger). Vistas: `error_notebook` (sale tras dos aciertos separados ≥ 2 días) y `topic_strength`. `create_bank_mock()` arma simulacros sin IA; `enqueue_practice()` valida foco, tema y dificultad. |
 | `llm_usage` | Tokens por usuario y propósito. | Alimenta el tope de gasto y el ledger de tokens. Sin contenido. |
 | `jobs` | Cola de trabajos: `ingest` y generación (`plan`, `flashcards`, `exercises`, `mock`). | `claim_job()` con SKIP LOCKED (una generación sin señal del worker en 5 min se reasigna) y `claim_ingest_job()` solo para ingesta; reintentos con backoff; `cancel_generation()` y `resume_generation()` para el dueño; `enqueue_generation()` valida parámetros y es idempotente por materia y tipo; `result` solo cifras y códigos. |

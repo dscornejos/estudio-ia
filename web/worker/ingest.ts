@@ -1,5 +1,5 @@
 /**
- * Worker de ingesta (FU-03) y de generación con IA (FU-06). Proceso Node aparte de Next: `npm run worker`.
+ * Worker de ingesta (FU-03), de generación con IA (FU-06) y del tutor (DU-07). Proceso Node aparte de Next: `npm run worker`.
  * La generación necesita además la clave del proveedor LLM (LLM_PROVIDER: anthropic → ANTHROPIC_API_KEY,
  * gemini → GEMINI_API_KEY); sin ella los trabajos de generación terminan con error llm_not_configured
  * y la ingesta sigue funcionando.
@@ -14,7 +14,9 @@ import { processJob, type ClaimedJob } from "../lib/jobs/process";
 import { heartbeat } from "../lib/jobs/slices";
 import { scanConfigFromEnv } from "../lib/ingest/scan";
 import { log } from "../lib/log";
+import { modelRoles } from "../lib/llm/models";
 import { createLlm } from "../lib/llm/provider";
+import { runTutorLoop } from "../lib/tutor/loop";
 import { workLoop } from "../lib/worker/loop";
 
 const IDLE_MS = 2000;
@@ -34,6 +36,8 @@ async function main() {
   let lastCleanup = 0;
   for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => (stopping = true));
   log("info", { event: "worker_started" });
+  // El tutor responde en paralelo: no espera a que termine una generación.
+  const tutor = runTutorLoop(db, llm, modelRoles().generation, () => stopping);
 
   const claim = (fn: "claim_job" | "claim_ingest_job") => async (): Promise<ClaimedJob | null> => {
     if (Date.now() - lastCleanup > CLEANUP_EVERY_MS) {
@@ -59,8 +63,10 @@ async function main() {
     idleMs: IDLE_MS,
   };
   // El segundo ciclo solo procesa archivos: una generación larga no deja esperando a una subida.
-  await Promise.all([workLoop({ ...shared, claim: claim("claim_job") }), workLoop({ ...shared, claim: claim("claim_ingest_job") })]);
+  await Promise.all([workLoop({ ...shared, claim: claim("claim_job") }), workLoop({ ...shared, claim: claim("claim_ingest_job") }), tutor]);
   log("info", { event: "worker_stopped" });
+  // Puede quedar abierta la llamada al modelo de una respuesta del tutor ya devuelta a la cola.
+  process.exit(0);
 }
 
 void main();

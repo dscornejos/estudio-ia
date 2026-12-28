@@ -194,6 +194,18 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: 244 pruebas, lint, tipos, build, pruebas SQL; copia de datos entre dos bases Postgres (repetida, sin duplicar); extracción de un PDF solo con los archivos que viajan a la nube.
 - No verificado al fusionar: el recorrido en la nube con datos y modelo reales.
 
+## 2026-12-28 — Tutor del curso (DU-07)
+
+- Pestaña Tutor en cada curso: responde solo con el material subido, con archivo, página y frase comprobada. Tres modos: explicar, guiar con pistas y explicación propia con huecos señalados (Feynman). Diseño: `design_docs/tutor.md`.
+- Se abre también desde una flashcard, un ejercicio o una pregunta de simulacro corregida.
+- Una sola llamada al modelo por mensaje; la búsqueda es de Postgres y la flashcard propuesta viene en la misma respuesta.
+- El worker responde al tutor en un bucle aparte, para que no espere detrás de una generación.
+- Con `JOBS_RUNNER=inline` (la app en la nube, sin worker) responde la propia app tras contestar la petición (`web/lib/tutor/inline.ts`).
+- Revisión independiente: 11 hallazgos, ninguno bloqueante; corregidos los que afectaban a la búsqueda al cambiar de tema, los campos sin cita, los reintentos y los estados de la pantalla. Aceptado: abrir el tutor desde una pregunta de un simulacro sin entregar mostraría la respuesta, solo a uno mismo.
+- Migración `20261228224500_tutor.sql` con rollback y tests SQL.
+- Verificado: tests SQL, unitarios, tipos, lint, build y recorrido en navegador móvil (390 px) con Postgres, PostgREST y worker reales, sesión simulada y un servidor que imita a Gemini.
+- No verificado: calidad, tiempo y esquema con el Gemini real (la clave está solo en la laptop de Diego) y Supabase completo.
+
 ## 2026-12-28 — Seguridad, errores y rendimiento
 
 - Permisos: Supabase concede EXECUTE a `anon` y `authenticated` por defecto, así que `revoke ... from public` no cerraba las funciones internas. Con la clave pública y sin sesión se podía llamar a `claim_job()` y quedarse con trabajos ajenos (ids y estado, nunca contenido). Lo corrige `20261228211500_seguridad.sql`; `supabase/tests/shim.sql` imita ahora esos permisos y `seguridad.test.sql` falla si una función o tabla nueva queda abierta.
