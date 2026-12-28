@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { STAGING_BUCKET } from "./supabase-port";
+import { MATERIAL_BUCKET, STAGING_BUCKET } from "./supabase-port";
 
 /**
  * Limpieza periódica del almacenamiento de staging:
@@ -7,6 +7,7 @@ import { STAGING_BUCKET } from "./supabase-port";
  * - archivos en cuarentena con más de 7 días → se borran (REQ-014);
  * - archivos en error: su objeto de staging se borra pasadas 3 h (la URL de subida vale 2 h, así que
  *   un PUT tardío ya llegó), y la fila a los 7 días. Un archivo en error no cuenta para la cuota.
+ * - objetos que ninguna fila usa (subida tardía, cuenta borrada) → se borran, ver orphan_objects().
  * Devuelve cuántos archivos borró; nunca registra nombres ni contenido.
  */
 export async function cleanupStaging(db: SupabaseClient, now = new Date()): Promise<number> {
@@ -34,9 +35,18 @@ export async function cleanupStaging(db: SupabaseClient, now = new Date()): Prom
   const oldFailed = failedRows.filter((r) => new Date(r.created_at).getTime() < now.getTime() - 7 * day);
 
   const rows = [...(stale.data ?? []), ...(quarantined.data ?? []), ...oldFailed] as { id: string; object_key: string }[];
-  if (!rows.length) return 0;
-  const { error } = await db.storage.from(STAGING_BUCKET).remove(rows.map((r) => r.object_key));
-  if (error) return 0;
-  await db.from("uploads").delete().in("id", rows.map((r) => r.id));
-  return rows.length;
+  let removed = 0;
+  if (rows.length) {
+    const { error } = await db.storage.from(STAGING_BUCKET).remove(rows.map((r) => r.object_key));
+    if (!error) {
+      await db.from("uploads").delete().in("id", rows.map((r) => r.id));
+      removed += rows.length;
+    }
+  }
+  for (const bucket of [STAGING_BUCKET, MATERIAL_BUCKET]) {
+    const { data } = await db.rpc("orphan_objects", { p_bucket: bucket });
+    const names = (data ?? []) as string[];
+    if (names.length && !(await db.storage.from(bucket).remove(names)).error) removed += names.length;
+  }
+  return removed;
 }

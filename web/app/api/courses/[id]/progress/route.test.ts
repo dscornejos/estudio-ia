@@ -11,7 +11,7 @@ vi.mock("server-only", () => ({}));
 function query(table: string) {
   const res = () => state.tables[table] ?? { data: [], error: null };
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "in", "not", "order", "limit", "lte"]) q[m] = () => q;
+  for (const m of ["select", "eq", "in", "not", "order", "limit", "range", "lte"]) q[m] = () => q;
   q.maybeSingle = async () => (table === "courses" ? { data: state.course ? { id: "c" } : null, error: null } : { data: null, error: null });
   q.then = (f: (v: unknown) => unknown) => Promise.resolve(res()).then(f);
   return q;

@@ -24,12 +24,18 @@ export function supabasePort(db: SupabaseClient): IngestPort {
       check((await db.from("uploads").update(patch).eq("id", id)).error);
     },
     async downloadStaging(key) {
-      const { data, error } = await db.storage.from(STAGING_BUCKET).download(key);
+      let { data, error } = await db.storage.from(STAGING_BUCKET).download(key);
+      // Un reintento tras promover (falló el último guardado) ya no lo encuentra en staging: no es un archivo perdido.
+      if (error) {
+        const promoted = await db.storage.from(MATERIAL_BUCKET).download(key);
+        if (!promoted.error) ({ data, error } = promoted);
+      }
       if (error) {
         const status = (error as { status?: number; statusCode?: string }).status ?? Number((error as { statusCode?: string }).statusCode);
         if (status === 404 || status === 400) return null;
         throw new Error("storage");
       }
+      if (!data) return null;
       return new Uint8Array(await data.arrayBuffer());
     },
     async removeStaging(key) {
@@ -37,7 +43,7 @@ export function supabasePort(db: SupabaseClient): IngestPort {
     },
     async promote(key) {
       const { error } = await db.storage.from(STAGING_BUCKET).move(key, key, { destinationBucket: MATERIAL_BUCKET });
-      check(error);
+      if (error && !(await db.storage.from(MATERIAL_BUCKET).exists(key)).data) check(error);
     },
     async removeMaterial(key) {
       check((await db.storage.from(MATERIAL_BUCKET).remove([key])).error);
