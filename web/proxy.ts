@@ -1,17 +1,30 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy } from "@/lib/http/csp";
+import { sessionCookieOptions } from "@/lib/supabase/cookies";
 
 /**
- * Refresca la sesión de Supabase una vez por navegación y la reescribe en cookies.
+ * Refresca la sesión de Supabase una vez por navegación y la reescribe en cookies. Añade la política de
+ * contenido (aquí y no en next.config: necesita la URL de Supabase del entorno en ejecución).
  * No decide permisos: cada página y acción comprueba la sesión por su cuenta.
  */
 export async function proxy(request: NextRequest) {
+  const response = await refreshSession(request);
+  response.headers.set(
+    "content-security-policy",
+    contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NODE_ENV === "development"),
+  );
+  return response;
+}
+
+async function refreshSession(request: NextRequest): Promise<NextResponse> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll() {
         return request.cookies.getAll();

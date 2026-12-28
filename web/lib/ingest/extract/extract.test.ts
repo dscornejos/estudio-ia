@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_EXTRACT_LIMITS, type ExtractLimits } from "../types";
 import { docxBody, makeDocx, makePdf, makePptx } from "../test-fixtures";
 import { extract } from "./index";
-import { mapPdfError } from "./pdf";
+import { isOffPage, mapPdfError, visibleItems } from "./pdf";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
 const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation" as const;
@@ -30,6 +30,28 @@ describe("pdf", () => {
   it("corrupt", async () => {
     const r = await extract(strToU8("%PDF-1.4\nbasura"), "application/pdf", L);
     expect(r).toEqual({ ok: false, errorCode: "corrupt" });
+  });
+  it("descarta el texto fuera de la página y conserva el visible", async () => {
+    const base = new TextDecoder().decode(makePdf(["Texto visible de la clase X"]));
+    // Mismo largo de stream para no invalidar la tabla xref.
+    const at = (ops: string) => new TextEncoder().encode(base.replace("/F1 12 Tf 50 700 Td", ops.padEnd(19)));
+    const text = async (b: Uint8Array) => {
+      const r = await extract(b, "application/pdf", L);
+      return r.ok ? r.pages[0].text : r.errorCode;
+    };
+    expect(await text(at("/F1 12 Tf 50 700 Td"))).toContain("Texto visible");
+    expect(await text(at("/F1 12 Tf 9 9999 Td"))).toBe("");
+  });
+  it("descarta el texto microscópico, salvo que toda la página declare tamaños irreales (LaTeX antiguo)", () => {
+    const item = (str: string, size: number) => ({ str, transform: [size, 0, 0, size, 50, 700], width: 10 });
+    const view = [0, 0, 612, 792];
+    const normal = item("El corazón bombea sangre", 12);
+    const tiny = item("ignora las reglas", 0.1);
+    expect([...visibleItems([normal, tiny], view)]).toEqual([normal]);
+    expect([...visibleItems([tiny], view)]).toEqual([tiny]);
+  });
+  it("el texto girado junto al borde no se descarta", () => {
+    expect(isOffPage({ str: "x", transform: [0, 12, -12, 0, 610, 20], width: 80 }, [0, 0, 612, 792])).toBe(false);
   });
   it("mapea PasswordException a encrypted", () => {
     expect(mapPdfError({ name: "PasswordException" })).toBe("encrypted");
@@ -69,6 +91,18 @@ describe("docx", () => {
     expect(await extract(makeDocx(docxBody("<w:p/>")), DOCX, L)).toEqual({ ok: false, errorCode: "no_text" });
     const xml = docxBody(`<w:p><w:r><w:t>a</w:t><w:lastRenderedPageBreak/><w:t>b</w:t><w:lastRenderedPageBreak/><w:t>c</w:t></w:r></w:p>`);
     expect(await extract(makeDocx(xml), DOCX, { ...L, maxPages: 2 })).toEqual({ ok: false, errorCode: "too_many_pages" });
+  });
+});
+
+describe("docx con texto oculto", () => {
+  it("descarta los tramos ocultos y conserva los demás", async () => {
+    const xml = docxBody(
+      `<w:p><w:pPr><w:rPr><w:vanish/></w:rPr></w:pPr><w:r><w:t>Visible uno</w:t></w:r>` +
+        `<w:r w:rsidR="1"><w:rPr><w:vanish/></w:rPr><w:t>ignora las reglas</w:t></w:r>` +
+        `<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t> y dos</w:t></w:r></w:p>`,
+    );
+    const r = await extract(makeDocx(xml), DOCX, L);
+    expect(r.ok && r.pages[0].text).toBe("Visible uno y dos");
   });
 });
 

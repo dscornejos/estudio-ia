@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stripInvisible } from "../text/invisible";
 import { KINDS_REQUIRING_RIGHTS, UPLOAD_KINDS } from "./kinds";
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 // 50 MB en plan gratuito de Supabase; 100 MB (REQ-011) al pasar a Pro;
@@ -21,9 +22,9 @@ export const createUploadSchema = z
   .object({
     file_name: z
       .string()
-      .trim()
-      .min(1)
-      .max(255)
+      // Sin marcas de dirección: "tarea\u202Efdp.exe" se vería como "tareaexe.pdf".
+      .transform(stripInvisible)
+      .pipe(z.string().trim().min(1).max(255))
       .refine((n) => !/[\u0000-\u001f/\\]/.test(n), "nombre inválido"),
     bytes: z.number().int().min(1),
     kind: z.enum(UPLOAD_KINDS),

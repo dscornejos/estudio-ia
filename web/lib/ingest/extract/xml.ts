@@ -19,6 +19,20 @@ export function decodeEntities(s: string): string {
   });
 }
 
+/** Quita de un DOCX los tramos con formato "texto oculto" (<w:vanish/>): la persona no los ve en Word. */
+export function dropHiddenRuns(xml: string): string {
+  return xml
+    .split("</w:r>")
+    .map((part) => {
+      const vanish = /<w:vanish(?:\s+w:val="([^"]*)")?\s*\/>/.exec(part);
+      if (!vanish || /^(0|false|off)$/.test(vanish[1] ?? "")) return part;
+      const run = Math.max(part.lastIndexOf("<w:r>"), part.lastIndexOf("<w:r "));
+      // vanish fuera del tramo (p. ej. la marca de párrafo) no oculta su texto.
+      return run >= 0 && vanish.index > run ? part.slice(0, run) + "<w:r>" : part;
+    })
+    .join("</w:r>");
+}
+
 /**
  * Recorre los tokens relevantes de un documento: `<prefix:p ...>` (párrafo), `<prefix:t>texto</prefix:t>`,
  * `<w:tab/>`, `<w:br .../>` y `<w:lastRenderedPageBreak/>`.

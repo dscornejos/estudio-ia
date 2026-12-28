@@ -1,3 +1,4 @@
+import { stripInvisible } from "../../text/invisible";
 import type { SourcePage } from "./types";
 
 /** Páginas con menos texto que esto se consideran vacías (escaneadas, portadas). */
@@ -29,10 +30,11 @@ const KIND_LABEL: Record<SourcePage["kind"], string> = {
 
 /**
  * Neutraliza etiquetas que imiten el delimitador: el material no puede cerrar su propia
- * <pagina> e inyectar texto fuera de ella (REQ-036).
+ * <pagina> ni abrir un <contexto> e inyectar texto fuera de ella (REQ-036). Antes quita los caracteres
+ * invisibles, que servirían para partir la etiqueta o esconder instrucciones.
  */
 export function neutralizeTags(text: string): string {
-  return text.replace(/<\s*(\/?)\s*pagina/gi, "‹$1pagina");
+  return stripInvisible(text).replace(/[<＜][\s\u200C\u200D]*(\/?)[\s\u200C\u200D]*(pagina|contexto)/gi, "‹$1$2");
 }
 
 export function renderPages(pages: SourcePage[], aliases: DocAliases): string {

@@ -50,6 +50,7 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
 
 /** Solo rutas internas, para no permitir redirecciones abiertas. */
 export function safeNext(next: string | null | undefined, fallback = "/cuenta"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
+  // Los navegadores borran tabuladores y saltos de línea de una URL: "/<tab>/otro.com" acaba en "//otro.com".
+  if (!next || !next.startsWith("/") || next.startsWith("//") || /[\\\u0000-\u001f]/.test(next)) return fallback;
   return next;
 }
