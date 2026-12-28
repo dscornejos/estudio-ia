@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { ItemTags, letter, ReviewedOptions, SelfGrade, SolutionSteps } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
 import { btnSecondary, card } from "@/components/study-ui";
 import { postJson, type ApiItem, type SelfScore } from "@/lib/generation/client";
+import { tutorHref } from "@/lib/tutor/client";
 
 type Props = {
   item: ApiItem;
@@ -96,6 +98,11 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
         <SolutionSteps steps={item.solution_steps.slice(0, open ? total : steps)} />
         {open && !mcq && item.back && <p className="font-medium">Respuesta: <RichText text={item.back} /></p>}
         {open && <SourceNote source={item.source} courseId={courseId} />}
+        {open && (
+          <Link href={tutorHref(courseId, item.id, { options: item.options, answer: choice })} className="self-start py-1 text-sm underline underline-offset-2">
+            Preguntar al tutor<span className="sr-only"> por el ejercicio {number}</span>
+          </Link>
+        )}
         {solved && !mcq && <SelfGrade value={self} busy={saving} about={`el ejercicio ${number}`} onGrade={(s) => void record({ self: s })} />}
         {saved !== null && saved < 1 && <p className="text-sm text-zinc-600 dark:text-zinc-400">Está en tu cuaderno de errores para que lo repitas.</p>}
         {failed && (

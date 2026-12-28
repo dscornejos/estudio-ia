@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-28T21:23:04Z }
+generated: { by: process:abm-tokens, at: 2026-12-28T22:57:02Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 1,102,552 tokens (entrada 826,914 · salida 275,638) en 12 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 12 eventos.
+- **Total:** 1,187,076 tokens (entrada 890,307 · salida 296,769) en 13 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 13 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 12 | 826,914 | 275,638 | n/d |
+| build | 13 | 890,307 | 296,769 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -29,6 +29,7 @@ generated: { by: process:abm-tokens, at: 2026-12-28T21:23:04Z }
 | SEG-2812 | 1 | 110,283 | 36,761 | n/d |
 | FU-03 | 1 | 70,596 | 23,532 | n/d |
 | FU-04 | 2 | 69,957 | 23,319 | n/d |
+| DU-07 | 1 | 63,393 | 21,131 | n/d |
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
 | FU-01 | 1 | 16,437 | 5,479 | n/d |
@@ -39,13 +40,13 @@ generated: { by: process:abm-tokens, at: 2026-12-28T21:23:04Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 12 | 826,914 | 275,638 | n/d |
+| — | 13 | 890,307 | 296,769 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 1,102,552 | 3000000 | 6000000 | ok |
+| total | 1,187,076 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -54,5 +55,6 @@ generated: { by: process:abm-tokens, at: 2026-12-28T21:23:04Z }
 | unit:FU-06 | 61,364 | 200000 | 800000 | ok |
 | unit:DU-02 | 13,080 | 200000 | 800000 | ok |
 | unit:DU-04 | 332,092 | 200000 | 800000 | soft |
+| unit:DU-07 | 84,524 | 200000 | 800000 | ok |
 | unit:SEG-2812 | 147,044 | 200000 | 800000 | ok |
 | unit:GEN-2812 | 278,320 | 200000 | 800000 | soft |
