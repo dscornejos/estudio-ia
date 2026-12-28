@@ -9,6 +9,7 @@ import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, useGeneration } from "@/components/study/generation";
 import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
+import { studyRoutine } from "@/lib/study/routine";
 
 type Plan = {
   id: string;
@@ -16,7 +17,7 @@ type Plan = {
   domain: string;
   level: string;
   methodology_id: string;
-  methods: { name?: string; techniques?: string[]; why?: string; exercise_formats?: string[] };
+  methods: { name?: string; techniques?: string[]; why?: string; exercise_formats?: string[]; topics?: string[]; focus?: string[] };
   rationale: string;
   confidence: number;
   fallback_used: boolean;
@@ -29,8 +30,17 @@ const FORMAT_LABELS: Record<string, string> = {
   problema: "problemas",
   completar_hueco: "completar huecos",
   definicion: "definiciones",
+  opcion_multiple: "opción múltiple",
+  demostracion_corta: "demostraciones cortas",
+  predecir_salida: "predecir la salida",
+  traduccion: "traducción",
+  respuesta_abierta: "respuesta abierta",
+  analisis_caso: "análisis de casos",
 };
 const formatLabel = (f: string) => FORMAT_LABELS[f] ?? f.replace(/_/g, " ");
+
+/** Minúscula inicial dentro de una frase, salvo siglas ("ECG"). */
+const lowerFirst = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s[0].toLocaleLowerCase("es") + s.slice(1) : s);
 
 /** Plan de estudio (DU-02): materia detectada, metodología recomendada y por qué; editable. */
 export function PlanView({ courseId }: { courseId: string }) {
@@ -101,7 +111,7 @@ export function PlanView({ courseId }: { courseId: string }) {
 
   const status = (
     <>
-      {gen.running && <GenerationProgress progress={gen.job?.progress ?? 0} what="tu plan de estudio" retrying={isRetrying(gen.job?.status, gen.job?.error_code)} />}
+      {gen.running && <GenerationProgress progress={gen.job?.progress ?? 0} what="tu plan de estudio" retrying={isRetrying(gen.job?.status, gen.job?.error_code)} job={gen.job} />}
       {gen.error && <Notice>{gen.error}</Notice>}
     </>
   );
@@ -131,6 +141,8 @@ export function PlanView({ courseId }: { courseId: string }) {
 
   const techniques = plan.methods.techniques ?? [];
   const formats = plan.methods.exercise_formats ?? [];
+  const topics = plan.methods.topics ?? [];
+  const focus = plan.methods.focus ?? [];
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="metodo" className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-5 dark:border-zinc-700">
@@ -153,6 +165,41 @@ export function PlanView({ courseId }: { courseId: string }) {
           </p>
         )}
       </section>
+
+      <section aria-labelledby="rutina" className="flex flex-col gap-3">
+        <h2 id="rutina" className="text-lg font-medium">Tu rutina para esta materia</h2>
+        <ol className="flex flex-col gap-2">
+          {studyRoutine(plan.domain).map((s, i) => (
+            <li key={s.title}>
+              <Link href={`/estudio/${courseId}/${s.tab}`} className="flex gap-3 rounded-lg border border-zinc-300 p-4 transition hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-violet-500 dark:border-zinc-700">
+                <span aria-hidden="true" className="font-semibold text-blue-700 dark:text-blue-300">{i + 1}</span>
+                <span className="flex flex-1 flex-col">
+                  <span className="font-medium">{s.title}</span>
+                  <span className="text-sm text-zinc-600 dark:text-zinc-400">{s.detail}</span>
+                </span>
+                <span className="whitespace-nowrap text-sm text-zinc-600 dark:text-zinc-400">{s.minutes} min</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {(topics.length > 0 || focus.length > 0) && (
+        <section aria-labelledby="temas" className="flex flex-col gap-3">
+          <h2 id="temas" className="text-lg font-medium">Lo que encontramos en tu material</h2>
+          {topics.length > 0 && (
+            <div>
+              <h3 className="text-sm font-medium">Temas, en el orden en que conviene verlos</h3>
+              <ol className="mt-1 list-decimal pl-6">
+                {topics.map((t) => <li key={t}>{t}</li>)}
+              </ol>
+            </div>
+          )}
+          {focus.length > 0 && (
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">Se suele preguntar: {focus.map(lowerFirst).join(", ")}. Tus tarjetas le dan prioridad.</p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="porque" className="flex flex-col gap-2">
         <h2 id="porque" className="text-lg font-medium">Por qué este método</h2>

@@ -41,6 +41,19 @@ async function resolveTopics(db: SupabaseClient, job: GenerationJob, names: stri
   return ids;
 }
 
+function itemRecords(job: GenerationJob, items: ItemRow[], topics: Map<string, string>, model: string) {
+  return items.map(({ topic_name, ...it }) => ({
+    ...it,
+    topic_id: it.topic_id ?? topics.get(topicKey(topic_name)) ?? null,
+    owner_id: job.owner_id,
+    course_id: job.course_id,
+    job_id: job.id,
+    model: model.slice(0, 100),
+  }));
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
 export function generationPort(db: SupabaseClient): GenerationPort {
   return {
     async loadPages(ownerId, courseId, topicId) {
@@ -95,14 +108,16 @@ export function generationPort(db: SupabaseClient): GenerationPort {
     async latestPlan(ownerId, courseId): Promise<SavedPlan | null> {
       const { data, error } = await db
         .from("study_plans")
-        .select("subject, domain, level, confidence, rationale")
+        .select("subject, domain, level, confidence, rationale, methods")
         .eq("owner_id", ownerId)
         .eq("course_id", courseId)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) throw new DbError("db");
-      return data ? { ...data, confidence: Number(data.confidence) } : null;
+      if (!data) return null;
+      const { methods, ...plan } = data as typeof data & { methods: { topics?: unknown; focus?: unknown } | null };
+      return { ...plan, confidence: Number(plan.confidence), topics: strings(methods?.topics), focus: strings(methods?.focus) };
     },
 
     async topicNames(ownerId, courseId) {
@@ -134,6 +149,8 @@ export function generationPort(db: SupabaseClient): GenerationPort {
             why: plan.methodology.why,
             flashcard_share: plan.methodology.flashcardShare,
             exercise_formats: plan.methodology.exerciseFormats,
+            topics: plan.topics ?? [],
+            focus: plan.focus ?? [],
           },
           rationale: plan.rationale.slice(0, 2000),
           confidence: Math.round(Math.min(1, Math.max(0, plan.confidence)) * 100) / 100,
@@ -160,7 +177,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       const topics = await resolveTopics(db, job, items.map((it) => it.topic_name));
       const { data, error } = await db
         .from("study_items")
-        .insert(items.map(({ topic_name, ...it }) => ({ ...it, topic_id: it.topic_id ?? topics.get(topicKey(topic_name)) ?? null, owner_id: job.owner_id, course_id: job.course_id, job_id: job.id, model: model.slice(0, 100) })))
+        .insert(itemRecords(job, items, topics, model))
         .select("id");
       if (error || !data) throw new DbError("db");
       return data.map((r) => r.id as string);
@@ -206,8 +223,54 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       return rows.map((r) => ({ front: r.body.front ?? "", back: r.body.back ?? "" })).filter((r) => r.front);
     },
 
-    async setProgress(jobId, progress) {
-      const { error } = await db.from("jobs").update({ progress, updated_at: new Date().toISOString() }).eq("id", jobId).eq("status", "en_curso");
+    async savedCards(ownerId, courseId) {
+      const rows = await all<{ body: { front?: string; back?: string }; source_upload_id: string | null; source_page: number | null; job_id: string | null }>((from, to) =>
+        db
+          .from("study_items")
+          .select("body, source_upload_id, source_page, job_id")
+          .eq("owner_id", ownerId)
+          .eq("course_id", courseId)
+          .eq("type", "flashcard")
+          .eq("in_mock", false)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      );
+      return rows.map((r) => ({ front: r.body.front ?? "", back: r.body.back ?? "", sourceId: r.source_upload_id, page: r.source_page, jobId: r.job_id }));
+    },
+
+    async appendCards(job, items, model) {
+      const topics = await resolveTopics(db, job, items.map((it) => it.topic_name));
+      const { data, error } = await db.from("study_items").insert(itemRecords(job, items, topics, model)).select("id");
+      if (error || !data) throw new DbError("db");
+      return data.length;
+    },
+
+    async isActive(jobId) {
+      const { data, error } = await db.from("jobs").select("status").eq("id", jobId).maybeSingle();
+      if (error) throw new DbError("db");
+      return data?.status === "en_curso";
+    },
+
+    async pause(job, errorCode, until) {
+      const { error } = await db
+        .from("jobs")
+        .update({
+          status: "pendiente",
+          last_error_code: errorCode,
+          locked_at: null,
+          run_after: until.toISOString(),
+          // Quedarse sin cuota no es un fallo: no gasta uno de los intentos.
+          attempts: Math.max(0, job.attempts - 1),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", job.id)
+        .eq("status", "en_curso");
+      if (error) throw new DbError("db");
+    },
+
+    async setProgress(jobId, progress, result) {
+      const { error } = await db.from("jobs").update({ progress, ...(result ? { result } : {}), updated_at: new Date().toISOString() }).eq("id", jobId).eq("status", "en_curso");
       if (error) throw new DbError("db");
     },
 
@@ -215,7 +278,8 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       const { error } = await db
         .from("jobs")
         .update({ status: "hecho", progress: 100, result_ref: resultRef, result, last_error_code: null, locked_at: null, updated_at: new Date().toISOString() })
-        .eq("id", jobId);
+        .eq("id", jobId)
+        .eq("status", "en_curso"); // si la persona lo canceló, queda cancelado
       if (error) throw new DbError("db");
     },
 
@@ -234,7 +298,8 @@ export function generationPort(db: SupabaseClient): GenerationPort {
                 updated_at: new Date().toISOString(),
               },
         )
-        .eq("id", jobId);
+        .eq("id", jobId)
+        .eq("status", "en_curso");
       if (error) throw new DbError("db");
     },
   };

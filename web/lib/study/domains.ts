@@ -8,6 +8,7 @@ export const DOMAIN_LABELS: Record<Domain, string> = {
   programacion: "Programación",
   idiomas: "Idiomas",
   derecho_humanidades: "Derecho, humanidades y ciencias sociales",
+  economia_negocios: "Economía, contabilidad y negocios",
   general: "General",
 };
 
