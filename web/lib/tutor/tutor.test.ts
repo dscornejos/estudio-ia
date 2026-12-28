@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FakeLlm } from "../llm/fake";
 import { LlmError } from "../llm/types";
-import { buildPassages, pagesToLoad, type TutorChunk } from "./passages";
-import { answerTutorMessage, type TutorContext, type TutorJob, type TutorPort } from "./run";
+import { buildPassages, pagesToLoad, prioritize, splitByPage, type TutorChunk } from "./passages";
+import { answerTutorMessage, searchTerms, type TutorContext, type TutorJob, type TutorPort } from "./run";
 import type { TutorReply } from "./types";
 
 const chunk = (id: string, page: number, content: string, over: Partial<TutorChunk> = {}): TutorChunk => ({
@@ -25,7 +25,7 @@ function setup(respond: () => unknown, over: { mode?: TutorJob["mode"]; ctx?: Pa
   const port: TutorPort = {
     loadContext: async () => ({ courseId: "k", message: "¿Cuántas cavidades tiene?", history: [], item: null, subject: "Anatomía", level: "", preferences: null, ...over.ctx }),
     search: async (_o, _c, q, c) => (out.searches.push([q, c]), found),
-    chunksForPages: async (_o, _c, refs) => (out.pinned.push(...refs), found.filter((x) => refs.some((r) => r.page === x.page_start)).map((x) => ({ ...x, score: 0 }))),
+    chunksForPages: async (_o, _c, refs) => (out.pinned.push(...refs), found.filter((x) => refs.some((r) => r.page === x.page_start)).map((x) => ({ ...x, score: 0, only_page: x.page_start }))),
     pageTexts: async () => [],
     finish: async (_j, reply) => void (out.reply = reply),
     fail: async (_j, code) => void (out.error = code),
@@ -36,15 +36,46 @@ function setup(respond: () => unknown, over: { mode?: TutorJob["mode"]; ctx?: Pa
 
 describe("buildPassages", () => {
   it("une dos trozos de la misma página y pide enteras las que comparten trozo", () => {
-    const multi = chunk("c3", 3, "x", { page_end: 4 });
+    const multi = chunk("c3", 3, "tres", { page_end: 4 });
     expect(pagesToLoad([chunk("a", 1, "x"), multi])).toEqual([{ upload_id: "u1", page: 3 }, { upload_id: "u1", page: 4 }]);
     const p = buildPassages([chunk("a", 1, "uno"), chunk("b", 1, "dos"), multi], [{ upload_id: "u1", page: 3, content: "tres" }, { upload_id: "u1", page: 4, content: " " }]);
-    expect(p.map((x) => [x.page, x.text])).toEqual([[1, "uno\n[…]\ndos"], [3, "tres"]]);
+    expect(p.map((x) => [x.page, x.text])).toEqual([[1, "uno\n[fragmentoomitido]\ndos"], [3, "tres"]]);
   });
   it("respeta el tope de texto, pero nunca deja vacío", () => {
     const p = buildPassages([chunk("a", 1, "a".repeat(50)), chunk("b", 2, "b".repeat(50)), chunk("c", 3, "c")], [], 60);
     expect(p.map((x) => x.page)).toEqual([1, 3]);
     expect(buildPassages([chunk("a", 1, "a".repeat(50))], [], 10)).toHaveLength(1);
+  });
+});
+
+describe("splitByPage y prioridad", () => {
+  const p1 = "Fin de la página uno.", p2 = "Página dos completa y corta.", p3 = "La página tres sigue con mucho más texto que no entró en el trozo.";
+  const c = chunk("m", 1, `la página uno.\n\n${p2}\n\nLa página tres`, { page_end: 3 });
+  const text = (n: number) => [p1, p2, p3][n - 1];
+  it("reparte el trozo entre sus páginas sin traer las páginas enteras", () => {
+    expect(splitByPage(c, text)).toEqual([{ page: 1, text: "la página uno." }, { page: 2, text: p2 }, { page: 3, text: "La página tres" }]);
+  });
+  it("si no encuentra dónde empieza una página, usa las páginas enteras", () => {
+    expect(splitByPage({ ...c, content: "otra cosa" }, text).map((p) => p.text)).toEqual([p1, p2, p3]);
+  });
+  it("only_page deja solo la página fijada", () => {
+    const texts = [1, 2, 3].map((n) => ({ upload_id: "u1", page: n, content: text(n) }));
+    expect(buildPassages([{ ...c, only_page: 2 }], texts).map((p) => p.page)).toEqual([2]);
+  });
+  it("al cambiar de tema, lo encontrado entra antes que las páginas ya citadas", () => {
+    const pinned = [1, 2].map((n) => chunk(`p${n}`, n, "p".repeat(3000), { score: 0, only_page: n }));
+    const found = Array.from({ length: 8 }, (_, i) => chunk(`f${i}`, 60 + i, `${i}`.repeat(3500)));
+    const pages = buildPassages(prioritize(found, pinned), []).map((p) => p.page);
+    expect(pages.slice(0, 5)).toEqual([60, 61, 62, 1, 2]);
+    expect(pages.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("searchTerms", () => {
+  it("quita las fórmulas de petición y recurre a la pregunta anterior si no queda tema", () => {
+    expect(searchTerms("Muéstrame la respuesta y explícamela.", "¿Qué pasa en la sístole?", "").query).toContain("sístole");
+    expect(searchTerms("Muéstrame la respuesta y explícamela.", "x", "").query).not.toMatch(/respuesta|muéstrame|explícamela/i);
+    expect(searchTerms("Explícame la mitral", "¿Y la sístole?", "item")).toEqual({ query: "la mitral", context: "¿Y la sístole? item" });
   });
 });
 
@@ -85,6 +116,32 @@ describe("answerTutorMessage", () => {
     expect(t.out.reply).toMatchObject({ status: "no_esta", missing: "La dosis no aparece.", blocks: [], look_at: [], followups: ["¿Qué es la mitral?"] });
   });
 
+  it("no deja pasar datos ni copias en los campos sin cita", async () => {
+    const t = setup(() => raw({ status: "no_esta", missing: "No aparece, pero son 500 mg cada 8 horas." }));
+    await t.run();
+    expect(t.out.reply!.missing).toBe("");
+    const long = Array.from({ length: 60 }, (_, i) => `palabra${i}`).join(" ");
+    const q = setup(() => raw({ blocks: [{ text: "Sí.", cites: [cite("palabra0 palabra1 palabra2 palabra3 palabra4")] }], question: long, followups: [long, "¿Qué más?"] }), { found: [chunk("c1", 1, long)] });
+    await q.run();
+    expect(q.out.reply).toMatchObject({ status: "respondida", question: "", followups: ["¿Qué más?"] });
+  });
+
+  it("no da por literal una cita que salta entre dos fragmentos de la página", async () => {
+    const t = setup(() => raw({ blocks: [{ text: "x", cites: [cite("primera elección es la penicilina en todos")] }] }), { found: [chunk("a", 1, "Su primera elección es"), chunk("b", 1, "la penicilina en todos los casos")] });
+    await t.run();
+    expect(t.out.reply!.status).toBe("sin_respaldo");
+  });
+
+  it("solo felicita en feynman si el modelo no señaló ningún hueco", async () => {
+    const ok = setup(() => raw(), { mode: "feynman" });
+    await ok.run();
+    expect(ok.out.reply!.no_gaps).toBe(true);
+    const long = Array.from({ length: 60 }, (_, i) => `palabra${i}`).join(" ");
+    const dropped = setup(() => raw({ blocks: [{ text: "Bien.", cites: [cite("palabra0 palabra1 palabra2 palabra3 palabra4")] }], gaps: [{ kind: "incorrecto", text: long, cites: [] }] }), { mode: "feynman", found: [chunk("c1", 1, long)] });
+    await dropped.run();
+    expect(dropped.out.reply).toMatchObject({ gaps: [], no_gaps: false });
+  });
+
   it("propone tarjeta solo con cita propia comprobada y nunca en modo guiado", async () => {
     const card = { front: "¿Qué separa la mitral?", back: "Aurícula y ventrículo izquierdos", cite: cite("La válvula mitral separa la aurícula izquierda", 2) };
     const a = setup(() => raw({ card }));
@@ -116,7 +173,7 @@ describe("answerTutorMessage", () => {
   });
 
   it("usa la pregunta anterior, el ítem y las páginas ya citadas como contexto", async () => {
-    const prev: TutorReply = { status: "respondida", blocks: [{ text: "Cuatro.", cites: [0] }], gaps: [], missing: "", question: "", followups: [], card: null, citations: [{ upload_id: "u1", page: 1, quote: "q", chunk_id: null }, { deleted: true }], look_at: [] };
+    const prev: TutorReply = { status: "respondida", blocks: [{ text: "Cuatro.", cites: [0] }], gaps: [], no_gaps: false, missing: "", question: "", followups: [], card: null, citations: [{ upload_id: "u1", page: 1, quote: "q", chunk_id: null }, { deleted: true }], look_at: [] };
     const t = setup(() => raw(), {
       ctx: {
         message: "¿y por qué?",
@@ -125,7 +182,7 @@ describe("answerTutorMessage", () => {
       },
     });
     await t.run();
-    expect(t.out.searches).toEqual([["¿y por qué?", "¿Cuántas cavidades? ¿Qué es la mitral? Una válvula"]]);
+    expect(t.out.searches).toEqual([["¿y por qué? ¿Cuántas cavidades? ¿Qué es la mitral? Una válvula", ""]]);
     expect(t.out.pinned).toEqual([{ upload_id: "u1", page: 2 }, { upload_id: "u1", page: 1 }]);
     const { user } = t.llm.calls[0];
     expect(user).toContain("tutor: Cuatro.");

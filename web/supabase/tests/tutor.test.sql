@@ -186,7 +186,7 @@ begin
   perform set_config('test.tm2', r.message_id::text, false);
 end $$;
 reset role;
-update public.tutor_messages set status = 'en_curso', attempts = 2, locked_at = now() - interval '21 minutes' where id = current_setting('test.tm2')::uuid;
+update public.tutor_messages set status = 'en_curso', attempts = 2, locked_at = now() - interval '4 minutes' where id = current_setting('test.tm2')::uuid;
 select count(*) from public.claim_tutor_message() \g /dev/null
 do $$ begin
   assert (select status = 'error' and error_code = 'abandonado' from public.tutor_messages where id = current_setting('test.tm2')::uuid), 'no cerró el abandonado';
@@ -197,6 +197,27 @@ do $$ begin
   assert (select status from public.tutor_messages where id = current_setting('test.tm2')::uuid) = 'pendiente', 'no reintentó';
 end $$;
 reset role;
+
+-- test_retry_respects_account_limit: reintentar no salta el tope de tres respuestas en curso.
+do $$
+declare v_o uuid := '77777777-7777-7777-7777-777777777777'; v_t uuid; v_m uuid;
+begin
+  for i in 1..3 loop
+    insert into public.tutor_threads (owner_id, course_id, title) values (v_o, current_setting('test.tc')::uuid, 'límite') returning id into v_t;
+    insert into public.tutor_messages (thread_id, owner_id, role, mode, status) values (v_t, v_o, 'tutor', 'guiar', case when i = 3 then 'error' else 'pendiente' end) returning id into v_m;
+  end loop;
+  perform set_config('test.tm3', v_m::text, false);
+end $$;
+set role authenticated;
+do $$ begin
+  begin
+    perform public.retry_tutor_message(current_setting('test.tm3')::uuid);
+    raise exception 'superó el tope con un reintento';
+  exception when sqlstate 'EI423' then null;
+  end;
+end $$;
+reset role;
+delete from public.tutor_threads where title = 'límite';
 
 -- test_upload_deleted (REQ-016): la cita desaparece de la conversación y la tarjeta ya no se puede guardar.
 update public.tutor_messages set card_item_id = null where id = current_setting('test.tm')::uuid;

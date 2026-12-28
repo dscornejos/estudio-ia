@@ -130,6 +130,9 @@ begin
   where m.id = p_message_id and m.owner_id = v_owner and m.role = 'tutor';
   if v_thread is null then raise exception 'mensaje no encontrado' using errcode = 'EI404'; end if;
   perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 7));
+  if (select count(*) from public.tutor_messages m where m.owner_id = v_owner and m.status in ('pendiente', 'en_curso')) >= 3 then
+    raise exception 'respuesta en curso' using errcode = 'EI423';
+  end if;
   update public.tutor_messages m
   set status = 'pendiente', error_code = null, attempts = 0, locked_at = null
   where m.id = p_message_id and m.status = 'error'
@@ -179,19 +182,20 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- Cola: solo el worker. Una respuesta abandonada (worker caído) se retoma una vez a los 20 min.
+-- Cola: solo el worker, que renueva locked_at cada minuto mientras responde. Si deja de hacerlo
+-- (se cayó), la respuesta se retoma una vez a los 3 min.
 -- ---------------------------------------------------------------------------
 create function public.claim_tutor_message() returns setof public.tutor_messages
 language sql security definer set search_path = '' as $$
   update public.tutor_messages
   set status = 'error', error_code = 'abandonado', locked_at = null
-  where status = 'en_curso' and attempts >= 2 and locked_at < now() - interval '20 minutes';
+  where status = 'en_curso' and attempts >= 2 and locked_at < now() - interval '3 minutes';
 
   update public.tutor_messages m
   set status = 'en_curso', attempts = m.attempts + 1, locked_at = now()
   where m.id = (
     select id from public.tutor_messages
-    where status = 'pendiente' or (status = 'en_curso' and locked_at < now() - interval '20 minutes')
+    where status = 'pendiente' or (status = 'en_curso' and locked_at < now() - interval '3 minutes')
     order by seq
     for update skip locked
     limit 1)
@@ -233,7 +237,7 @@ create trigger tutor_messages_upload_gone after delete on public.uploads
 
 -- ---------------------------------------------------------------------------
 -- Búsqueda para el tutor (solo el worker): basta con que aparezca algún término, los raros pesan más
--- (tf-idf con saturación) y se buscan por prefijo. p_context (pregunta anterior, ítem de partida)
+-- (IDF por ts_rank) y se buscan por prefijo. p_context (pregunta anterior, ítem de partida)
 -- pesa menos que p_query. Si sobran huecos, se rellenan con el inicio de cada archivo (score 0).
 -- ---------------------------------------------------------------------------
 create function public.tutor_search(p_owner uuid, p_course_id uuid, p_query text, p_context text default '', p_limit integer default 8)
@@ -249,24 +253,28 @@ language sql stable security definer set search_path = '' as $$
     where x.lexeme !~ '[''\\]'
     group by x.lexeme
     order by max(x.w) desc, char_length(x.lexeme) desc, x.lexeme
-    limit 40),
-  base as (
-    select c.id, c.upload_id, u.kind, c.chunk_index, c.page_start, c.page_end, c.content, c.fts
+    limit 20),
+  -- Sin contenido ni fts: aquí solo se necesita saber qué trozos hay.
+  base as materialized (
+    select c.id, c.upload_id, u.kind, c.chunk_index
     from public.chunks c join public.uploads u on u.id = c.upload_id
     where c.owner_id = p_owner and c.course_id = p_course_id and u.status = 'listo'),
-  hits as (
-    select b.id, t.lexeme, t.w, (
-      select sum(coalesce(cardinality(f.positions), 1)) from unnest(b.fts) f
-      where f.lexeme = t.lexeme or (char_length(t.lexeme) >= 5 and starts_with(f.lexeme, t.lexeme)))::numeric as tf
-    from terms t join base b on b.fts @@ t.q),
+  hits as materialized (
+    select c.id, t.lexeme, t.w, ts_rank(c.fts, t.q) as r
+    from terms t join public.chunks c on c.fts @@ t.q
+    where c.owner_id = p_owner and c.course_id = p_course_id),
   idf as (
     select h.lexeme, ln(1 + (select count(*) from base)::numeric / count(*)) as v from hits h group by h.lexeme),
   scored as (
-    select h.id, sum(h.w * i.v * h.tf / (h.tf + 1.2)) as score from hits h join idf i using (lexeme) group by h.id)
-  select b.id, b.upload_id, b.kind, b.page_start, b.page_end, b.content, coalesce(s.score, 0)::real
-  from base b left join scored s on s.id = b.id
-  order by coalesce(s.score, 0) desc, b.chunk_index, b.upload_id
-  limit least(greatest(coalesce(p_limit, 8), 1), 30);
+    select h.id, sum(h.w * i.v * h.r) as score from hits h join idf i using (lexeme) group by h.id),
+  best as (
+    select b.id, b.upload_id, b.kind, b.chunk_index, coalesce(s.score, 0) as score
+    from base b left join scored s on s.id = b.id
+    order by coalesce(s.score, 0) desc, b.chunk_index, b.upload_id
+    limit least(greatest(coalesce(p_limit, 8), 1), 30))
+  select b.id, b.upload_id, b.kind, c.page_start, c.page_end, c.content, b.score::real
+  from best b join public.chunks c on c.id = b.id
+  order by b.score desc, b.chunk_index, b.upload_id;
 $$;
 
 revoke all on function public.ask_tutor(uuid, uuid, uuid, text, text) from public, anon;

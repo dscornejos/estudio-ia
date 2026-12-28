@@ -31,6 +31,9 @@ Se abre desde la pestaña Tutor o desde una tarjeta, un ejercicio o una pregunta
 - **Borrar un archivo (REQ-016)** quita sus citas de las conversaciones guardadas.
 - **Material y mensajes como datos (REQ-036).** Van entre etiquetas neutralizadas; la salida se valida con esquema.
 
+- **Una respuesta no bloquea la conversación si el worker cae.** El worker renueva el mensaje cada minuto; a los 3 min sin renovarlo, otro lo retoma. Al detenerse, lo devuelve a la cola.
+- **Cambio de tema.** Los tres mejores resultados de la búsqueda van por delante de las páginas ya citadas.
+
 ## Datos
 
 `tutor_threads` (curso, ítem de partida opcional, título) y `tutor_messages` (rol, modo, texto del estudiante o respuesta en JSON, estado, código de error). RLS: solo el dueño lee y borra. Escribir pasa por `ask_tutor`, `retry_tutor_message` y `save_tutor_card`; la respuesta solo la escribe el worker. Migración `20261228210500_tutor.sql`.

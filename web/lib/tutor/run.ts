@@ -4,7 +4,7 @@
  */
 import { LlmError, type LlmClient } from "../llm/types";
 import type { StudyPreferences } from "../study/preferences";
-import { buildPassages, pagesToLoad, type PageRef, type PageText, type TutorChunk } from "./passages";
+import { buildPassages, pagesToLoad, prioritize, type PageRef, type PageText, type TutorChunk } from "./passages";
 import { buildRequest, replySchema, type FocusItem, type HistoryTurn } from "./prompt";
 import type { TutorMode, TutorReply } from "./types";
 import { replyText, verifyReply } from "./verify";
@@ -25,7 +25,7 @@ export type TutorContext = {
 export interface TutorPort {
   loadContext(job: TutorJob): Promise<TutorContext>;
   search(ownerId: string, courseId: string, query: string, context: string, limit: number): Promise<TutorChunk[]>;
-  /** Trozos que cubren esas páginas (score 0). */
+  /** Trozos que cubren esas páginas (score 0), con only_page para enviar solo la página pedida. */
   chunksForPages(ownerId: string, courseId: string, refs: PageRef[]): Promise<TutorChunk[]>;
   pageTexts(ownerId: string, refs: PageRef[]): Promise<PageText[]>;
   finish(job: TutorJob, reply: TutorReply, model: string): Promise<void>;
@@ -36,7 +36,7 @@ export interface TutorPort {
 export class TutorDbError extends Error {}
 
 const SEARCH_LIMIT = 8;
-const MAX_PINNED = 3;
+const MAX_PINNED = 2;
 
 /** Páginas que el estudiante ya tiene delante: la del ítem y las citadas en la última respuesta. */
 function pinnedPages(ctx: TutorContext): PageRef[] {
@@ -46,19 +46,32 @@ function pinnedPages(ctx: TutorContext): PageRef[] {
   return [...unique.values()].slice(0, MAX_PINNED);
 }
 
+/** Palabras con las que se pide ayuda: no dicen nada del tema y ensuciarían la búsqueda. */
+const REQUEST_WORDS =
+  /(?<!\p{L})(mu[eé]str\p{L}*|expl[ií]c\p{L}*|resp(uest|ond)\p{L}*|gu[ií][ae]\p{L}*|ay[uú]d\p{L}*|h[aá]zme|pregunt\p{L}*|d(ame|[ií]me|es)|eleg[ií]|correct[ao]s?|entiend\p{L}*|comprob\p{L}*|material|llegar|pista)(?!\p{L})/giu;
+
+/** Qué buscar: el mensaje sin fórmulas de petición; si no queda tema, la pregunta anterior o el ítem. */
+export function searchTerms(message: string, previous: string, item: string): { query: string; context: string } {
+  const clean = (s: string) => s.replace(REQUEST_WORDS, " ").replace(/\s+/g, " ").trim();
+  const [own, prev] = [clean(message), clean(previous)];
+  const hasTopic = /\p{L}{5,}|\p{Lu}{2,}/u.test(own);
+  if (hasTopic) return { query: own, context: [prev, item].filter(Boolean).join(" ") };
+  return { query: [own, /\p{L}{4,}/u.test(prev) ? prev : "", item].filter(Boolean).join(" "), context: "" };
+}
+
 export type TutorOutcome = { status: "hecho" } | { status: "error"; errorCode: string };
 
 export async function answerTutorMessage(port: TutorPort, llm: LlmClient, job: TutorJob, model: string): Promise<TutorOutcome> {
   try {
     const ctx = await port.loadContext(job);
     const previous = ctx.history.findLast((h) => h.role === "estudiante")?.content ?? "";
-    const searchContext = [previous, ctx.item ? `${ctx.item.front} ${ctx.item.back}` : ""].filter(Boolean).join(" ");
+    const { query, context } = searchTerms(ctx.message, previous, ctx.item ? `${ctx.item.front} ${ctx.item.back}` : "");
     const refs = pinnedPages(ctx);
     const [pinned, found] = await Promise.all([
       refs.length ? port.chunksForPages(job.owner_id, ctx.courseId, refs) : Promise.resolve([]),
-      port.search(job.owner_id, ctx.courseId, ctx.message, searchContext, SEARCH_LIMIT),
+      port.search(job.owner_id, ctx.courseId, query, context, SEARCH_LIMIT),
     ]);
-    const chunks = [...pinned, ...found.filter((c) => !pinned.some((p) => p.id === c.id))];
+    const chunks = prioritize(found, pinned);
     const multi = pagesToLoad(chunks);
     const pages = buildPassages(chunks, multi.length ? await port.pageTexts(job.owner_id, multi) : []);
     if (pages.length === 0) {
@@ -74,8 +87,7 @@ export async function answerTutorMessage(port: TutorPort, llm: LlmClient, job: T
     );
     const parsed = replySchema.safeParse(res.data);
     if (!parsed.success) throw new LlmError("llm_bad_output", "La respuesta del tutor no cumple el esquema.");
-    // En found están las puntuaciones reales; en pinned van a 0 y no cuentan como "páginas parecidas".
-    await port.finish(job, verifyReply(parsed.data, job.mode, pages, [...found, ...pinned]), res.usage.model || model);
+    await port.finish(job, verifyReply(parsed.data, job.mode, pages, chunks, ctx.message), res.usage.model || model);
     return { status: "hecho" };
   } catch (e) {
     const errorCode = e instanceof LlmError ? e.code : e instanceof TutorDbError ? "db_unavailable" : "tutor_failed";

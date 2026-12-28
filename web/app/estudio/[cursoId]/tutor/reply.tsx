@@ -106,7 +106,7 @@ export function Reply({ message, reply, courseId }: { message: ApiTutorMessage; 
           <Cites cites={b.cites} reply={reply} courseId={courseId} hideQuote={message.mode === "guiar"} />
         </div>
       ))}
-      {message.mode === "feynman" && reply.gaps.length === 0 && <p className="font-medium">No encontré huecos en tu explicación.</p>}
+      {reply.no_gaps && <p className="font-medium">No encontré huecos en tu explicación.</p>}
       {reply.gaps.length > 0 && (
         <ul className="flex flex-col gap-3">
           {reply.gaps.map((g, i) => (
@@ -118,7 +118,7 @@ export function Reply({ message, reply, courseId }: { message: ApiTutorMessage; 
           ))}
         </ul>
       )}
-      {reply.missing && <p className="rounded-md border border-amber-700 p-3"><span className="font-medium">No está en tu material:</span> <MathText text={reply.missing} /></p>}
+      {reply.status === "parcial" && <p className="rounded-md border border-amber-700 p-3"><span className="font-medium">No está en tu material:</span> <MathText text={reply.missing || "una parte de lo que preguntas."} /></p>}
       {reply.question && (
         <p className="rounded-lg bg-blue-50 p-3 dark:bg-blue-950/60"><span className="font-semibold">Te toca:</span> <MathText text={reply.question} /></p>
       )}

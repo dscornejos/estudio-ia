@@ -5,7 +5,7 @@ import type { TutorChunk } from "./passages";
 import type { RawCite, RawReply } from "./prompt";
 import type { StoredCitation, TutorMode, TutorReply } from "./types";
 
-export function verifyReply(raw: RawReply, mode: TutorMode, pages: SourcePage[], chunks: TutorChunk[]): TutorReply {
+export function verifyReply(raw: RawReply, mode: TutorMode, pages: SourcePage[], chunks: TutorChunk[], message: string): TutorReply {
   const index = new SourceIndex(pages);
   const citations: Exclude<StoredCitation, { deleted: true }>[] = [];
 
@@ -29,6 +29,14 @@ export function verifyReply(raw: RawReply, mode: TutorMode, pages: SourcePage[],
       .filter((b) => b.text && !index.copiesTooMuch(b.text))
       .map((b) => ({ ...b, cites: [...new Set(b.cites.map(resolve).filter((i): i is number => i !== null))] }));
 
+  // Estos campos no llevan cita: se acotan para que no cuelen datos ni copias del material (REQ-032).
+  const short = (s: string, max: number) => (s.length <= max && !index.copiesTooMuch(s) ? s : "");
+  const numbers = (s: string): string[] => s.match(/\d+/g) ?? [];
+  // missing solo dice qué falta: una cifra que el estudiante no escribió sería un dato inventado.
+  const asked = new Set(numbers(message));
+  const missing = numbers(raw.missing).every((n) => asked.has(n)) ? short(raw.missing, 200) : "";
+  const followups = raw.followups.filter((f) => short(f, 200));
+
   const absent = raw.status === "no_esta";
   const blocks = absent ? [] : check(raw.blocks);
   const gaps = absent || mode !== "feynman" ? [] : check(raw.gaps);
@@ -42,9 +50,10 @@ export function verifyReply(raw: RawReply, mode: TutorMode, pages: SourcePage[],
       status: absent ? "no_esta" : "sin_respaldo",
       blocks: [],
       gaps: [],
-      missing: absent && !index.copiesTooMuch(raw.missing) ? raw.missing : "",
+      no_gaps: false,
+      missing: absent ? missing : "",
       question: "",
-      followups: absent ? raw.followups : [],
+      followups: absent ? followups : [],
       card: null,
       citations: [],
       look_at: [...near.values()].slice(0, 3),
@@ -61,9 +70,10 @@ export function verifyReply(raw: RawReply, mode: TutorMode, pages: SourcePage[],
     status: raw.status === "parcial" ? "parcial" : "respondida",
     blocks,
     gaps,
-    missing: raw.status === "parcial" ? raw.missing : "",
-    question: raw.question,
-    followups: raw.followups,
+    no_gaps: mode === "feynman" && raw.status === "respondida" && raw.gaps.length === 0,
+    missing: raw.status === "parcial" ? missing : "",
+    question: short(raw.question, 400),
+    followups,
     card,
     citations,
     look_at: [],

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MathText } from "@/components/math-text";
 import { btnPrimary, btnSecondary, card as cardBox, ListSkeleton } from "@/components/study-ui";
-import { apiJson } from "@/lib/generation/client";
+import { api, ApiError } from "@/components/material/api";
 import { tutorErrorMessage, type ApiTutorItem, type ApiTutorMessage, type ApiTutorSummary, type ApiTutorThread } from "@/lib/tutor/client";
 import { MAX_MESSAGE_CHARS, type TutorMode } from "@/lib/tutor/types";
 import { Reply } from "./reply";
@@ -57,7 +57,7 @@ function Waiting() {
   );
 }
 
-export function TutorChat({ courseId, focus: initialFocus, initialThread }: { courseId: string; focus: FocusItem | null; initialThread: string | null }) {
+export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread }: { courseId: string; canAsk: boolean; focus: FocusItem | null; initialThread: string | null }) {
   const [threadId, setThreadId] = useState(initialThread);
   const [focus, setFocus] = useState(initialFocus);
   const [messages, setMessages] = useState<ApiTutorMessage[]>([]);
@@ -67,7 +67,9 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [offline, setOffline] = useState(false);
+  const [pollProblem, setPollProblem] = useState<"red" | "auth" | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastRef = useRef<HTMLLIElement>(null);
@@ -78,11 +80,11 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
   const waiting = isPending(last);
 
   const loadThreads = useCallback(() => {
-    apiJson<{ threads: ApiTutorSummary[] }>(`/api/courses/${courseId}/tutor`).then((r) => setThreads(r.threads)).catch(() => undefined);
+    api<{ threads: ApiTutorSummary[] }>(`/api/courses/${courseId}/tutor`).then((r) => setThreads(r.threads)).catch(() => undefined);
   }, [courseId]);
 
   const load = useCallback(async (id: string) => {
-    const t = await apiJson<ApiTutorThread>(`/api/tutor/${id}`);
+    const t = await api<ApiTutorThread>(`/api/tutor/${id}`);
     if (visible.current === id) {
       setMessages(t.messages);
       // La opción elegida solo se conoce al llegar desde la pregunta: se conserva si es la misma.
@@ -103,38 +105,71 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
     loadThreads();
   }, [loadThreads]);
 
+  /** Trae la conversación visible. Si mientras tanto se abrió otra, no toca nada. */
+  const fetchVisible = useCallback(
+    async (id: string) => {
+      const mine = () => visible.current === id;
+      try {
+        const t = await load(id);
+        if (mine()) {
+          setMode(t.messages[t.messages.length - 1]?.mode ?? "explicar");
+          setLoadFailed(false);
+          setLoading(false);
+        }
+      } catch (e) {
+        if (!mine()) return;
+        setLoading(false);
+        if (e instanceof ApiError && e.status === 404) {
+          show(null);
+          setError("Esa conversación ya no existe.");
+        } else {
+          setLoadFailed(true);
+        }
+      }
+    },
+    [load, show],
+  );
+
   useEffect(() => {
-    if (!initialThread) return;
-    load(initialThread)
-      .then((t) => setMode(t.messages[t.messages.length - 1]?.mode ?? "explicar"))
-      .catch((e: unknown) => {
-        if (visible.current !== initialThread) return;
-        show(null);
-        setError(e instanceof Error ? e.message : "No se pudo cargar la conversación.");
-      })
-      .finally(() => setLoading(false));
-  }, [initialThread, load, show]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (initialThread) void fetchVisible(initialThread);
+  }, [initialThread, fetchVisible]);
 
   // Mientras el tutor responde se vuelve a pedir la conversación; un corte de red no detiene la espera.
   useEffect(() => {
     if (!waiting || !threadId) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
+    let wait = 2500;
     const tick = async () => {
       try {
         await load(threadId);
-        if (!stop) setOffline(false);
-      } catch {
-        if (!stop) setOffline(true);
+        wait = 2500;
+        if (!stop) setPollProblem(null);
+      } catch (e) {
+        if (stop) return;
+        if (e instanceof ApiError && e.status === 404) {
+          show(null);
+          setMessages([]);
+          setError("Esa conversación ya no existe.");
+          loadThreads();
+          return;
+        }
+        if (e instanceof ApiError && e.status === 401) {
+          setPollProblem("auth");
+          return;
+        }
+        setPollProblem("red");
+        wait = Math.min(30_000, wait * 2);
       }
-      if (!stop) timer = setTimeout(tick, 2500);
+      if (!stop) timer = setTimeout(tick, wait);
     };
     timer = setTimeout(tick, 2500);
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [waiting, threadId, load]);
+  }, [waiting, threadId, load, loadThreads, show]);
 
   const lastId = last?.id;
   useEffect(() => {
@@ -143,7 +178,7 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
 
   async function send(sendMode: TutorMode, value: string) {
     const clean = value.trim();
-    if (!clean || sending || waiting) return;
+    if (!canAsk || !clean || sending || waiting || loading) return;
     setSending(true);
     setError("");
     try {
@@ -152,7 +187,7 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
         text: clean,
         ...(threadId ? { thread_id: threadId } : focus ? { item_id: focus.id } : {}),
       });
-      const r = await apiJson<{ thread_id: string; message_id: string }>(url, init);
+      const r = await api<{ thread_id: string; message_id: string }>(url, init);
       const now = new Date().toISOString();
       const base = { mode: sendMode, error_code: null, card_saved: false, created_at: now, reply: null };
       // Se pinta al momento; el sondeo trae después los mensajes reales.
@@ -168,50 +203,53 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
         loadThreads();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo enviar.");
+      if (e instanceof ApiError && e.status > 0) {
+        setError(e.message);
+      } else {
+        // Pudo llegar al servidor antes del corte: se comprueba para no gastar otra petición.
+        setError("Se cortó la conexión. Antes de reenviar, mira si tu mensaje ya aparece en la conversación o en la lista.");
+        loadThreads();
+      }
+      if (threadId) void load(threadId).catch(() => undefined);
     } finally {
       setSending(false);
     }
   }
 
   async function retry(id: string) {
-    if (!threadId) return;
+    if (!threadId || retrying) return;
+    setRetrying(true);
     setError("");
     try {
       const { url, init } = post(`/api/tutor/messages/${id}/retry`);
-      await apiJson(url, init);
+      await api(url, init);
       setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, status: "pendiente", error_code: null } : m)));
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo reintentar.");
+      void load(threadId).catch(() => undefined);
+    } finally {
+      setRetrying(false);
     }
   }
 
-  async function open(id: string | null) {
+  function open(id: string | null) {
     show(id);
     setMessages([]);
     setFocus(null);
     setError("");
-    if (!id) {
-      inputRef.current?.focus();
-      return;
-    }
-    setLoading(true);
-    try {
-      const t = await load(id);
-      if (visible.current === id) setMode(t.messages[t.messages.length - 1]?.mode ?? "explicar");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar la conversación.");
-    } finally {
-      setLoading(false);
-    }
+    setLoadFailed(false);
+    setPollProblem(null);
+    setLoading(id !== null);
+    if (id) void fetchVisible(id);
+    else inputRef.current?.focus();
   }
 
   async function remove() {
-    if (!threadId) return;
+    if (!threadId || sending) return;
     try {
       const res = await fetch(`/api/tutor/${threadId}`, { method: "DELETE" });
       if (!res.ok && res.status !== 404) throw new Error();
-      void open(null);
+      open(null);
       loadThreads();
     } catch {
       setError("No se pudo borrar la conversación. Inténtalo de nuevo.");
@@ -248,7 +286,7 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
             <select
               value={threadId ?? ""}
               disabled={sending}
-              onChange={(e) => void open(e.target.value || null)}
+              onChange={(e) => open(e.target.value || null)}
               className="min-w-0 max-w-64 truncate rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900"
             >
               <option value="">Nueva</option>
@@ -279,6 +317,11 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
 
       {loading ? (
         <ListSkeleton label="Cargando la conversación…" rows={2} />
+      ) : loadFailed && threadId ? (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert">No se pudo cargar la conversación.</p>
+          <button type="button" className={btnSecondary} onClick={() => open(threadId)}>Volver a intentar</button>
+        </div>
       ) : messages.length === 0 ? (
         <div className="flex flex-col gap-3">
           <p className="text-zinc-600 dark:text-zinc-400">Pregunta sobre este curso. El tutor responde solo con tu material, te da la página y te avisa si algo no está.</p>
@@ -300,7 +343,7 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
               ) : m.status === "error" ? (
                 <div className="flex flex-col items-start gap-3 rounded-xl border border-red-300 p-4 dark:border-red-800">
                   <p role="alert">{tutorErrorMessage(m.error_code)}</p>
-                  {i === messages.length - 1 && <button type="button" className={btnSecondary} onClick={() => void retry(m.id)}>Reintentar</button>}
+                  {i === messages.length - 1 && <button type="button" className={btnSecondary} disabled={retrying || !canAsk} onClick={() => void retry(m.id)}>{retrying ? "Reintentando…" : "Reintentar"}</button>}
                 </div>
               ) : (
                 m.reply && <Reply message={m} reply={m.reply} courseId={courseId} />
@@ -311,9 +354,10 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
       )}
 
       <p role="status" className="sr-only">{waiting ? "El tutor está respondiendo." : last?.role === "tutor" && last.status === "hecho" ? "El tutor respondió." : ""}</p>
-      {offline && waiting && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">Sin conexión con el servidor. Seguimos intentándolo.</p>}
+      {waiting && pollProblem === "red" && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">Sin conexión con el servidor. Seguimos intentándolo.</p>}
+      {waiting && pollProblem === "auth" && <p role="alert" className="text-sm text-red-800 dark:text-red-300">Tu sesión caducó. Inicia sesión de nuevo; la respuesta te esperará en esta conversación.</p>}
 
-      {!waiting && !loading && last?.mode === "guiar" && last.status === "hecho" && (
+      {!waiting && !loading && last?.mode === "guiar" && last.reply && last.reply.blocks.length > 0 && canAsk && (
         <button type="button" className={`${btnSecondary} self-start`} disabled={sending} onClick={() => void send("explicar", "Muéstrame la respuesta y explícamela.")}>
           Muéstrame la respuesta
         </button>
@@ -356,8 +400,8 @@ export function TutorChat({ courseId, focus: initialFocus, initialThread }: { co
         />
         {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={btnPrimary} disabled={sending || waiting || loading || !text.trim()}>{sending ? "Enviando…" : waiting ? "Respondiendo…" : "Enviar"}</button>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Cada mensaje usa una petición a la IA.</p>
+          <button type="submit" className={btnPrimary} disabled={!canAsk || sending || waiting || loading || loadFailed || !text.trim()}>{sending ? "Enviando…" : waiting ? "Respondiendo…" : "Enviar"}</button>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>
         </div>
       </form>
     </div>

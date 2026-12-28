@@ -81,8 +81,8 @@ export function tutorPort(db: SupabaseClient): TutorPort {
 
     async chunksForPages(ownerId, courseId, refs) {
       const lists = await Promise.all(
-        refs.map(async (r) =>
-          must(
+        refs.map(async (r) => {
+          const rows = must(
             await db
               .from("chunks")
               .select("id, upload_id, page_start, page_end, content, uploads!inner(kind, status)")
@@ -94,11 +94,11 @@ export function tutorPort(db: SupabaseClient): TutorPort {
               .gte("page_end", r.page)
               .order("chunk_index")
               .limit(2),
-          ),
-        ),
+          ) as unknown as ChunkDb[];
+          return rows.map(({ uploads, ...c }) => ({ ...c, kind: toCoreKind(uploads.kind as UploadKind), score: 0, only_page: r.page }));
+        }),
       );
-      const unique = new Map((lists.flat() as unknown as ChunkDb[]).map((c) => [c.id, c]));
-      return [...unique.values()].map(({ uploads, ...c }) => ({ ...c, kind: toCoreKind(uploads.kind as UploadKind), score: 0 }));
+      return lists.flat();
     },
 
     async pageTexts(ownerId, refs) {

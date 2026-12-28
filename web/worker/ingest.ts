@@ -88,6 +88,8 @@ async function main() {
   }
   await tutor;
   log("info", { event: "worker_stopped" });
+  // Puede quedar abierta la llamada al modelo de una respuesta del tutor ya devuelta a la cola.
+  process.exit(0);
 }
 
 void main();

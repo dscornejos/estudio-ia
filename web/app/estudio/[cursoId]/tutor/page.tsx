@@ -19,11 +19,13 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
   const itemId = one(q.item);
   const threadId = one(q.hilo);
   const sb = await sessionOrRedirect();
-  const [ready, item] = await Promise.all([
+  const [ready, threads, item] = await Promise.all([
     sb.from("uploads").select("id", { count: "exact", head: true }).eq("course_id", cursoId).eq("status", "listo"),
+    sb.from("tutor_threads").select("id", { count: "exact", head: true }).eq("course_id", cursoId),
     isUuid(itemId) ? sb.from("study_items").select("id, type, body").eq("id", itemId).eq("course_id", cursoId).maybeSingle() : null,
   ]);
-  if (!ready.error && !ready.count) {
+  const noMaterial = !ready.error && !ready.count;
+  if (noMaterial && !threads.count) {
     return (
       <EmptyState title="El tutor necesita tu material" action={<Link href={`/estudio/${cursoId}/material`} className={btnSecondary}>Subir material</Link>}>
         Responde solo con lo que subas a este curso y te dice en qué página está.
@@ -37,7 +39,7 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
     const chosen = /^\d$/.test(one(q.opcion)) ? (options[Number(one(q.opcion))] ?? null) : null;
     focus = { id: item.data.id, type: item.data.type, front: body.front ?? "", chosen: chosen === null ? null : { text: chosen, right: chosen === body.back } };
   }
-  return <TutorChat key={`${itemId}-${threadId}`} courseId={cursoId} focus={focus} initialThread={isUuid(threadId) ? threadId : null} />;
+  return <TutorChat key={`${itemId}-${threadId}`} courseId={cursoId} canAsk={!noMaterial} focus={focus} initialThread={isUuid(threadId) ? threadId : null} />;
 }
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/tutor">) {

@@ -37,7 +37,7 @@ const RULES =
   "- Cada elemento de 'blocks' y 'gaps' lleva en 'cites' al menos una cita: 'doc' y 'page' (atributos de la <pagina>) y 'quote', una frase de " +
   "5 a 25 palabras copiada literalmente de esa página que respalde ese párrafo. No copies más de 50 palabras seguidas en ningún campo.\n" +
   "- 'status': 'respondida' si el material alcanza; 'parcial' si solo cubre una parte; 'no_esta' si no lo cubre (entonces 'blocks' y 'gaps' vacíos).\n" +
-  "- 'missing': con 'parcial' o 'no_esta', qué no aparece en el material, en una frase; si no, ''.\n" +
+  "- 'missing': con 'parcial' o 'no_esta', nombra qué tema no aparece en el material, en una frase corta y sin dar el dato que falta; si no, ''.\n" +
   "- 'followups': hasta 3 preguntas cortas, escritas como las haría el estudiante, que el material sí responda.\n" +
   "- 'card': una flashcard con la idea clave de tu respuesta ('front' pregunta, 'back' respuesta breve, 'cite' su cita), o null.\n" +
   "- Fórmulas en LaTeX entre $...$. Sin Markdown.\n";

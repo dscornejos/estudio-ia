@@ -25,6 +25,8 @@ export type TutorReply = {
   blocks: ReplyBlock[];
   /** Solo en feynman: huecos de la explicación del estudiante. */
   gaps: (ReplyBlock & { kind: GapKind })[];
+  /** Solo en feynman: el modelo revisó la explicación entera y no señaló ningún hueco. */
+  no_gaps: boolean;
   /** Qué parte de la pregunta no está en el material; "" si está todo. */
   missing: string;
   /** Pregunta del tutor para el estudiante; "" si no hay. */
