@@ -18,7 +18,7 @@ import { createClient } from "@supabase/supabase-js";
 const REF = process.env.NUBE_SUPABASE_REF ?? "ubfdtgijykjqeldgpqfq";
 const PROJECT = process.env.NUBE_VERCEL_PROJECT ?? "estudiora";
 const SCOPE = process.env.NUBE_VERCEL_SCOPE ?? "dscornejos-7547";
-const SITE = process.env.NUBE_SITE_URL ?? "https://estudiora.vercel.app";
+const SITE = process.env.NUBE_SITE_URL ?? "https://estudiora-kappa.vercel.app";
 const CLOUD_URL = `https://${REF}.supabase.co`;
 const BUCKET = "material";
 /** No se copian: la auditoría y los intentos de entrada son de cada base; lo demás es interno. */
@@ -264,6 +264,7 @@ function vercelSecrets(env, key) {
   };
   put("SUPABASE_SECRET_KEY", key);
   put("GEMINI_API_KEY", env.GEMINI_API_KEY);
+  for (const k of ["LLM_GENERATION_MODEL", "LLM_PLANNING_MODEL"]) if (env[k]) put(k, env[k]);
   put("LOGIN_THROTTLE_SECRET", randomBytes(32).toString("hex"), true);
   put("CRON_SECRET", randomBytes(32).toString("hex"), true);
 }
