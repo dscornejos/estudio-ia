@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { studyPreferences } from "@/lib/study/queries";
 import { EmailsConsentForm, ProfileForm } from "./account-forms";
 import { PreferencesForm } from "./preferences-form";
+import { ThemeChoice } from "./theme-choice";
 
 export const metadata: Metadata = { title: "Mi cuenta · Estudiora" };
 
@@ -40,6 +41,10 @@ async function Account() {
         <h2 id="preferencias" className="scroll-mt-6 text-lg font-medium">Cómo prefieres estudiar</h2>
         <p className="text-zinc-700 dark:text-zinc-300">La IA las tiene en cuenta en lo que generes desde ahora. Lo que ya tienes no cambia.</p>
         <PreferencesForm prefs={prefs} />
+      </section>
+      <section aria-labelledby="apariencia" className="flex flex-col gap-3">
+        <h2 id="apariencia" className="text-lg font-medium">Apariencia</h2>
+        <ThemeChoice />
       </section>
       <section aria-labelledby="correos" className="flex flex-col gap-3">
         <h2 id="correos" className="text-lg font-medium">Correos opcionales</h2>

@@ -183,3 +183,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Pendiente P-051: el nivel gratuito de Gemini puede usar los datos enviados, así que solo sirve para desarrollo con material propio.
 - Verificado: pruebas unitarias con un cliente simulado (pedido, reintentos, errores, rechazos), typecheck, lint y build.
 - No verificado: llamada real a Gemini, porque no hay clave en el entorno. La prueba se hará en la laptop de Diego.
+
+## 2026-12-28 — Interfaz más cómoda y móvil
+
+- Inicio con "Qué toca hoy" (un botón), meta diaria, racha y primeros pasos.
+- Repaso: gestos en pantallas táctiles, atajos visibles y modo concentración con temporizador.
+- App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
+- Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.
