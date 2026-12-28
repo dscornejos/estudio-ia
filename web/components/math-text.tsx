@@ -4,15 +4,20 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { useMemo } from "react";
 
-/** Texto con LaTeX entre $...$ (en línea) o $$...$$ (en bloque). Lo demás se muestra como texto plano. */
-const PART = /(\$\$[^$]+\$\$|\$[^$\n]+\$)/g;
+/**
+ * Texto con LaTeX entre $...$ o \\(...\\) (en línea) y $$...$$ o \\[...\\] (en bloque). Lo demás se muestra
+ * como texto plano. Un $ pegado a un espacio o a una cifra por fuera es dinero, no una fórmula.
+ */
+const PART = /(\$\$[^$]+\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)(?:[^$\n]*[^$\s])\$(?!\d))/g;
 
 export function splitMath(text: string): { math: boolean; display: boolean; value: string }[] {
   return text
     .split(PART)
     .filter((p) => p !== "")
     .map((p) =>
-      p.startsWith("$$") && p.endsWith("$$") && p.length > 4
+      /^\\[[(][\s\S]+\\[\])]$/.test(p)
+        ? { math: true, display: p[1] === "[", value: p.slice(2, -2) }
+        : p.startsWith("$$") && p.endsWith("$$") && p.length > 4
         ? { math: true, display: true, value: p.slice(2, -2) }
         : p.startsWith("$") && p.endsWith("$") && p.length > 2
           ? { math: true, display: false, value: p.slice(1, -1) }

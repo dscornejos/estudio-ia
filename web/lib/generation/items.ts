@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Columnas públicas de un ítem. La cita incluye archivo y página para enlazar al texto. */
 export const ITEM_COLUMNS =
@@ -11,7 +12,7 @@ type ItemDb = {
   type: string;
   format: string;
   origin: string;
-  body: { front?: string; back?: string; options?: string[]; solution_steps?: string[] };
+  body: { front?: string; back?: string; options?: string[]; solution_steps?: string[]; option_notes?: string[]; difficulty?: number };
   source_chunk_id: string | null;
   source_upload_id: string | null;
   source_page: number | null;
@@ -34,6 +35,9 @@ export function itemJson(r: ItemDb, fileNames: Map<string, string>, opts: { hide
     back: opts.hideAnswer ? null : (r.body.back ?? ""),
     options: r.body.options ?? [],
     solution_steps: opts.hideAnswer ? [] : (r.body.solution_steps ?? []),
+    /** Práctica: nota por opción (mismo orden que options) y dificultad 1-3; ausentes en ítems antiguos. */
+    option_notes: opts.hideAnswer ? [] : (r.body.option_notes ?? []),
+    difficulty: r.body.difficulty ?? null,
     // En un simulacro sin entregar la cita revelaría la respuesta: se oculta entera.
     source: opts.hideAnswer
       ? null
@@ -48,6 +52,20 @@ export function itemJson(r: ItemDb, fileNames: Map<string, string>, opts: { hide
         },
     blocked: r.blocked,
     created_at: r.created_at,
+  };
+}
+
+/** Nombres de los archivos y temas que citan estos ítems (RLS: solo los propios). */
+export async function itemNames(sb: SupabaseClient, rows: ItemDb[]): Promise<{ files: Map<string, string>; topics: Map<string, string> }> {
+  const uploadIds = [...new Set(rows.map((r) => r.source_upload_id).filter((v): v is string => !!v))];
+  const topicIds = [...new Set(rows.map((r) => r.topic_id).filter((v): v is string => !!v))];
+  const [ups, tops] = await Promise.all([
+    uploadIds.length ? sb.from("uploads").select("id, file_name").in("id", uploadIds) : null,
+    topicIds.length ? sb.from("topics").select("id, name").in("id", topicIds) : null,
+  ]);
+  return {
+    files: new Map((ups?.data ?? []).map((u) => [u.id as string, u.file_name as string])),
+    topics: new Map((tops?.data ?? []).map((t) => [t.id as string, t.name as string])),
   };
 }
 

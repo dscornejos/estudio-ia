@@ -1,16 +1,14 @@
 /**
- * Núcleo de estudio: clasificar materia -> elegir metodología -> generar flashcards,
- * ejercicios y simulacros por bloques de páginas, con cita verificada.
+ * Núcleo de estudio: clasificar materia -> elegir metodología -> generar ítems por bloques de
+ * páginas, con cita verificada. Los ejercicios y simulacros viven en practice.ts.
  * No toca la base: recibe SourcePage[] y devuelve ítems listos para validar y guardar.
  */
 import { LlmError, type JsonRequest, type LlmClient } from "@/lib/llm/types";
 import { dedupeItems } from "./dedupe";
 import { preferencePrompt, type StudyPreferences } from "../preferences";
 import { chooseMethodology, type Domain, type Methodology } from "./methodology";
-import { chunkPages, classificationSample, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
+import { chunkPages, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
 import {
-  blueprintJsonSchema,
-  blueprintSchema,
   classifyJsonSchema,
   classifySchema,
   itemsJsonSchema,
@@ -71,7 +69,7 @@ export class StudyInputError extends Error {
   }
 }
 
-function assertHasText(pages: SourcePage[]) {
+export function assertHasText(pages: SourcePage[]) {
   if (pages.length === 0 || pages.every(isEmptyPage)) {
     throw new StudyInputError("no_text", "El material no tiene texto extraíble (¿es escaneado?).");
   }
@@ -229,19 +227,20 @@ async function mapPool<T, R>(xs: T[], limit: number, fn: (x: T, i: number) => Pr
 }
 
 /** Intercala resultados de cada bloque para que el recorte final cubra todo el material. */
-function roundRobin<T>(lists: T[][]): T[] {
+export function roundRobin<T>(lists: T[][]): T[] {
   const out: T[] = [];
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i]);
   return out;
 }
 
-type ChunkJob = { pages: SourcePage[]; cards: number; exercises: number };
+export type ChunkJob = { pages: SourcePage[]; cards: number; exercises: number };
 
-async function runChunks(
+export async function runChunks<J extends { pages: SourcePage[] }>(
   llm: LlmClient,
   pages: SourcePage[],
-  jobs: ChunkJob[],
-  build: (job: ChunkJob, body: string) => Omit<JsonRequest, "schema">,
+  jobs: J[],
+  /** schema: el de ítems, salvo que el llamador use uno más amplio (práctica). */
+  build: (job: J, body: string) => Omit<JsonRequest, "schema"> & { schema?: JsonRequest["schema"] },
   concurrency: number,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ perChunk: RawItem[][]; failed: string[] }> {
@@ -258,7 +257,7 @@ async function runChunks(
   };
   const perChunk = await mapPool(jobs, concurrency, async (job) => {
     try {
-      const res = await llm.completeJson({ ...build(job, renderPages(job.pages, aliases)), schema: itemsJsonSchema });
+      const res = await llm.completeJson({ schema: itemsJsonSchema, ...build(job, renderPages(job.pages, aliases)) });
       const raw = toRaw(res.data);
       tick();
       return raw;
@@ -288,7 +287,7 @@ function planJobs(pages: SourcePage[], mode: GenerateMode, count: number, m: Met
   return { jobs, skipped };
 }
 
-function stats(pages: SourcePage[], processed: number, skipped: number, failed: string[]): GenerationStats {
+export function stats(pages: SourcePage[], processed: number, skipped: number, failed: string[]): GenerationStats {
   return {
     pages: pages.length,
     pages_without_text: pages.filter(isEmptyPage).map((p) => ({ source_id: p.sourceId, page: p.page })),
@@ -299,7 +298,7 @@ function stats(pages: SourcePage[], processed: number, skipped: number, failed: 
   };
 }
 
-function checkCount(count: number, max: number) {
+export function checkCount(count: number, max: number) {
   if (!Number.isInteger(count) || count < 1 || count > max) {
     throw new StudyInputError("bad_count", `La cantidad debe estar entre 1 y ${max}.`);
   }
@@ -336,133 +335,4 @@ export async function generateItems(
   const { ok, discarded } = verifyItems(roundRobin(perChunk).filter((r) => wanted(r.type)), new SourceIndex(pages));
   const { kept, removed } = dedupeItems(ok, opts.existing);
   return { items: kept.slice(0, opts.count), discarded, stats: { ...stats(pages, jobs.length, skipped, failed), duplicates_removed: removed } };
-}
-
-// ---------------------------------------------------------------------------
-// Simulacros
-// ---------------------------------------------------------------------------
-
-export type MockBlueprint = {
-  question_count: number;
-  question_types: ("mcq" | "open" | "exercise")[];
-  time_limit_min: number;
-  topics: string[];
-  style_notes: string;
-  /** past_exam: inferido de exámenes pasados; default: sin examen pasado, formato por metodología. */
-  based_on: "past_exam" | "default";
-};
-
-export type MockResult = GenerationResult & { blueprint: MockBlueprint; warnings: string[] };
-
-export type MockOptions = {
-  questionCount?: number;
-  timeLimitMin?: number;
-  maxChunks?: number;
-  concurrency?: number;
-  onProgress?: (done: number, total: number) => void;
-};
-
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-
-function defaultBlueprint(m: Methodology): MockBlueprint {
-  const types: MockBlueprint["question_types"] = m.exerciseFormats.some((f) => /problema|demostracion|predecir/.test(f))
-    ? ["exercise", "mcq"]
-    : m.exerciseFormats.some((f) => /abierta|analisis/.test(f))
-      ? ["open", "mcq"]
-      : ["mcq"];
-  return { question_count: 20, question_types: types, time_limit_min: 40, topics: [], style_notes: "", based_on: "default" };
-}
-
-/**
- * Simulacro: si hay exámenes pasados, primero infiere su formato (número y tipo de preguntas,
- * tiempo, temas) y luego genera preguntas con ese formato a partir de todo el material.
- * Sin exámenes pasados usa un formato por metodología y lo avisa en warnings.
- */
-export async function generateMock(
-  llm: LlmClient,
-  pages: SourcePage[],
-  plan: StudyPlan,
-  opts: MockOptions = {},
-): Promise<MockResult> {
-  assertHasText(pages);
-  const warnings: string[] = [];
-  const exams = pages.filter((p) => p.kind === "past_exam" && !isEmptyPage(p));
-
-  let blueprint: MockBlueprint | undefined;
-  if (exams.length) {
-    blueprint = await inferBlueprint(llm, exams);
-    if (!blueprint) warnings.push("formato_examen_no_inferido");
-  } else {
-    warnings.push("sin_examen_pasado");
-  }
-  blueprint ??= defaultBlueprint(plan.methodology);
-  if (opts.questionCount !== undefined) checkCount(opts.questionCount, LIMITS.mockQuestions);
-  blueprint.question_count = clamp(opts.questionCount ?? blueprint.question_count, 1, LIMITS.mockQuestions);
-  blueprint.time_limit_min = clamp(opts.timeLimitMin ?? blueprint.time_limit_min, 5, 300);
-
-  const { jobs, skipped } = planJobs(
-    pages,
-    "exercises",
-    blueprint.question_count,
-    plan.methodology,
-    opts.maxChunks ?? LIMITS.maxChunks,
-  );
-  const style =
-    `Son preguntas de simulacro de examen. Tipos permitidos: ${blueprint.question_types.join(", ")} (nada de flashcards). ` +
-    "Imita los temas y el estilo descritos en <contexto> si los hay. " +
-    "Prioriza preguntas de exámenes pasados (origin='extraido') cuando existan.\n";
-  const context = {
-    temas_del_examen: dataField(blueprint.topics.join("; "), 600),
-    estilo_del_examen: dataField(blueprint.style_notes, 300),
-  };
-  const bp = blueprint;
-  const { perChunk, failed } = await runChunks(
-    llm,
-    pages,
-    jobs,
-    (job, body) => ({
-      purpose: "mock",
-      role: "generation",
-      system: GUARD,
-      user: generationPrompt(plan, body, 0, job.exercises, style, context),
-      effort: "medium",
-    }),
-    opts.concurrency ?? 3,
-    opts.onProgress,
-  );
-  if (failed.length === jobs.length) throw new LlmError("llm_bad_output", "Ningún bloque produjo una salida válida.");
-
-  const allowed = new Set<string>(bp.question_types);
-  const { ok, discarded } = verifyItems(
-    roundRobin(perChunk).filter((r) => allowed.has(r.type)),
-    new SourceIndex(pages),
-  );
-  const { kept, removed } = dedupeItems(ok);
-  const items = kept.slice(0, bp.question_count);
-  if (items.length < bp.question_count) warnings.push("menos_preguntas_de_las_pedidas");
-  return { blueprint: bp, warnings, items, discarded, stats: { ...stats(pages, jobs.length, skipped, failed), duplicates_removed: removed } };
-}
-
-/** Infiere el formato de los exámenes pasados. Si la salida no sirve, devuelve undefined (se usa el default). */
-async function inferBlueprint(llm: LlmClient, exams: SourcePage[]): Promise<MockBlueprint | undefined> {
-  const sample = classificationSample(exams, 24_000);
-  try {
-    const res = await llm.completeJson({
-      purpose: "mock",
-      role: "planning",
-      system: GUARD,
-      user:
-        "Estas páginas son exámenes pasados. Describe su formato: número de preguntas, tipos (mcq, open, exercise), " +
-        "tiempo en minutos (estímalo si no figura), temas evaluados y estilo de redacción.\n\n" +
-        renderPages(sample, docAliases(sample)),
-      schema: blueprintJsonSchema,
-      effort: "low",
-      maxTokens: 4000,
-    });
-    const parsed = blueprintSchema.safeParse(res.data);
-    return parsed.success ? { ...parsed.data, based_on: "past_exam" } : undefined;
-  } catch (e) {
-    if (e instanceof LlmError && !FATAL.has(e.code)) return undefined;
-    throw e;
-  }
 }

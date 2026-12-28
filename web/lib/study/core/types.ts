@@ -41,6 +41,10 @@ export type StudyItem = {
   solution_steps: string[];
   /** Tema corto propuesto por el modelo, ya saneado; "" o ausente si no hay. */
   topic?: string;
+  /** Práctica: por qué cada opción es correcta o no, en el orden de options. */
+  option_notes?: string[];
+  /** Práctica: 1 fácil, 2 media, 3 difícil. */
+  difficulty?: number;
   source: ItemSource;
 };
 

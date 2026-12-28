@@ -106,6 +106,19 @@ describe("verifyItems", () => {
     expect(discarded.map((d) => d.reason)).toEqual(["opciones_invalidas"]);
   });
 
+  it("en las fórmulas el signo cuenta: $1$ y $-1$ son opciones distintas", () => {
+    const m = { ...base, type: "mcq" as const, doc: "d2", page: 12, quote: "mide su razón de cambio instantánea" };
+    const { ok, discarded } = verifyItems(
+      [
+        { ...m, options: ["$1$", "$-1$", "$x+1$", "$x-1$"], back: "$-1$" },
+        { ...m, options: ["$x + 1$", "$x+1$", "c", "d"], back: "c" },
+      ],
+      index(),
+    );
+    expect(ok).toHaveLength(1);
+    expect(discarded.map((d) => d.reason)).toEqual(["opciones_invalidas"]);
+  });
+
   it("descarta mcq cuya respuesta no es una de las opciones", () => {
     const { discarded } = verifyItems(
       [
