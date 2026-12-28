@@ -9,6 +9,11 @@ export type ApiItem = {
   back: string | null;
   options: string[];
   solution_steps: string[];
+  /** Nota por opción, en el orden de options; vacío si no hay. */
+  option_notes: string[];
+  /** 1 fácil, 2 media, 3 difícil. */
+  difficulty: number | null;
+  topic?: string | null;
   /** null en un simulacro sin entregar: la cita delataría la respuesta. */
   source: ApiSource | null;
   blocked: boolean;
@@ -21,8 +26,21 @@ export type ApiCorrection = {
   score: number | null;
   max_score: number | null;
   late: boolean;
-  questions: { position: number; points: number; answer: string | null; correct: boolean | null; item: ApiItem }[];
+  questions: { position: number; points: number; answer: string | null; correct: boolean | null; self: number | null; topic: string | null; item: ApiItem }[];
 };
+
+export type ApiAttempt = { id: string; started_at: string; submitted_at: string | null; score: number | null; max_score: number | null; late: boolean };
+export type ApiError = { fails: number; recovering: boolean; due_at: string; due: boolean; item: ApiItem };
+export type ApiPractice = {
+  topics: { id: string; name: string; strength: number | null; answers: number }[];
+  errors: { total: number; due: number };
+  has_past_exam: boolean;
+};
+/** Autoevaluación: 0 no me salió, 0.5 a medias, 1 me salió. */
+export type SelfScore = 0 | 0.5 | 1;
+
+export const postJson = <T,>(url: string, body: unknown, method = "POST"): Promise<T> =>
+  apiJson<T>(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);

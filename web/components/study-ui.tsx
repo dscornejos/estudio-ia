@@ -4,7 +4,7 @@ import { NavLinks } from "@/components/nav-links";
 import { muted } from "@/components/styles";
 import type { Citation } from "@/lib/study/types";
 
-export { btnDanger, btnPrimary, btnSecondary, card, field, linkBtn, muted } from "@/components/styles";
+export { btnDanger, btnPrimary, btnSecondary, card, field, linkBtn, muted, warning } from "@/components/styles";
 
 /** Bloque gris que late mientras carga algo (en vez de un texto "Cargando…"). */
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {

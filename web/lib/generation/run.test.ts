@@ -12,6 +12,7 @@ import {
   type ItemRow,
   type JobResult,
   type MaterialPage,
+  type PracticeContext,
   type SavedPlan,
 } from "./run";
 
@@ -58,7 +59,7 @@ function llm(extra: Partial<Record<JsonRequest["purpose"], () => unknown>> = {})
     if (extra[req.purpose]) return extra[req.purpose]!();
     if (req.purpose === "classify") return classification;
     if (req.purpose === "mock" && req.role === "planning") {
-      return { question_count: 2, question_types: ["mcq"], time_limit_min: 30, topics: ["IECA"], style_notes: "" };
+      return { question_count: 2, mcq_percent: 100, open_percent: 0, exercise_percent: 0, options_per_question: 4, time_limit_min: 30, difficulty: 2, topics: [{ name: "IECA", weight: 100 }], style_notes: "" };
     }
     return {
       items: [
@@ -112,6 +113,10 @@ class MemoryPort implements GenerationPort {
   progressLog: number[] = [];
   async existingItems() {
     return this.items.filter((i) => i.type === "flashcard").map((i) => ({ front: i.body.front, back: i.body.back }));
+  }
+  practice: PracticeContext = { weak: [], focusTopic: null, previousBlueprint: null, generations: 0 };
+  async practiceContext() {
+    return this.practice;
   }
   liveCreated: number[] = [];
   async setProgress(_id: string, n: number, result?: JobResult) {
@@ -250,6 +255,36 @@ describe("runGenerationJob", () => {
     const port = new MemoryPort();
     const res = await runGenerationJob(port, llm({ classify: over }), job("plan"), "m");
     expect(res).toEqual({ status: "error", errorCode: "llm_budget_exceeded", retry: false });
+  });
+});
+
+describe("práctica", () => {
+  it("ejercicios de un tema: el tema va al prompt y todo queda en ese tema", async () => {
+    const port = new MemoryPort();
+    port.practice = { ...port.practice, focusTopic: "IECA" };
+    const fake = llm();
+    await runGenerationJob(port, fake, job("exercises", { count: 3, focus_topic_id: "t1", difficulty: "avanzado" }), "m");
+    const gen = fake.calls.find((c) => c.purpose === "generate")!;
+    expect(gen.user).toContain("reparto_por_tema: IECA: 4");
+    expect(gen.user).toContain("Dificultad alta");
+    expect(port.items.map((i) => i.topic_name)).toEqual(["IECA"]);
+  });
+
+  it("temas flojos: solo pesan si se piden", async () => {
+    const port = new MemoryPort();
+    port.practice = { ...port.practice, weak: [{ name: "Diuréticos", weight: 0.8 }] };
+    const fake = llm();
+    await runGenerationJob(port, fake, job("exercises", { count: 3 }), "m");
+    await runGenerationJob(port, fake, job("exercises", { count: 3, focus: "flojos" }), "m");
+    const gens = fake.calls.filter((c) => c.purpose === "generate");
+    expect(gens[0].user).not.toContain("Diuréticos");
+    expect(gens[1].user).toContain("Diuréticos");
+  });
+
+  it("si no se puede leer el contexto, genera igual", async () => {
+    const port = new MemoryPort();
+    port.practiceContext = async () => Promise.reject(new Error("db"));
+    expect((await runGenerationJob(port, llm(), job("mock", { count: 2 }), "m")).status).toBe("hecho");
   });
 });
 

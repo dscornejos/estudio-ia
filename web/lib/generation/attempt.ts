@@ -1,12 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ITEM_COLUMNS, itemJson, type ItemDb } from "./items";
+import { ITEM_COLUMNS, itemJson, itemNames, type ItemDb } from "./items";
 
 export type AttemptDb = {
   id: string;
   mock_exam_id: string;
   answers: Record<string, string>;
-  grading: Record<string, { correct: boolean | null; points: number | null }> | null;
+  grading: Record<string, { correct: boolean | null; points: number | null; self?: number }> | null;
   score: number | string | null;
   max_score: number | string | null;
   started_at: string;
@@ -28,12 +28,7 @@ export async function correctionJson(supabase: SupabaseClient, a: AttemptDb) {
     .order("position");
   if (error) return { error };
   const rows = (qs ?? []).filter((q) => !(q.study_items as unknown as ItemDb).blocked).map((q) => ({ position: q.position, points: Number(q.points), item: q.study_items as unknown as ItemDb }));
-  const ids = [...new Set(rows.map((r) => r.item.source_upload_id).filter((v): v is string => !!v))];
-  const names = new Map<string, string>();
-  if (ids.length) {
-    const { data: ups } = await supabase.from("uploads").select("id, file_name").in("id", ids);
-    for (const u of ups ?? []) names.set(u.id, u.file_name);
-  }
+  const names = await itemNames(supabase, rows.map((r) => r.item));
   const grading = a.grading ?? {};
   return {
     error: null,
@@ -50,7 +45,10 @@ export async function correctionJson(supabase: SupabaseClient, a: AttemptDb) {
         points: r.points,
         answer: a.answers[r.item.id] ?? null,
         correct: grading[r.item.id]?.correct ?? null,
-        item: itemJson(r.item, names),
+        /** Autoevaluación de una abierta: 0, 0.5 o 1; null si falta. */
+        self: grading[r.item.id]?.self ?? null,
+        topic: r.item.topic_id ? (names.topics.get(r.item.topic_id) ?? null) : null,
+        item: itemJson(r.item, names.files),
       })),
     },
   };

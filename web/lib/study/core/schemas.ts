@@ -84,27 +84,83 @@ export const itemsSchema = z.object({
       doc: z.string().max(20),
       page: z.number().int().min(1),
       quote: z.string().max(2000),
+      // Solo en práctica. Si vienen mal, el ítem vale igual sin ellos.
+      option_notes: z.array(z.string().max(1000)).max(8).optional().catch(undefined),
+      difficulty: z.number().int().min(1).max(3).optional().catch(undefined),
     }),
   ),
 });
 
-export const blueprintJsonSchema = {
+/** Ítems de práctica: los mismos campos y, además, la dificultad y una nota por opción. */
+export const practiceJsonSchema = {
   type: "object",
   properties: {
-    question_count: { type: "integer" },
-    question_types: { type: "array", items: { type: "string", enum: [...QUESTION_TYPES] } },
-    time_limit_min: { type: "integer" },
-    topics: { type: "array", items: { type: "string" } },
-    style_notes: { type: "string", description: "Cómo se redactan las preguntas, en una o dos frases" },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          ...itemsJsonSchema.properties.items.items.properties,
+          type: { type: "string", enum: [...QUESTION_TYPES] },
+          option_notes: {
+            type: "array",
+            items: { type: "string" },
+            description: "Solo en mcq: una nota por opción, en el mismo orden que options. Por qué es correcta o qué confusión lleva a elegirla",
+          },
+          difficulty: { type: "integer", description: "1 fácil, 2 media, 3 difícil" },
+        },
+        required: [...itemsJsonSchema.properties.items.items.required, "option_notes", "difficulty"],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ["question_count", "question_types", "time_limit_min", "topics", "style_notes"],
+  required: ["items"],
   additionalProperties: false,
 } as const;
 
-export const blueprintSchema = z.object({
-  question_count: z.number().int(),
-  question_types: z.array(z.enum(QUESTION_TYPES)).min(1),
-  time_limit_min: z.number().int(),
-  topics: z.array(z.string().max(200)).max(50),
-  style_notes: z.string().max(1000),
-});
+export const blueprintJsonSchema = {
+  type: "object",
+  properties: {
+    question_count: { type: "integer", description: "Preguntas de UN examen, no la suma de todos" },
+    mcq_percent: { type: "integer", description: "Porcentaje de preguntas de opción múltiple" },
+    open_percent: { type: "integer", description: "Porcentaje de preguntas de respuesta abierta o desarrollo" },
+    exercise_percent: { type: "integer", description: "Porcentaje de problemas con resolución por pasos" },
+    options_per_question: { type: "integer", description: "Opciones por pregunta de opción múltiple; 0 si no hay" },
+    time_limit_min: { type: "integer" },
+    difficulty: { type: "integer", description: "1 fácil, 2 media, 3 difícil" },
+    topics: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Tema evaluado, de 1 a 5 palabras" },
+          weight: { type: "number", description: "Porcentaje del examen dedicado al tema" },
+        },
+        required: ["name", "weight"],
+        additionalProperties: false,
+      },
+    },
+    style_notes: { type: "string", description: "Cómo se redactan las preguntas, en una o dos frases" },
+  },
+  required: ["question_count", "mcq_percent", "open_percent", "exercise_percent", "options_per_question", "time_limit_min", "difficulty", "topics", "style_notes"],
+  additionalProperties: false,
+} as const;
+
+const percent = z.number().min(0).max(100);
+
+/** Formato inferido de los exámenes pasados. También valida el que se guardó en un simulacro anterior. */
+export const examFormatSchema = z
+  .object({
+    question_count: z.number().int().min(1),
+    mcq_percent: percent,
+    open_percent: percent,
+    exercise_percent: percent,
+    options_per_question: z.number().int().min(0).max(10),
+    time_limit_min: z.number().int().min(1),
+    difficulty: z.number().int().min(1).max(3),
+    topics: z.array(z.object({ name: z.string().max(200), weight: z.number().min(0) })).max(50),
+    style_notes: z.string().max(1000),
+  })
+  .refine((f) => f.mcq_percent + f.open_percent + f.exercise_percent > 0);
+
+export type ExamFormat = z.infer<typeof examFormatSchema>;

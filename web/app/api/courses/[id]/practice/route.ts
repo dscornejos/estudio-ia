@@ -1,0 +1,35 @@
+import { fromDbError, isUuid, notFound, requireSession } from "@/lib/material/api";
+import { courseExists } from "@/lib/study/queries";
+
+const ROUTE = "/api/courses/[id]/practice";
+type Ctx = { params: Promise<{ id: string }> };
+
+/**
+ * Resumen para elegir qué practicar, sin gastar IA: temas del curso con su fuerza (0-1, null sin datos),
+ * cuántos errores hay por repasar, cuántos tocan ya y si hay un examen pasado que imitar.
+ */
+export async function GET(_req: Request, { params }: Ctx) {
+  const { id } = await params;
+  const s = await requireSession();
+  if (s instanceof Response) return s;
+  if (!isUuid(id) || !(await courseExists(s.supabase, id))) return notFound();
+  const count = { count: "exact", head: true } as const;
+  const [topics, strength, errors, due, exams] = await Promise.all([
+    s.supabase.from("topics").select("id, name").eq("course_id", id).order("position").limit(100),
+    s.supabase.from("topic_strength").select("topic_id, strength, answers").eq("course_id", id),
+    s.supabase.from("error_notebook").select("study_item_id", count).eq("course_id", id),
+    s.supabase.from("error_notebook").select("study_item_id", count).eq("course_id", id).lte("due_at", new Date().toISOString()),
+    s.supabase.from("uploads").select("id", count).eq("course_id", id).eq("kind", "examen").eq("status", "listo"),
+  ]);
+  const error = topics.error ?? strength.error ?? errors.error ?? due.error ?? exams.error;
+  if (error) return fromDbError(error, ROUTE, s.userId);
+  const by = new Map((strength.data ?? []).map((t) => [t.topic_id as string, t]));
+  return Response.json({
+    topics: (topics.data ?? []).map((t) => {
+      const v = by.get(t.id);
+      return { id: t.id, name: t.name, strength: v ? Number(v.strength) : null, answers: v?.answers ?? 0 };
+    }),
+    errors: { total: errors.count ?? 0, due: due.count ?? 0 },
+    has_past_exam: (exams.count ?? 0) > 0,
+  });
+}
