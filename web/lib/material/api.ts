@@ -40,16 +40,37 @@ export function fromDbError(err: { code?: string } | null, route: string, userId
       return problem(422, "Datos inválidos");
     case "EI429":
       return problem(429, "Espacio lleno", "Superas tu espacio de 1 GB. Borra material para subir más.");
+    case "EI431":
+      return problem(429, "Demasiados archivos a la vez", "Espera a que terminen de procesarse algunos y sube el resto.");
+    case "EI432":
+      return problem(429, "Llegaste al máximo de tu cuenta", "Borra lo que ya no uses para agregar más.");
     default:
       log("error", { event: "db_error", route, user_id: userId, error_code: err?.code ?? "unknown" });
       return problem(500, "Error interno");
   }
 }
 
-/** Lee un JSON del cuerpo sin lanzar. */
+/** Tope del cuerpo de una petición: la más grande (respuestas de un simulacro) no pasa de 1 MB en uso normal. */
+const MAX_BODY_BYTES = 1024 * 1024;
+
+/** Lee un JSON del cuerpo sin lanzar. Un cuerpo que pasa del tope se corta sin terminar de leerlo. */
 export async function readJson(request: Request): Promise<unknown> {
+  if (!request.body) return undefined;
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
   try {
-    return await request.json();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return undefined;
+      }
+      parts.push(value);
+    }
+    return JSON.parse(Buffer.concat(parts).toString("utf8"));
   } catch {
     return undefined;
   }

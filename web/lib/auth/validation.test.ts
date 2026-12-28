@@ -50,6 +50,8 @@ describe("safeNext", () => {
     expect(safeNext("https://malo.test")).toBe("/cuenta");
     expect(safeNext("//malo.test")).toBe("/cuenta");
     expect(safeNext("/\\malo.test")).toBe("/cuenta");
+    expect(safeNext("/\t/malo.test")).toBe("/cuenta");
+    expect(safeNext("/\n/malo.test")).toBe("/cuenta");
     expect(safeNext(null)).toBe("/cuenta");
   });
 });

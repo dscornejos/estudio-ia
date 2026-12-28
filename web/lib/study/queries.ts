@@ -80,10 +80,25 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
   return { cards, total: count ?? cards.length };
 }
 
+/** Todas las filas de una consulta: la API devuelve como máximo 1000 por petición aunque se pidan más. */
+async function allRows<T>(
+  query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { code?: string } | null }>,
+): Promise<{ data: T[]; error: { code?: string } | null }> {
+  const data: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await query(from, from + 999);
+    if (page.error) return { data, error: page.error };
+    data.push(...((page.data ?? []) as T[]));
+    if ((page.data ?? []).length < 1000) return { data, error: null };
+  }
+}
+
 /** Dominio por tema (tarjetas + simulacros) y próximos repasos. */
 export async function courseProgress(sb: SupabaseClient, courseId: string): Promise<(Progress & { mocks: MockSummary[] }) | { error: { code?: string } }> {
   const [sched, topics, exams] = await Promise.all([
-    sb.from("card_schedule").select("topic_id, due_at, interval_days, reps").eq("course_id", courseId).limit(5000),
+    allRows<CardRow>((from, to) =>
+      sb.from("card_schedule").select("topic_id, due_at, interval_days, reps").eq("course_id", courseId).order("study_item_id").range(from, to),
+    ),
     sb.from("topics").select("id, name").eq("course_id", courseId),
     sb.from("mock_exams").select("id, title").eq("course_id", courseId),
   ]);
@@ -106,9 +121,14 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
     for (const a of attempts ?? []) for (const k of Object.keys((a.grading ?? {}) as object)) itemIds.add(k);
     const topicOf = new Map<string, string | null>();
     if (itemIds.size) {
-      const { data: items, error: e2 } = await sb.from("study_items").select("id, topic_id").in("id", [...itemIds]);
-      if (e2) return { error: e2 };
-      for (const i of items ?? []) topicOf.set(i.id, i.topic_id);
+      // Los ids viajan en la URL: por lotes, para no pasar el largo máximo cuando hay muchos simulacros.
+      const ids = [...itemIds];
+      const batches = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+      const found = await Promise.all(batches.map((b) => sb.from("study_items").select("id, topic_id").in("id", b)));
+      for (const r of found) {
+        if (r.error) return { error: r.error };
+        for (const i of r.data ?? []) topicOf.set(i.id, i.topic_id);
+      }
     }
     const titles = new Map((exams.data ?? []).map((e) => [e.id, e.title]));
     type AttemptRow = { id: string; mock_exam_id: string; score: number | string | null; max_score: number | string | null; submitted_at: string };
@@ -138,7 +158,7 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
       if (mocks.length < 5) mocks.push(mockSummary(a));
     }
   }
-  const progress = computeProgress({ cards: (sched.data ?? []) as CardRow[], answers, topics: topics.data ?? [] });
+  const progress = computeProgress({ cards: sched.data, answers, topics: topics.data ?? [] });
   return { ...progress, mocks };
 }
 

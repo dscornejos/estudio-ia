@@ -1,5 +1,5 @@
 export type Course = { id: string; name: string; subject_area: string | null; language: string | null; created_at: string };
-import type { UploadKind } from "@/lib/material/kinds";
+import { UPLOAD_EXTENSIONS, type UploadKind } from "@/lib/material/kinds";
 export { KIND_LABELS, type UploadKind } from "@/lib/material/kinds";
 export type UploadStatus = "pendiente" | "recibido" | "procesando" | "listo" | "error" | "cuarentena" | "bloqueado";
 export type Upload = {
@@ -15,7 +15,7 @@ export type Upload = {
 };
 
 export const MAX_BYTES = 50 * 1024 * 1024; // plan gratuito de Supabase; 100 MB al pasar a Pro
-export const ACCEPT = ".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg";
+export const ACCEPT = UPLOAD_EXTENSIONS.join(",");
 
 export const STATUS_LABELS: Record<UploadStatus, string> = {
   pendiente: "Esperando archivo",
@@ -40,6 +40,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   quota_exceeded: "Superas tu espacio de 1 GB.",
   size_mismatch: "El archivo no coincide con lo declarado; vuelve a subirlo.",
   duplicate: "Ya subiste este mismo archivo a tu cuenta.",
+  abandonado: "El procesamiento se interrumpió varias veces. Vuelve a subir el archivo.",
+  retry_exhausted: "No pudimos procesarlo tras varios intentos. Vuelve a subir el archivo.",
+  missing_file: "El archivo no llegó completo. Vuelve a subirlo.",
   malware: "El archivo se bloqueó por seguridad.",
 };
 
@@ -90,4 +93,22 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
     throw new ApiError(p.detail ?? p.title ?? "Algo salió mal. Inténtalo de nuevo.", res.status);
   }
   return body as T;
+}
+
+/**
+ * Avisa que la subida terminó. Si se corta la conexión justo aquí, el archivo ya está arriba: se reintenta
+ * en vez de darlo por perdido, y un 409 significa que el aviso anterior sí había llegado.
+ */
+export async function completeUpload(id: string, waits = [1000, 3000]): Promise<void> {
+  for (let i = 0; ; i++) {
+    try {
+      await api(`/api/uploads/${id}/complete`, { method: "POST" });
+      return;
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0;
+      if (status === 409 && i > 0) return;
+      if ((status !== 0 && status < 500) || i >= waits.length) throw e;
+      await new Promise((r) => setTimeout(r, waits[i]));
+    }
+  }
 }
