@@ -27,7 +27,7 @@ import {
 import { blueprintJsonSchema, examFormatSchema, practiceJsonSchema, type ExamFormat } from "./schemas";
 import { apportion, questionPool, selectPages, splitTopics, type TopicQuota, type TopicWeight } from "./select";
 import { cleanTopic, topicKey } from "./topics";
-import type { SourcePage, StudyItem } from "./types";
+import type { ItemType, SourcePage, StudyItem } from "./types";
 import { SourceIndex, verifyItems, type RawItem } from "./verify";
 
 const CHARS_PER_CALL = 40_000;
@@ -65,7 +65,7 @@ const DEFAULT_SHARE: Record<Domain, TypeShare> = {
   general: { mcq: 70, exercise: 0, open: 30 },
 };
 
-const MINUTES: TypeShare = { mcq: 1.5, exercise: 5, open: 5 };
+const MINUTES: Record<ItemType, number> = { flashcard: 0.5, mcq: 1.5, exercise: 5, open: 5 };
 
 const MATH_GUIDE =
   "Enunciados completos, con todos los datos y unidades. Resuelve tú cada problema antes de escribir la respuesta y comprueba el " +

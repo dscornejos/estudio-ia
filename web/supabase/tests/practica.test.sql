@@ -1,15 +1,15 @@
--- Tests de la práctica (20261228214500): registro, cuaderno de errores, temas flojos, simulacro con
+-- Tests de la práctica (20261228223000): registro, cuaderno de errores, temas flojos, simulacro con
 -- preguntas existentes y encolado con opciones. Usa a Eva (6666…) y a Fer (7777…) como otra cuenta.
 \set ON_ERROR_STOP 1
 
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('66666666-6666-6666-6666-666666666666', 'eva@example.test',
+  ('88888888-8888-8888-8888-888888888888', 'gala@example.test',
    '{"display_name":"Eva","age_confirmed_16":true,"terms_version":"2026-12","privacy_version":"2026-12"}'),
-  ('77777777-7777-7777-7777-777777777777', 'fer@example.test',
+  ('99999999-9999-9999-9999-999999999999', 'hugo@example.test',
    '{"display_name":"Fer","age_confirmed_16":true,"terms_version":"2026-12","privacy_version":"2026-12"}');
 
 do $$
-declare v_o uuid := '66666666-6666-6666-6666-666666666666'; v_c uuid; v_u uuid; v_t uuid; v_t2 uuid; v_m uuid; v_i uuid; k integer;
+declare v_o uuid := '88888888-8888-8888-8888-888888888888'; v_c uuid; v_u uuid; v_t uuid; v_t2 uuid; v_m uuid; v_i uuid; k integer;
 begin
   insert into public.courses (owner_id, name) values (v_o, 'Cálculo') returning id into v_c;
   insert into public.uploads (owner_id, course_id, file_name, object_key, bytes, kind, status, pages)
@@ -32,7 +32,7 @@ begin
 end $$;
 
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false); end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false); end $$;
 
 -- Registro: la base corrige la opción múltiple; nadie escribe la tabla a mano.
 do $$
@@ -63,7 +63,7 @@ do $$ begin
   assert (select recovering and due_at > now() + interval '47 hours' from public.error_notebook), 'debería volver en 2 días';
 end $$;
 reset role;
-update public.practice_answers set answered_at = answered_at - interval '3 days' where owner_id = '66666666-6666-6666-6666-666666666666';
+update public.practice_answers set answered_at = answered_at - interval '3 days' where owner_id = '88888888-8888-8888-8888-888888888888';
 set role authenticated;
 do $$ begin
   perform public.record_practice(current_setting('t.i3')::uuid, 'sí');
@@ -144,7 +144,7 @@ begin
 end $$;
 
 -- Fer no ve ni toca nada de Eva.
-do $$ begin perform set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false); end $$;
+do $$ begin perform set_config('request.jwt.claim.sub', '99999999-9999-9999-9999-999999999999', false); end $$;
 do $$ begin
   assert not exists (select 1 from public.practice_answers), 've respuestas ajenas';
   assert not exists (select 1 from public.error_notebook), 've errores ajenos';

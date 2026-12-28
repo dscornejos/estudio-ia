@@ -202,3 +202,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Repaso: gestos en pantallas táctiles, atajos visibles y modo concentración con temporizador.
 - App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
 - Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.
+
+## 2026-12-28 — Simulacros y ejercicios v2
+
+- Plan: `planning/practica-v2.md`. Migración `20261228223000_practica.sql` (con reversión).
+- Generación: imita del examen pasado la cantidad, los tipos, el peso por tema, la dificultad y el ritmo; casos clínicos en medicina; nota por cada opción; hasta 12 preguntas por llamada (un simulacro de 20 usa 2 o 3 llamadas; antes hasta 13).
+- Práctica sin IA: cuaderno de errores (sale con dos aciertos separados dos días), temas flojos y simulacros armados con preguntas que ya existen.
+- Simulacro: mapa de preguntas, marcar para revisar, retomar tras recargar, resultado por tema, autoevaluación y enlace a la página de la fuente.
+- Corregido: el filtro tomaba `$1$` y `$-1$` como opciones repetidas y descartaba preguntas válidas; el tiempo del simulacro baja si salen menos preguntas.
+- Verificado: lint, tipos, pruebas, build, tests SQL, reversión y reaplicación; recorrido en navegador (390 px) contra Postgres y PostgREST reales con autenticación simulada: generar, fallar, cuaderno, simulacro de errores, recargar, retomar, enviar y resultados.
+- No verificado: calidad de las preguntas y lectura del examen con el modelo real (se usó uno simulado; no hay clave en el entorno), ni en un teléfono físico.

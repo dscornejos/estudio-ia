@@ -2,7 +2,7 @@
 -- preguntas ya generadas (sin gastar IA). Plan: planning/practica-v2.md.
 -- No redefine funciones existentes: enqueue_practice() envuelve a enqueue_generation() y el registro de
 -- un simulacro sale de un trigger, no de submit_attempt().
--- Reversión: supabase/rollbacks/20261228214500_practica.down.sql
+-- Reversión: supabase/rollbacks/20261228223000_practica.down.sql
 
 -- ---------------------------------------------------------------------------
 -- Cada respuesta a un ejercicio o pregunta de simulacro. score: 0 mal, 0.5 a medias, 1 bien.

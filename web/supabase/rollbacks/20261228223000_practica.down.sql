@@ -1,4 +1,4 @@
--- Revierte 20261228214500_practica.sql. Se pierde el registro de práctica y el cuaderno de errores.
+-- Revierte 20261228223000_practica.sql. Se pierde el registro de práctica y el cuaderno de errores.
 drop function if exists public.enqueue_practice(uuid, text, jsonb);
 drop function if exists public.create_bank_mock(uuid, text, integer);
 drop function if exists public.grade_open_answer(uuid, uuid, numeric);
