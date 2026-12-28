@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { MathText } from "@/components/math-text";
 import { btnSecondary, card } from "@/components/study-ui";
 import type { ApiItem } from "@/lib/generation/client";
+import { tutorHref } from "@/lib/tutor/client";
 
 /**
  * Un ejercicio para intentar antes de mirar: los de opción múltiple se corrigen al elegir; los demás
  * dan la solución paso a paso, de uno en uno, como pista. La cita sale con la respuesta, no antes.
  */
-export function ExerciseCard({ item, number, onHide }: { item: ApiItem; number: number; onHide: () => void }) {
+export function ExerciseCard({ courseId, item, number, onHide }: { courseId: string; item: ApiItem; number: number; onHide: () => void }) {
   const [choice, setChoice] = useState<string | null>(null);
   const [steps, setSteps] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -60,6 +62,11 @@ export function ExerciseCard({ item, number, onHide }: { item: ApiItem; number: 
         )}
         {open && !mcq && item.back && <p className="font-medium">Respuesta: <MathText text={item.back} /></p>}
         {open && <SourceNote source={item.source} />}
+        {open && (
+          <Link href={tutorHref(courseId, item.id, { options: item.options, answer: choice })} className="self-start py-1 text-sm underline underline-offset-2">
+            Preguntar al tutor<span className="sr-only"> por el ejercicio {number}</span>
+          </Link>
+        )}
       </div>
 
       {!open && (

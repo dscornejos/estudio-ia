@@ -23,6 +23,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | DU-04 | DU | Simulacros | M3 Práctica | review |
 | DU-05 | DU | Ejercicios | M3 Práctica | review |
 | DU-06 | DU | Progreso | M4 Seguimiento | review |
+| DU-07 | DU | Tutor que responde con el material del curso | M3 Práctica | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)
 

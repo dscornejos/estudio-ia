@@ -1,0 +1,365 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { MathText } from "@/components/math-text";
+import { btnPrimary, btnSecondary, card as cardBox, ListSkeleton } from "@/components/study-ui";
+import { apiJson } from "@/lib/generation/client";
+import { tutorErrorMessage, type ApiTutorItem, type ApiTutorMessage, type ApiTutorSummary, type ApiTutorThread } from "@/lib/tutor/client";
+import { MAX_MESSAGE_CHARS, type TutorMode } from "@/lib/tutor/types";
+import { Reply } from "./reply";
+
+/** Tarjeta o pregunta desde la que se abrió el tutor. */
+export type FocusItem = ApiTutorItem & { chosen: { text: string; right: boolean } | null };
+
+const MODES: { mode: TutorMode; label: string; hint: string; placeholder: string }[] = [
+  { mode: "explicar", label: "Explícame", hint: "Te responde con lo que dice tu material y la página.", placeholder: "Escribe tu pregunta" },
+  { mode: "guiar", label: "Guíame", hint: "Te da pistas y preguntas para que llegues tú a la respuesta.", placeholder: "Escribe qué quieres resolver o responde a la pregunta" },
+  { mode: "feynman", label: "Lo explico yo", hint: "Explica el tema con tus palabras y te señala qué falta o está mal.", placeholder: "Explícalo como si se lo contaras a alguien que no sabe del tema" },
+];
+
+type Starter = { mode: TutorMode; text: string; label: string };
+
+function starters(focus: FocusItem | null): Starter[] {
+  if (!focus) {
+    return [
+      { mode: "explicar", label: "¿Cuáles son las ideas principales?", text: "¿Cuáles son las ideas principales de mi material?" },
+      { mode: "guiar", label: "Hazme preguntas sobre un tema", text: "Hazme preguntas para comprobar si entiendo " },
+      { mode: "feynman", label: "Quiero explicar un tema", text: "" },
+    ];
+  }
+  return [
+    {
+      mode: "explicar",
+      label: !focus.chosen ? "¿Por qué es esa la respuesta?" : focus.chosen.right ? "¿Por qué es correcta?" : "¿Por qué mi respuesta no es correcta?",
+      text: focus.chosen ? `Elegí «${focus.chosen.text}». ${focus.chosen.right ? "¿Por qué es correcta?" : "¿Por qué no es correcta?"}`.slice(0, MAX_MESSAGE_CHARS) : "¿Por qué es esa la respuesta?",
+    },
+    { mode: "guiar", label: "Guíame hasta la respuesta", text: "No me des la respuesta: guíame para llegar a ella." },
+    { mode: "feynman", label: "Lo explico con mis palabras", text: "" },
+  ];
+}
+
+const isPending = (m: ApiTutorMessage | undefined) => m?.status === "pendiente" || m?.status === "en_curso";
+const post = (url: string, body?: unknown) => ({ url, init: { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) } });
+
+function Waiting() {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setS((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className={`${cardBox} flex flex-col gap-2 p-4`}>
+      <p className="animate-shimmer font-medium">Buscando en tu material…</p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        {s < 20 ? "La respuesta aparecerá aquí." : "La IA puede tardar unos minutos. Si sales, la respuesta te esperará en esta conversación."}
+      </p>
+    </div>
+  );
+}
+
+export function TutorChat({ courseId, focus: initialFocus, initialThread }: { courseId: string; focus: FocusItem | null; initialThread: string | null }) {
+  const [threadId, setThreadId] = useState(initialThread);
+  const [focus, setFocus] = useState(initialFocus);
+  const [messages, setMessages] = useState<ApiTutorMessage[]>([]);
+  const [threads, setThreads] = useState<ApiTutorSummary[]>([]);
+  const [loading, setLoading] = useState(initialThread !== null);
+  const [mode, setMode] = useState<TutorMode>("explicar");
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const lastRef = useRef<HTMLLIElement>(null);
+  /** Conversación visible ahora: una respuesta de red que llega tarde no debe pisar otra. */
+  const visible = useRef(initialThread);
+
+  const last = messages[messages.length - 1];
+  const waiting = isPending(last);
+
+  const loadThreads = useCallback(() => {
+    apiJson<{ threads: ApiTutorSummary[] }>(`/api/courses/${courseId}/tutor`).then((r) => setThreads(r.threads)).catch(() => undefined);
+  }, [courseId]);
+
+  const load = useCallback(async (id: string) => {
+    const t = await apiJson<ApiTutorThread>(`/api/tutor/${id}`);
+    if (visible.current === id) {
+      setMessages(t.messages);
+      // La opción elegida solo se conoce al llegar desde la pregunta: se conserva si es la misma.
+      setFocus((f) => (f && f.id === t.item?.id ? f : t.item && { ...t.item, chosen: null }));
+    }
+    return t;
+  }, []);
+
+  /** Cambia de conversación (null = nueva) y lo refleja en la URL para poder recargar. */
+  const show = useCallback((id: string | null) => {
+    visible.current = id;
+    setThreadId(id);
+    setConfirmDelete(false);
+    window.history.replaceState(null, "", id ? `?hilo=${id}` : window.location.pathname);
+  }, []);
+
+  useEffect(() => {
+    loadThreads();
+  }, [loadThreads]);
+
+  useEffect(() => {
+    if (!initialThread) return;
+    load(initialThread)
+      .then((t) => setMode(t.messages[t.messages.length - 1]?.mode ?? "explicar"))
+      .catch((e: unknown) => {
+        if (visible.current !== initialThread) return;
+        show(null);
+        setError(e instanceof Error ? e.message : "No se pudo cargar la conversación.");
+      })
+      .finally(() => setLoading(false));
+  }, [initialThread, load, show]);
+
+  // Mientras el tutor responde se vuelve a pedir la conversación; un corte de red no detiene la espera.
+  useEffect(() => {
+    if (!waiting || !threadId) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        await load(threadId);
+        if (!stop) setOffline(false);
+      } catch {
+        if (!stop) setOffline(true);
+      }
+      if (!stop) timer = setTimeout(tick, 2500);
+    };
+    timer = setTimeout(tick, 2500);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [waiting, threadId, load]);
+
+  const lastId = last?.id;
+  useEffect(() => {
+    if (lastId) lastRef.current?.scrollIntoView({ block: "nearest" });
+  }, [lastId, waiting]);
+
+  async function send(sendMode: TutorMode, value: string) {
+    const clean = value.trim();
+    if (!clean || sending || waiting) return;
+    setSending(true);
+    setError("");
+    try {
+      const { url, init } = post(`/api/courses/${courseId}/tutor`, {
+        mode: sendMode,
+        text: clean,
+        ...(threadId ? { thread_id: threadId } : focus ? { item_id: focus.id } : {}),
+      });
+      const r = await apiJson<{ thread_id: string; message_id: string }>(url, init);
+      const now = new Date().toISOString();
+      const base = { mode: sendMode, error_code: null, card_saved: false, created_at: now, reply: null };
+      // Se pinta al momento; el sondeo trae después los mensajes reales.
+      setMessages((m) => [
+        ...m,
+        { ...base, id: `local-${r.message_id}`, role: "estudiante", text: clean, status: "hecho" },
+        { ...base, id: r.message_id, role: "tutor", text: null, status: "pendiente" },
+      ]);
+      setMode(sendMode);
+      setText("");
+      if (!threadId) {
+        show(r.thread_id);
+        loadThreads();
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo enviar.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function retry(id: string) {
+    if (!threadId) return;
+    setError("");
+    try {
+      const { url, init } = post(`/api/tutor/messages/${id}/retry`);
+      await apiJson(url, init);
+      setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, status: "pendiente", error_code: null } : m)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo reintentar.");
+    }
+  }
+
+  async function open(id: string | null) {
+    show(id);
+    setMessages([]);
+    setFocus(null);
+    setError("");
+    if (!id) {
+      inputRef.current?.focus();
+      return;
+    }
+    setLoading(true);
+    try {
+      const t = await load(id);
+      if (visible.current === id) setMode(t.messages[t.messages.length - 1]?.mode ?? "explicar");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar la conversación.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function remove() {
+    if (!threadId) return;
+    try {
+      const res = await fetch(`/api/tutor/${threadId}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error();
+      void open(null);
+      loadThreads();
+    } catch {
+      setError("No se pudo borrar la conversación. Inténtalo de nuevo.");
+    }
+  }
+
+  /** Prepara un mensaje sin enviarlo: cada envío gasta una petición a la IA. */
+  function prepare(m: TutorMode, value: string) {
+    setMode(m);
+    setText(value);
+    inputRef.current?.focus();
+  }
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void send(mode, text);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void send(mode, text);
+    }
+  };
+
+  const current = MODES.find((m) => m.mode === mode)!;
+  const followups = !waiting && last?.status === "hecho" ? (last.reply?.followups ?? []) : [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {(threads.length > 0 || threadId) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex min-w-0 max-w-full items-center gap-2">
+            Conversación
+            <select
+              value={threadId ?? ""}
+              disabled={sending}
+              onChange={(e) => void open(e.target.value || null)}
+              className="min-w-0 max-w-64 truncate rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900"
+            >
+              <option value="">Nueva</option>
+              {threadId && !threads.some((t) => t.id === threadId) && <option value={threadId}>Actual</option>}
+              {threads.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+          </label>
+          {threadId && !confirmDelete && (
+            <button type="button" className="py-1 underline underline-offset-2" onClick={() => setConfirmDelete(true)}>Borrar conversación</button>
+          )}
+          {threadId && confirmDelete && (
+            <span role="group" aria-label="Confirmar borrado" className="flex items-center gap-3">
+              ¿Borrarla para siempre?
+              <button type="button" className="py-1 font-medium text-red-800 underline underline-offset-2 dark:text-red-300" onClick={() => void remove()}>Sí, borrar</button>
+              <button type="button" className="py-1 underline underline-offset-2" onClick={() => setConfirmDelete(false)}>No</button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {focus && (
+        <div className={`${cardBox} p-4`}>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Sobre esta {focus.type === "flashcard" ? "tarjeta" : "pregunta"}</p>
+          <p className="mt-1 font-medium"><MathText text={focus.front} /></p>
+          {focus.chosen && <p className="mt-1 text-sm">Elegiste: <MathText text={focus.chosen.text} /></p>}
+        </div>
+      )}
+
+      {loading ? (
+        <ListSkeleton label="Cargando la conversación…" rows={2} />
+      ) : messages.length === 0 ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-zinc-600 dark:text-zinc-400">Pregunta sobre este curso. El tutor responde solo con tu material, te da la página y te avisa si algo no está.</p>
+          <div className="flex flex-wrap gap-2">
+            {starters(focus).map((s) => (
+              <button key={s.label} type="button" className={`${btnSecondary} text-left`} onClick={() => prepare(s.mode, s.text)}>{s.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <ol className="flex flex-col gap-4">
+          {messages.map((m, i) => (
+            <li key={m.id} ref={i === messages.length - 1 ? lastRef : undefined} className="scroll-my-4">
+              <p className="sr-only">{m.role === "estudiante" ? "Tú" : "Tutor"}</p>
+              {m.role === "estudiante" ? (
+                <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-xl bg-blue-100 px-4 py-2.5 dark:bg-blue-900/70">{m.text}</p>
+              ) : isPending(m) ? (
+                <Waiting />
+              ) : m.status === "error" ? (
+                <div className="flex flex-col items-start gap-3 rounded-xl border border-red-300 p-4 dark:border-red-800">
+                  <p role="alert">{tutorErrorMessage(m.error_code)}</p>
+                  {i === messages.length - 1 && <button type="button" className={btnSecondary} onClick={() => void retry(m.id)}>Reintentar</button>}
+                </div>
+              ) : (
+                m.reply && <Reply message={m} reply={m.reply} courseId={courseId} />
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <p role="status" className="sr-only">{waiting ? "El tutor está respondiendo." : last?.role === "tutor" && last.status === "hecho" ? "El tutor respondió." : ""}</p>
+      {offline && waiting && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">Sin conexión con el servidor. Seguimos intentándolo.</p>}
+
+      {!waiting && !loading && last?.mode === "guiar" && last.status === "hecho" && (
+        <button type="button" className={`${btnSecondary} self-start`} disabled={sending} onClick={() => void send("explicar", "Muéstrame la respuesta y explícamela.")}>
+          Muéstrame la respuesta
+        </button>
+      )}
+      {followups.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Para seguir</p>
+          <div className="flex flex-wrap gap-2">
+            {followups.map((q) => (
+              <button key={q} type="button" className={`${btnSecondary} text-left text-sm`} onClick={() => prepare(mode === "feynman" ? "explicar" : mode, q)}><MathText text={q} /></button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+        <fieldset>
+          <legend className="sr-only">Cómo quieres que te ayude</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-zinc-300 p-1 dark:border-zinc-700">
+            {MODES.map((m) => (
+              <label key={m.mode} className="flex cursor-pointer items-center justify-center rounded-md px-2 py-2 text-center text-sm font-medium has-[:checked]:bg-blue-700 has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-violet-500">
+                <input type="radio" name="modo" className="sr-only" checked={mode === m.mode} onChange={() => setMode(m.mode)} />
+                {m.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p id="modo-ayuda" className="text-sm text-zinc-600 dark:text-zinc-400">{current.hint}</p>
+        <textarea
+          ref={inputRef}
+          aria-label="Tu mensaje para el tutor"
+          aria-describedby="modo-ayuda"
+          rows={mode === "feynman" ? 6 : 3}
+          maxLength={MAX_MESSAGE_CHARS}
+          placeholder={current.placeholder}
+          className="rounded-lg border border-zinc-400 bg-white/60 p-3 dark:bg-transparent"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={btnPrimary} disabled={sending || waiting || loading || !text.trim()}>{sending ? "Enviando…" : waiting ? "Respondiendo…" : "Enviar"}</button>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Cada mensaje usa una petición a la IA.</p>
+        </div>
+      </form>
+    </div>
+  );
+}

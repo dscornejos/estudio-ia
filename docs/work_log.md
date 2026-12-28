@@ -183,3 +183,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Pendiente P-051: el nivel gratuito de Gemini puede usar los datos enviados, así que solo sirve para desarrollo con material propio.
 - Verificado: pruebas unitarias con un cliente simulado (pedido, reintentos, errores, rechazos), typecheck, lint y build.
 - No verificado: llamada real a Gemini, porque no hay clave en el entorno. La prueba se hará en la laptop de Diego.
+
+## 2026-12-28 — Tutor del curso (DU-07)
+
+- Pestaña Tutor en cada curso: responde solo con el material subido, con archivo, página y frase comprobada. Tres modos: explicar, guiar con pistas y explicación propia con huecos señalados (Feynman). Diseño: `design_docs/tutor.md`.
+- Se abre también desde una flashcard, un ejercicio o una pregunta de simulacro corregida.
+- Una sola llamada al modelo por mensaje; la búsqueda es de Postgres y la flashcard propuesta viene en la misma respuesta.
+- El worker responde al tutor en un bucle aparte, para que no espere detrás de una generación.
+- Migración `20261228210500_tutor.sql` con rollback y tests SQL.
+- Verificado: tests SQL, unitarios, tipos, lint, build y recorrido en navegador móvil (390 px) con Postgres, PostgREST y worker reales, sesión simulada y un servidor que imita a Gemini.
+- No verificado: calidad, tiempo y esquema con el Gemini real (la clave está solo en la laptop de Diego) y Supabase completo.

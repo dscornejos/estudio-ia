@@ -8,6 +8,7 @@ import { btnPrimary, btnSecondary, card as cardBox, EmptyState, ProgressBar } fr
 import { setHidden } from "@/lib/generation/client";
 import { intervalLabel } from "@/lib/study/scheduler";
 import type { Grade } from "@/lib/study/types";
+import { tutorHref } from "@/lib/tutor/client";
 
 /** Tarjeta lista para repasar (viene de GET /api/courses/{id}/reviews/due). */
 export type ReviewCard = {
@@ -244,9 +245,12 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         </div>
       )}
       {shown && (
-        <button type="button" className="self-start py-1 text-sm text-zinc-600 underline underline-offset-2 dark:text-zinc-400" onClick={() => void hideCurrent()}>
-          No me sirve, ocultar esta tarjeta
-        </button>
+        <div className="flex flex-wrap gap-x-5 text-sm text-zinc-600 dark:text-zinc-400">
+          <Link href={tutorHref(courseId, current.id)} className="py-1 underline underline-offset-2">No la entiendo, preguntar al tutor</Link>
+          <button type="button" className="py-1 underline underline-offset-2" onClick={() => void hideCurrent()}>
+            No me sirve, ocultar esta tarjeta
+          </button>
+        </div>
       )}
     </div>
   );

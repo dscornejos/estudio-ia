@@ -49,6 +49,10 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `POST /api/mocks/{id}/attempts` | → 201 `{id, mock_exam_id, started_at}` | 404 | DU-04 |
 | `PUT /api/attempts/{id}` · `GET /api/attempts/{id}` | `PUT {answers: {<id ítem>: texto elegido o respuesta libre}}` (≤ 100) corrige y devuelve `{score, max_score, questions[{position, points, answer, correct (null = autoevaluar), item con back, solution_steps y source.quote}]}`; GET repite la corrección de un intento enviado | 404, 409 (ya enviado / aún no enviado), 422 | DU-04 |
 | `POST /api/courses/{id}/exercises` | `{topic_id?, count≤20}` → 202 `{job_id}` | 409, 422, 429 | FU-06 |
+| `POST /api/courses/{id}/tutor` | `{mode: explicar\|guiar\|feynman, text≤2000, thread_id?, item_id?}` → 202 `{thread_id, message_id}`; `item_id` solo al empezar una conversación | 404, 409 (sin material / el tutor aún responde), 422, 429 | DU-07 |
+| `GET /api/courses/{id}/tutor` · `GET/DELETE /api/tutor/{id}` | conversaciones recientes · una conversación `{id, item, title, messages[{id, role, mode, text, status, error_code, card_saved, reply}]}`; se vuelve a pedir mientras el último mensaje esté `pendiente` o `en_curso`. `reply` se describe en `web/lib/tutor/types.ts` | 404 | DU-07 |
+| `POST /api/tutor/messages/{id}/retry` | → 202; solo la última respuesta y solo si falló | 404, 409 | DU-07 |
+| `POST /api/tutor/messages/{id}/card` | → `{item_id}`; guarda la flashcard propuesta sin llamar al modelo; idempotente | 404, 409 (el archivo citado ya no existe) | DU-07 |
 | `GET /api/courses/{id}/progress` | dominio por tema, próximos repasos | 404 | DU-06 |
 | `GET /api/jobs/{id}` | `{kind, status, progress, result_ref?, result?, error_code?}`; en generación `result = {created, discarded, warnings[], pages_without_text}` y `error_code` estable (`sin_texto`, `sin_items`, `llm_budget_exceeded`, `llm_not_configured`, `llm_*`, `db_unavailable` (se reintenta), `generation_failed`, `abandonado` (el worker cayó 5 veces)) | 404 | FU-03, FU-06 |
 

@@ -64,7 +64,7 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
           {generator}
           <ol className="flex flex-col gap-4">
             {visible.map((e, i) => (
-              <ExerciseCard key={e.id} item={e} number={i + 1} onHide={() => void hide(e.id)} />
+              <ExerciseCard key={e.id} courseId={cursoId} item={e} number={i + 1} onHide={() => void hide(e.id)} />
             ))}
           </ol>
           {next && (

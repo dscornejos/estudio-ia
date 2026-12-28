@@ -6,6 +6,7 @@ import { SourceNote } from "@/components/generation/source-note";
 import { MathText } from "@/components/math-text";
 import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
 import { apiJson, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
+import { tutorHref } from "@/lib/tutor/client";
 
 type Phase = "loading" | "empty" | "intro" | "running" | "done";
 
@@ -234,6 +235,10 @@ export function MockExam({ cursoId }: { cursoId: string }) {
                 <ol className="list-decimal pl-6">{q.item.solution_steps.map((s, si) => <li key={si}><MathText text={s} /></li>)}</ol>
               )}
               <SourceNote source={q.item.source} />
+              {/* En otra pestaña: esta corrección no se puede volver a abrir. */}
+              <a href={tutorHref(cursoId, q.item.id, { options: q.item.options, answer: q.answer })} target="_blank" rel="noopener" className="self-start py-1 text-sm underline underline-offset-2">
+                Preguntar al tutor<span className="sr-only"> por la pregunta {i + 1} (se abre en otra pestaña)</span>
+              </a>
             </li>
           ))}
         </ol>

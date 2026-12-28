@@ -1,5 +1,5 @@
 /**
- * Worker de ingesta (FU-03) y de generación con IA (FU-06). Proceso Node aparte de Next: `npm run worker`.
+ * Worker de ingesta (FU-03), de generación con IA (FU-06) y del tutor (DU-07). Proceso Node aparte de Next: `npm run worker`.
  * La generación necesita además la clave del proveedor LLM (LLM_PROVIDER: anthropic → ANTHROPIC_API_KEY,
  * gemini → GEMINI_API_KEY); sin ella los trabajos de generación terminan con error llm_not_configured
  * y la ingesta sigue funcionando.
@@ -19,6 +19,7 @@ import { generationPort, OwnerUsageSink } from "../lib/generation/supabase-port"
 import { metered } from "../lib/llm/metered";
 import { modelRoles } from "../lib/llm/models";
 import { createLlm } from "../lib/llm/provider";
+import { runTutorLoop } from "../lib/tutor/loop";
 
 const IDLE_MS = 2000;
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
@@ -40,6 +41,8 @@ async function main() {
   let lastCleanup = 0;
   for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => (stopping = true));
   log("info", { event: "worker_started" });
+  // El tutor responde en paralelo: no espera a que termine una generación.
+  const tutor = runTutorLoop(db, llmBase, model, () => stopping);
 
   while (!stopping) {
     if (Date.now() - lastCleanup > CLEANUP_EVERY_MS) {
@@ -83,6 +86,7 @@ async function main() {
       duration_ms: Date.now() - started,
     });
   }
+  await tutor;
   log("info", { event: "worker_stopped" });
 }
 
