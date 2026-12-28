@@ -36,11 +36,14 @@ async function Courses() {
   const list: TodayCourse[] | null = counts && courses.data.map((c) => ({ id: c.id, name: c.name, examDays: daysUntil(c.exam_date), ...counts.get(c.id)! }));
   const action = list && pickToday(list);
   const act = reviews && activity(reviews);
+  // La guía de arranque es para quien nunca repasó, no para quien vuelve tras meses.
+  const ever = reviews && reviews.length === 0 ? await sb.from("reviews").select("id", { count: "exact", head: true }) : null;
+  const neverReviewed = !!ever && !ever.error && ever.count === 0;
   const totalDue = list?.reduce((n, c) => n + c.due, 0) ?? 0;
   return (
     <>
     {action && act && <TodayPanel action={action} activity={act} goal={dailyGoal(prefs.daily_cards, act.today, totalDue)} />}
-    {list && reviews && reviews.length === 0 && (
+    {list && neverReviewed && (
       <FirstSteps done={{ course: true, material: list.some((c) => c.materials > 0), cards: list.some((c) => c.cards > 0), review: false }} />
     )}
     <InstallHint />
