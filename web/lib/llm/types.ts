@@ -7,7 +7,7 @@ import type { ModelRoles } from "./models";
 export type Effort = "low" | "medium" | "high";
 
 /** Para qué se usó el modelo; se guarda en llm_usage.purpose (sin contenido). */
-export type LlmPurpose = "classify" | "generate" | "mock";
+export type LlmPurpose = "classify" | "generate" | "mock" | "tutor";
 
 export type JsonRequest = {
   purpose: LlmPurpose;

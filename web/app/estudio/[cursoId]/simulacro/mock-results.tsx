@@ -7,6 +7,7 @@ import { ItemTags, ReviewedOptions, SelfGrade, SolutionSteps } from "@/component
 import { RichText } from "@/components/practice/rich-text";
 import { btnPrimary, btnSecondary, card, linkBtn, ProgressBar, warning } from "@/components/study-ui";
 import { postJson, type ApiCorrection, type SelfScore } from "@/lib/generation/client";
+import { tutorHref } from "@/lib/tutor/client";
 import { byTopic, questionScore, totals } from "./results";
 
 const num = (n: number) => n.toLocaleString("es-PE", { maximumFractionDigits: 1 });
@@ -98,6 +99,10 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
               )}
               <SolutionSteps steps={q.item.solution_steps} />
               <SourceNote source={q.item.source} courseId={courseId} />
+              {/* En otra pestaña, para no perder de vista la corrección. */}
+              <a href={tutorHref(courseId, q.item.id, { options: q.item.options, answer: q.answer })} target="_blank" rel="noopener" className={`${linkBtn} self-start py-1 text-sm`}>
+                Preguntar al tutor<span className="sr-only"> por la pregunta {i + 1} (se abre en otra pestaña)</span>
+              </a>
               {q.correct === null && (
                 <SelfGrade value={q.self as SelfScore | null} busy={saving === q.item.id} about={`la pregunta ${i + 1}`} onGrade={(s) => void grade(q.item.id, s)} />
               )}
