@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { problem } from "@/lib/http/problem";
+import { kickJobs } from "@/lib/jobs/inline";
 import { monthlyTokenCap } from "@/lib/llm/metered";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
 import { fromDbError, isUuid, notFound, readJson, requireSession } from "@/lib/material/api";
@@ -47,5 +48,6 @@ export async function enqueueGeneration(request: Request, courseId: string, kind
     return problem(409, "Aún no hay material listo", "Sube material y espera a que termine de procesarse.");
   }
   if (error) return fromDbError(error, route, s.userId);
+  kickJobs();
   return Response.json({ job_id: data }, { status: 202, headers: { location: `/api/jobs/${data}` } });
 }

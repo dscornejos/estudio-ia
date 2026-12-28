@@ -6,6 +6,7 @@ import { checkAuthEnv } from "@/lib/env";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { log } from "@/lib/log";
 import type { FormState } from "@/lib/auth/state";
+import { signupsClosed } from "@/lib/auth/signups";
 import { clientIp, retryMessage, throttleKeys } from "@/lib/auth/throttle";
 import {
   fieldErrors,
@@ -27,6 +28,7 @@ function config() {
 
 /** Registro (REQ-001, REQ-002, REQ-003). */
 export async function signup(_prev: FormState, form: FormData): Promise<FormState> {
+  if (signupsClosed()) return { message: "El registro está cerrado: por ahora Estudiora es privada." };
   const parsed = parseSignup(form);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const input = parsed.data;

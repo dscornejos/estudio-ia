@@ -1,4 +1,5 @@
 import { LogoMark } from "@/components/brand";
+import { signupsClosed } from "@/lib/auth/signups";
 
 const STEPS = [
   { title: "Sube tu material", text: "Apuntes, libros, sílabos y exámenes pasados." },
@@ -19,9 +20,11 @@ export default function Home() {
           Sube tus notas, libros, sílabos y exámenes pasados. Estudiora elige la metodología que mejor encaja con tu materia y te prepara flashcards, simulacros y ejercicios basados en tu propio material, citando la página de donde sale cada pregunta.
         </p>
         <nav aria-label="Cuenta" className="flex flex-wrap gap-3">
-          <a href="/registro" className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.98] dark:bg-blue-600 dark:hover:bg-blue-500">
-            Crear cuenta
-          </a>
+          {!signupsClosed() && (
+            <a href="/registro" className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white shadow-sm transition hover:bg-blue-800 active:scale-[0.98] dark:bg-blue-600 dark:hover:bg-blue-500">
+              Crear cuenta
+            </a>
+          )}
           <a href="/entrar" className="rounded-lg border border-zinc-300 px-5 py-2.5 font-medium transition hover:border-blue-400 hover:bg-blue-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
             Entrar
           </a>

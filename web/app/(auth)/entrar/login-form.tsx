@@ -6,7 +6,7 @@ import { Field, Notice, Submit } from "@/components/form";
 import { initialState } from "@/lib/auth/state";
 import { login } from "../actions";
 
-export function LoginForm() {
+export function LoginForm({ signups = true }: { signups?: boolean }) {
   const [state, action, pending] = useActionState(login, initialState);
   const e = state.errors ?? {};
   return (
@@ -17,7 +17,7 @@ export function LoginForm() {
       <Submit pending={pending}>Entrar</Submit>
       <p className="flex flex-wrap justify-between gap-2 text-sm">
         <Link href="/recuperar" className="underline">Olvidé mi contraseña</Link>
-        <Link href="/registro" className="underline">Crear una cuenta</Link>
+        {signups && <Link href="/registro" className="underline">Crear una cuenta</Link>}
       </p>
     </form>
   );

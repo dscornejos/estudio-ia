@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeLlm } from "@/lib/llm/fake";
+import { JobPaused } from "@/lib/llm/resumable";
 import { LlmError, type JsonRequest } from "@/lib/llm/types";
 import { FARMACO } from "@/lib/study/core/__fixtures__/material";
 import { DEFAULT_PREFERENCES, type StudyPreferences } from "@/lib/study/preferences";
@@ -134,6 +135,15 @@ const job = (kind: GenerationJob["kind"], params: GenerationJob["params"] = {}, 
 });
 
 describe("runGenerationJob", () => {
+  it("si se acaba el tiempo del tramo, se pausa sin marcar error ni guardar nada", async () => {
+    const port = new MemoryPort();
+    const paused = { completeJson: () => Promise.reject(new JobPaused()) };
+    const res = await runGenerationJob(port, paused, job("flashcards", { count: 5 }), "fake-model");
+    expect(res).toEqual({ status: "pausado" });
+    expect(port.failed).toHaveLength(0);
+    expect(port.items).toHaveLength(0);
+  });
+
   it("plan: clasifica el material y guarda el plan", async () => {
     const port = new MemoryPort();
     const res = await runGenerationJob(port, llm(), job("plan"), "fake-model");

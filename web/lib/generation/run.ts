@@ -5,6 +5,7 @@
  * Sin "server-only": lo importa el worker (Node) además de Next.
  */
 import type { LlmClient } from "../llm/types";
+import { JobPaused } from "../llm/resumable";
 import { LlmError } from "../llm/types";
 import { classifyMaterial, generateItems, generateMock, StudyInputError } from "../study/core/pipeline";
 import type { StudyPlan } from "../study/core/pipeline";
@@ -85,7 +86,9 @@ export const MAX_GENERATION_ATTEMPTS = 3;
 
 export type GenerationOutcome =
   | { status: "hecho"; resultRef: string | null; result: JobResult }
-  | { status: "error"; errorCode: string; retry: boolean };
+  | { status: "error"; errorCode: string; retry: boolean }
+  /** Se acabó el tiempo del tramo: quien llama devuelve el trabajo a la cola. */
+  | { status: "pausado" };
 
 /** Códigos de error que vale la pena reintentar (el proveedor falló, no el material). */
 const RETRYABLE = new Set(["llm_unavailable", "llm_rate_limited", "llm_truncated", "llm_bad_output", "db_unavailable"]);
@@ -262,6 +265,7 @@ export async function runGenerationJob(
     await port.finish(job.id, null, result);
     return { status: "hecho", resultRef: null, result };
   } catch (e) {
+    if (e instanceof JobPaused) return { status: "pausado" };
     const code = errorCode(e);
     const retry = RETRYABLE.has(code) && job.attempts < MAX_GENERATION_ATTEMPTS;
     // Si tampoco se puede marcar el fallo, el trabajo queda en curso y claim_job lo retoma o lo cierra.

@@ -10,14 +10,9 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { cleanupStaging } from "../lib/ingest/cleanup";
-import { runIngestJob, type JobRow } from "../lib/ingest/pipeline";
+import { processJob, type ClaimedJob } from "../lib/jobs/process";
 import { scanConfigFromEnv } from "../lib/ingest/scan";
-import { supabasePort } from "../lib/ingest/supabase-port";
 import { log } from "../lib/log";
-import { runGenerationJob, type GenerationJob } from "../lib/generation/run";
-import { generationPort, OwnerUsageSink } from "../lib/generation/supabase-port";
-import { metered } from "../lib/llm/metered";
-import { modelRoles } from "../lib/llm/models";
 import { createLlm } from "../lib/llm/provider";
 
 const IDLE_MS = 2000;
@@ -31,10 +26,7 @@ async function main() {
     process.exit(1);
   }
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const port = supabasePort(db);
-  const genPort = generationPort(db);
-  const llmBase = createLlm();
-  const model = modelRoles().generation;
+  const llm = createLlm();
   const scan = scanConfigFromEnv();
   let stopping = false;
   let lastCleanup = 0;
@@ -48,40 +40,12 @@ async function main() {
       if (removed) log("info", { event: "staging_cleanup", status: removed });
     }
     const { data, error } = await db.rpc("claim_job");
-    const job = (Array.isArray(data) ? data[0] : null) as (JobRow & { kind: string; owner_id: string }) | null;
+    const job = (Array.isArray(data) ? data[0] : null) as ClaimedJob | null;
     if (error || !job) {
       await new Promise((r) => setTimeout(r, IDLE_MS));
       continue;
     }
-    const started = Date.now();
-    if (job.kind !== "ingest") {
-      const gen = job as unknown as GenerationJob;
-      if (!llmBase) {
-        await genPort.fail(gen.id, "llm_not_configured", null);
-        log("warn", { event: "generation_job", job_id: gen.id, user_id: gen.owner_id, status: "error", error_code: "llm_not_configured" });
-        continue;
-      }
-      const llm = metered(llmBase, new OwnerUsageSink(db, gen.owner_id));
-      const res = await runGenerationJob(genPort, llm, gen, model);
-      log(res.status === "hecho" ? "info" : "warn", {
-        event: "generation_job",
-        job_id: gen.id,
-        user_id: gen.owner_id,
-        status: res.status,
-        error_code: res.status === "error" ? res.errorCode : undefined,
-        duration_ms: Date.now() - started,
-      });
-      continue;
-    }
-    const outcome = await runIngestJob(port, job, { scan });
-    log(outcome.status === "listo" || outcome.status === "omitido" ? "info" : "warn", {
-      event: "ingest_job",
-      job_id: job.id,
-      user_id: job.owner_id,
-      status: outcome.status,
-      error_code: "errorCode" in outcome ? outcome.errorCode : undefined,
-      duration_ms: Date.now() - started,
-    });
+    await processJob(db, job, { llm, ingest: { scan } });
   }
   log("info", { event: "worker_stopped" });
 }

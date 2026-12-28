@@ -1,3 +1,4 @@
+import { kickJobs } from "@/lib/jobs/inline";
 import { fromDbError, isUuid, notFound, requireSession, UPLOAD_COLUMNS } from "@/lib/material/api";
 
 const ROUTE = "/api/uploads/[id]/complete";
@@ -11,6 +12,7 @@ export async function POST(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return notFound();
   const { data: jobId, error } = await s.supabase.rpc("mark_uploaded", { p_upload_id: id });
   if (error) return fromDbError(error, ROUTE, s.userId);
+  kickJobs();
   const { data: upload } = await s.supabase.from("uploads").select(UPLOAD_COLUMNS).eq("id", id).single();
   return Response.json({ upload, job_id: jobId }, { status: 202 });
 }
