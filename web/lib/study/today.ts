@@ -1,0 +1,80 @@
+/** "Qué toca hoy": actividad (racha y meta diaria) y el siguiente paso. Reglas puras, sin acceso a datos. */
+
+const TZ = "America/Lima";
+const DAY = 86_400_000;
+
+/** AAAA-MM-DD en hora de Lima. */
+export function dayKey(date: Date): string {
+  return date.toLocaleDateString("en-CA", { timeZone: TZ });
+}
+
+export type Activity = {
+  /** Tarjetas distintas repasadas hoy. */
+  today: number;
+  /** Días seguidos con al menos un repaso. Si hoy aún no hay, cuenta hasta ayer: el día no ha terminado. */
+  streak: number;
+  /** Los últimos 7 días, del más antiguo a hoy. */
+  week: { key: string; initial: string; active: boolean }[];
+};
+
+const INITIALS = ["D", "L", "M", "X", "J", "V", "S"];
+
+export function activity(reviews: { reviewed_at: string; study_item_id: string }[], now = new Date()): Activity {
+  const byDay = new Map<string, Set<string>>();
+  for (const r of reviews) {
+    const k = dayKey(new Date(r.reviewed_at));
+    let set = byDay.get(k);
+    if (!set) byDay.set(k, (set = new Set()));
+    set.add(r.study_item_id);
+  }
+  // Perú no tiene horario de verano: restar 24 h siempre cambia de día.
+  const key = (back: number) => dayKey(new Date(now.getTime() - back * DAY));
+  let streak = 0;
+  for (let back = byDay.has(key(0)) ? 0 : 1; byDay.has(key(back)); back++) streak++;
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const k = key(6 - i);
+    return { key: k, initial: INITIALS[new Date(`${k}T12:00:00Z`).getUTCDay()], active: byDay.has(k) };
+  });
+  return { today: byDay.get(key(0))?.size ?? 0, streak, week };
+}
+
+/** Meta del día: el tamaño de sesión elegido, o menos si no hay tanto pendiente. 0 si no toca nada. */
+export function dailyGoal(dailyCards: number, done: number, due: number): number {
+  return Math.min(dailyCards, done + due);
+}
+
+export type TodayCourse = {
+  id: string;
+  name: string;
+  due: number;
+  cards: number;
+  materials: number;
+  /** Días hasta el examen; null si no hay fecha o ya pasó. */
+  examDays: number | null;
+};
+
+export type TodayAction = { courseId: string; title: string; why: string; href: string; cta: string };
+
+const byExam = (a: TodayCourse, b: TodayCourse) => (a.examDays ?? Infinity) - (b.examDays ?? Infinity);
+const cardsWord = (n: number) => (n === 1 ? "tarjeta" : "tarjetas");
+
+/**
+ * Un solo siguiente paso entre todos los cursos: primero repasar lo vencido (examen más cercano, luego
+ * más pendientes); si no hay, completar un curso a medias; si no, practicar el del examen más cercano.
+ * Los cursos llegan ordenados del más nuevo al más antiguo.
+ */
+export function pickToday(courses: TodayCourse[]): TodayAction | null {
+  if (courses.length === 0) return null;
+  const due = courses.filter((c) => c.due > 0).sort((a, b) => byExam(a, b) || b.due - a.due)[0];
+  if (due) {
+    return { courseId: due.id, title: `Repasa ${due.due} ${cardsWord(due.due)} de ${due.name}`, why: "Repasar justo cuando estás por olvidar es lo que más fija la memoria.", href: `/estudio/${due.id}/flashcards`, cta: "Empezar repaso" };
+  }
+  const pending = [...courses].sort(byExam).find((c) => c.cards === 0);
+  if (pending) {
+    return pending.materials === 0
+      ? { courseId: pending.id, title: `Sube material de ${pending.name}`, why: "Todo lo que generamos sale de tus apuntes, libros y exámenes.", href: `/estudio/${pending.id}/material`, cta: "Subir material" }
+      : { courseId: pending.id, title: `Crea las flashcards de ${pending.name}`, why: "Recordar sin mirar funciona mejor que releer.", href: `/estudio/${pending.id}/flashcards`, cta: "Crear flashcards" };
+  }
+  const next = [...courses].sort(byExam)[0];
+  return { courseId: next.id, title: `Vas al día. ¿Practicamos ${next.name}?`, why: "La práctica extra no cambia tu calendario de repasos.", href: `/estudio/${next.id}/flashcards?practica=1`, cta: "Practicar" };
+}

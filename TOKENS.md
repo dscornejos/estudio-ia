@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-14T12:55:31Z }
+generated: { by: process:abm-tokens, at: 2026-12-28T21:14:51Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 366,384 tokens (entrada 274,788 · salida 91,596) en 9 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 9 eventos.
+- **Total:** 450,908 tokens (entrada 338,181 · salida 112,727) en 10 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 10 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 9 | 274,788 | 91,596 | n/d |
+| build | 10 | 338,181 | 112,727 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -26,6 +26,7 @@ generated: { by: process:abm-tokens, at: 2026-12-14T12:55:31Z }
 |---|---|---|---|---|
 | FU-03 | 1 | 70,596 | 23,532 | n/d |
 | FU-04 | 2 | 69,957 | 23,319 | n/d |
+| DU-07 | 1 | 63,393 | 21,131 | n/d |
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
 | FU-01 | 1 | 16,437 | 5,479 | n/d |
@@ -37,13 +38,13 @@ generated: { by: process:abm-tokens, at: 2026-12-14T12:55:31Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 9 | 274,788 | 91,596 | n/d |
+| — | 10 | 338,181 | 112,727 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 366,384 | 3000000 | 6000000 | ok |
+| total | 450,908 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -52,3 +53,4 @@ generated: { by: process:abm-tokens, at: 2026-12-14T12:55:31Z }
 | unit:FU-06 | 61,364 | 200000 | 800000 | ok |
 | unit:DU-02 | 13,080 | 200000 | 800000 | ok |
 | unit:DU-04 | 21,288 | 200000 | 800000 | ok |
+| unit:DU-07 | 84,524 | 200000 | 800000 | ok |

@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Oscuro: sigue al sistema, salvo que se elija a mano en Mi cuenta (data-theme en <html>). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
 /*
  * Identidad Estudiora = estudio + aurora.
  * Noche índigo de fondo y una aurora (verde agua → violeta → rosa) como acento. Se re-mapean las
@@ -64,8 +76,19 @@
   --color-foreground: var(--foreground);
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0c0b1a;
+  --foreground: #ececf6;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --background: #0c0b1a;
     --foreground: #ececf6;
   }
@@ -112,4 +135,9 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Modo concentración: fuera cabecera, curso y pestañas; queda la tarjeta. */
+:root[data-focus] [data-chrome] {
+  display: none;
 }

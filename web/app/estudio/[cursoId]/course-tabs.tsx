@@ -26,7 +26,7 @@ export function CourseTabs({ cursoId }: { cursoId: string }) {
     nav.scrollLeft += offset - (nav.clientWidth - tab.clientWidth) / 2;
   }, [pathname]);
   return (
-    <nav ref={navRef} aria-label="Secciones del curso" className="-mx-4 overflow-x-auto [scrollbar-width:none] border-b border-zinc-200 px-4 sm:mx-0 sm:px-0 dark:border-zinc-800">
+    <nav ref={navRef} data-chrome aria-label="Secciones del curso" className="-mx-4 overflow-x-auto [scrollbar-width:none] border-b border-zinc-200 px-4 sm:mx-0 sm:px-0 dark:border-zinc-800">
       <ul className="flex min-w-max gap-1">
         {TABS.map((t) => {
           const href = `/estudio/${cursoId}/${t.slug}`;

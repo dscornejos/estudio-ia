@@ -193,3 +193,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Migración `20261228210500_tutor.sql` con rollback y tests SQL.
 - Verificado: tests SQL, unitarios, tipos, lint, build y recorrido en navegador móvil (390 px) con Postgres, PostgREST y worker reales, sesión simulada y un servidor que imita a Gemini.
 - No verificado: calidad, tiempo y esquema con el Gemini real (la clave está solo en la laptop de Diego) y Supabase completo.
+
+## 2026-12-28 — Interfaz más cómoda y móvil
+
+- Inicio con "Qué toca hoy" (un botón), meta diaria, racha y primeros pasos.
+- Repaso: gestos en pantallas táctiles, atajos visibles y modo concentración con temporizador.
+- App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
+- Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.
