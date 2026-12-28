@@ -14,6 +14,11 @@ describe("createUploadSchema", () => {
     expect(createUploadSchema.safeParse(base).success).toBe(true);
   });
 
+  it("quita marcas de dirección que disfrazan la extensión", () => {
+    expect(createUploadSchema.parse({ ...base, file_name: "tarea\u202Efdp.exe" }).file_name).toBe("tareafdp.exe");
+    expect(createUploadSchema.safeParse({ ...base, file_name: "\u200B" }).success).toBe(false);
+  });
+
   it("rechaza nombres con rutas o caracteres de control", () => {
     expect(createUploadSchema.safeParse({ ...base, file_name: "../x.pdf" }).success).toBe(false);
     expect(createUploadSchema.safeParse({ ...base, file_name: "a\u0000.pdf" }).success).toBe(false);

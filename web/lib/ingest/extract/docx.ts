@@ -1,7 +1,7 @@
 import type { ExtractLimits, ExtractResult, PageText } from "../types";
 import { readZip } from "../zip";
 import { finish, normalizeSpaces } from "./pages";
-import { hasDoctypeOrEntity, tokenize } from "./xml";
+import { dropHiddenRuns, hasDoctypeOrEntity, tokenize } from "./xml";
 
 const MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
 
@@ -15,7 +15,7 @@ export function extractDocx(bytes: Uint8Array, limits: ExtractLimits): ExtractRe
 
   const pages: string[] = [];
   let cur = "";
-  for (const t of tokenize(xml, "w")) {
+  for (const t of tokenize(dropHiddenRuns(xml), "w")) {
     if (t.kind === "text") cur += t.text;
     else if (t.kind === "tab") cur += "\t";
     else if (t.kind === "pEnd") cur += "\n";
