@@ -71,7 +71,8 @@ function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; prac
     }
   }
 
-  const generator = <PracticeGenerator cursoId={cursoId} kind="exercises" label="Generar ejercicios" practice={practice} onDone={() => { onAnswered(); void load(); }} />;
+  const some = !!items?.some((e) => !e.blocked);
+  const generator = <PracticeGenerator cursoId={cursoId} kind="exercises" label={some ? "Generar más ejercicios" : "Generar ejercicios"} quiet={some} practice={practice} onDone={() => { onAnswered(); void load(); }} />;
   const topics = practice?.topics ?? [];
   const filter = topics.length > 1 && (
     <label className="flex max-w-full items-center gap-3">
@@ -93,7 +94,7 @@ function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; prac
         <>
           {generator}
           {filter}
-          <p>Aún no tienes ejercicios de este tema. Elígelo en «Temas» y genera algunos.</p>
+          <p>Aún no tienes ejercicios de este tema. Elígelo en «Opciones» y genera algunos.</p>
         </>
       ) : visible.length === 0 ? (
         <EmptyState title="Aún no hay ejercicios" action={generator}>
@@ -101,8 +102,10 @@ function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; prac
         </EmptyState>
       ) : (
         <>
-          {generator}
-          {filter}
+          <div className="flex flex-col gap-4">
+            {filter}
+            {generator}
+          </div>
           <ol className="flex flex-col gap-4">
             {visible.map((e, i) => (
               <ExerciseCard key={e.id} item={e} courseId={cursoId} onAnswered={onAnswered} number={i + 1} onHide={() => void hide(e.id)} />

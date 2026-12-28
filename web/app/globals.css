@@ -97,6 +97,14 @@
   --foreground: #0f2533;
   --surface: #ffffff;
   --mark: #ffe267;
+  /* Alto de la barra fija del celular: lo pegado abajo se apoya encima de ella. */
+  --barra: calc(3.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --barra: 0px;
+  }
 }
 
 @theme inline {
@@ -221,7 +229,10 @@
   }
 }
 
-/* Modo concentración: fuera cabecera, curso y pestañas; queda la tarjeta. */
+/* Modo concentración y simulacro en curso: fuera cabecera, curso y pestañas; queda lo que se estudia. */
+:root[data-focus] {
+  --barra: env(safe-area-inset-bottom);
+}
 :root[data-focus] [data-chrome] {
   display: none;
 }
