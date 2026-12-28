@@ -70,6 +70,18 @@ describe("classifyMaterial", () => {
     expect(p.fallback_used).toBe(false);
   });
 
+  it("guarda los temas y lo que se suele preguntar, saneados y sin repetir", async () => {
+    const llm = medLlm({ classify: () => ({ ...classification, topics: ["IECA", "ieca ", "<b>Betabloqueantes</b>."], focus: ["mecanismo de acción", ""] }) });
+    const p = await classifyMaterial(llm, FARMACO);
+    expect(p.topics).toEqual(["IECA", "B Betabloqueantes /b"]);
+    expect(p.focus).toEqual(["Mecanismo de acción"]);
+  });
+
+  it("sin temas ni enfoque válidos el plan sirve igual", async () => {
+    const llm = medLlm({ classify: () => ({ ...classification, topics: "x" }) });
+    expect(await classifyMaterial(llm, FARMACO)).toMatchObject({ domain: "medicina_salud", topics: [], focus: [] });
+  });
+
   it("con baja confianza usa la metodología general", async () => {
     const llm = medLlm({ classify: () => ({ ...classification, confidence: 0.3 }) });
     const p = await classifyMaterial(llm, FARMACO);

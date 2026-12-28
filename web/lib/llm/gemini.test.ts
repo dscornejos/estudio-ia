@@ -107,4 +107,88 @@ describe("GeminiLlm", () => {
       expect(err).toMatchObject({ code, usage: { input_tokens: 10, output_tokens: 8 } });
     }
   });
+
+  describe("modelo de respaldo", () => {
+    const daily = () => new ApiError({ message: '{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}', status: 429 });
+    const models = (g: { mock: { calls: unknown[][] } }) => g.mock.calls.map((c) => (c[0] as { model: string }).model);
+
+    it("con la cuota diaria agotada pasa al respaldo y no vuelve a gastar en el agotado hasta que se renueva", async () => {
+      let now = new Date("2026-12-28T21:00:00Z");
+      const { client, generateContent } = fakeClient(daily(), ok("{}"));
+      const llm = new GeminiLlm({ client, roles, fallbacks: ["lite"], sleep: noWait, now: () => now });
+      await llm.completeJson(req);
+      await llm.completeJson(req);
+      expect(models(generateContent)).toEqual(["gemini-3.5-flash", "lite", "lite"]);
+      now = new Date("2026-12-29T09:00:00Z");
+      await llm.completeJson(req);
+      expect(models(generateContent).at(-1)).toBe("gemini-3.5-flash");
+    });
+
+    it("si todos agotaron la cuota, el error dice cuándo se renueva", async () => {
+      const { client } = fakeClient(daily());
+      const llm = new GeminiLlm({ client, roles, fallbacks: ["lite"], sleep: noWait, now: () => new Date("2026-12-28T21:00:00Z") });
+      const e = await llm.completeJson(req).catch((x) => x);
+      expect(e).toMatchObject({ code: "llm_quota_day" });
+      expect(e.retryAt.toISOString()).toBe("2026-12-29T08:10:00.000Z");
+    });
+
+    it("con todos agotados, un nuevo intento vuelve a preguntar: la cuota pudo volver antes", async () => {
+      const { client, generateContent } = fakeClient(daily(), daily(), ok("{}"));
+      const llm = new GeminiLlm({ client, roles, fallbacks: ["lite"], sleep: noWait, now: () => new Date("2026-12-28T21:00:00Z") });
+      await llm.completeJson(req).catch(() => {});
+      await llm.completeJson(req);
+      expect(models(generateContent)).toEqual(["gemini-3.5-flash", "lite", "gemini-3.5-flash"]);
+    });
+
+    it("con el modelo saturado prueba el respaldo tras un solo reintento", async () => {
+      const busy = new ApiError({ message: "overloaded", status: 503 });
+      const { client, generateContent } = fakeClient(busy, busy, ok("{}"));
+      await new GeminiLlm({ client, roles, fallbacks: ["lite"], sleep: noWait }).completeJson(req);
+      expect(models(generateContent)).toEqual(["gemini-3.5-flash", "gemini-3.5-flash", "lite"]);
+    });
+
+    it("una credencial inválida no prueba otros modelos", async () => {
+      const { client, generateContent } = fakeClient(new ApiError({ message: "denied", status: 403 }));
+      await expect(new GeminiLlm({ client, roles, fallbacks: ["lite"], sleep: noWait }).completeJson(req)).rejects.toMatchObject({ code: "llm_auth" });
+      expect(generateContent).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("respeta la espera que pide el proveedor en un 429", async () => {
+    const sleep = vi.fn(noWait);
+    const { client } = fakeClient(new ApiError({ message: '{"details":[{"retryDelay":"34.2s"}]}', status: 429 }), ok("{}"));
+    await new GeminiLlm({ client, roles, sleep }).completeJson(req);
+    expect(sleep).toHaveBeenCalledWith(35_000);
+  });
+
+  describe("streaming", () => {
+    const chunk = (text: string, finishReason?: string) => ({
+      modelVersion: "m",
+      candidates: [{ finishReason, content: { parts: [{ text }] } }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
+    });
+    const streamClient = (gen: () => AsyncGenerator<unknown>) =>
+      ({ models: { generateContentStream: vi.fn(async () => gen()) } }) as unknown as Pick<GoogleGenAI, "models">;
+
+    it("con onText entrega el texto acumulado y al final el JSON completo", async () => {
+      const seen: string[] = [];
+      const client = streamClient(async function* () {
+        yield chunk('{"items":');
+        yield chunk("[]}", "STOP");
+      });
+      const res = await new GeminiLlm({ client, roles, sleep: noWait }).completeJson({ ...req, onText: (t) => seen.push(t) });
+      expect(seen).toEqual(['{"items":', '{"items":[]}']);
+      expect(res).toEqual({ data: { items: [] }, usage: { purpose: "generate", model: "m", input_tokens: 10, output_tokens: 5 } });
+    });
+
+    it("si se corta a mitad no repite la llamada y conserva el consumo", async () => {
+      const client = streamClient(async function* () {
+        yield chunk('{"items":[{"a":1},');
+        throw new TypeError("terminated");
+      });
+      const e = await new GeminiLlm({ client, roles, fallbacks: ["lite"], sleep: noWait }).completeJson({ ...req, onText: () => {} }).catch((x) => x);
+      expect(e).toMatchObject({ code: "llm_interrupted", usage: { input_tokens: 10, output_tokens: 5 } });
+      expect(client.models.generateContentStream).toHaveBeenCalledTimes(1);
+    });
+  });
 });

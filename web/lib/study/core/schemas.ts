@@ -18,9 +18,11 @@ export const classifyJsonSchema = {
     level: { type: "string", enum: [...LEVELS] },
     language: { type: "string", description: "Código ISO 639-1 del idioma del material, p. ej. 'es'" },
     confidence: { type: "number", description: "Entre 0 y 1" },
-    rationale: { type: "string", description: "Una o dos frases" },
+    rationale: { type: "string", description: "Una o dos frases dirigidas al estudiante, en su idioma, sobre qué se ve en el material y cómo se examina" },
+    topics: { type: "array", items: { type: "string" }, description: "De 3 a 10 temas principales del material, en el orden en que conviene estudiarlos, de 1 a 5 palabras" },
+    focus: { type: "array", items: { type: "string" }, description: "De 3 a 6 tipos de cosas que se suelen preguntar en esta materia concreta, p. ej. 'mecanismo de acción'" },
   },
-  required: ["subject", "domain", "level", "language", "confidence", "rationale"],
+  required: ["subject", "domain", "level", "language", "confidence", "rationale", "topics", "focus"],
   additionalProperties: false,
 } as const;
 
@@ -31,6 +33,9 @@ export const classifySchema = z.object({
   language: z.string().min(2).max(10),
   confidence: z.number(),
   rationale: z.string().max(1000),
+  // Ayudas para el plan: si vienen mal, el plan sirve igual sin ellas.
+  topics: z.array(z.string()).max(40).catch([]),
+  focus: z.array(z.string()).max(40).catch([]),
 });
 
 export const itemsJsonSchema = {

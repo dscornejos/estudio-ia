@@ -10,6 +10,7 @@ export const DOMAINS = [
   "programacion",
   "idiomas",
   "derecho_humanidades", // derecho, historia, filosofía, ciencias sociales
+  "economia_negocios", // economía, contabilidad, finanzas, administración, marketing
   "general",
 ] as const;
 
@@ -78,6 +79,14 @@ export const METHODOLOGIES: Record<Domain, Methodology> = {
     why: "Importa conectar ideas y argumentar, no solo memorizar.",
     flashcardShare: 0.4,
     exerciseFormats: ["respuesta_abierta", "analisis_caso"],
+  },
+  economia_negocios: {
+    id: "casos-e-interpretacion",
+    name: "Problemas con interpretación + análisis de casos",
+    techniques: ["resolver con datos y explicar el resultado", "relaciones de causa y efecto", "casos de empresa o de mercado"],
+    why: "No basta con calcular: los exámenes piden interpretar el resultado y justificar una decisión.",
+    flashcardShare: 0.4,
+    exerciseFormats: ["problema", "analisis_caso"],
   },
   general: {
     id: "recuerdo-activo-general",

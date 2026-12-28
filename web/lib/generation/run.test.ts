@@ -113,8 +113,30 @@ class MemoryPort implements GenerationPort {
   async existingItems() {
     return this.items.filter((i) => i.type === "flashcard").map((i) => ({ front: i.body.front, back: i.body.back }));
   }
-  async setProgress(_id: string, n: number) {
+  liveCreated: number[] = [];
+  async setProgress(_id: string, n: number, result?: JobResult) {
     this.progressLog.push(n);
+    if (result) this.liveCreated.push(result.created);
+  }
+  /** Tarjetas de cada llamada a appendCards, con el trabajo que las creó. */
+  cardJobs: string[] = [];
+  async savedCards() {
+    return this.items.filter((i) => i.type === "flashcard").map((i, n) => ({ front: i.body.front, back: i.body.back, sourceId: i.source_upload_id, page: i.source_page, jobId: this.cardJobs[n] ?? null }));
+  }
+  async appendCards(j: GenerationJob, rows: ItemRow[]) {
+    rows.forEach((r) => {
+      this.items.push({ ...r, id: `item-${this.items.length + 1}` });
+      this.cardJobs.push(j.id);
+    });
+    return rows.length;
+  }
+  active = true;
+  async isActive() {
+    return this.active;
+  }
+  paused: { id: string; code: string; until: Date }[] = [];
+  async pause(j: GenerationJob, code: string, until: Date) {
+    this.paused.push({ id: j.id, code, until });
   }
   async finish(id: string, ref: string | null, result: JobResult) {
     this.finished.push({ id, ref, result });
@@ -178,7 +200,7 @@ describe("runGenerationJob", () => {
     const port = new MemoryPort();
     await runGenerationJob(port, llm(), job("flashcards", { count: 5 }), "fake-model");
     const first = port.items.length;
-    await runGenerationJob(port, llm(), job("flashcards", { count: 5 }), "fake-model");
+    await runGenerationJob(port, llm(), { ...job("flashcards", { count: 5 }), id: "job-2" }, "fake-model");
     expect(port.items.length).toBe(first);
   });
 
@@ -228,6 +250,74 @@ describe("runGenerationJob", () => {
     const port = new MemoryPort();
     const res = await runGenerationJob(port, llm({ classify: over }), job("plan"), "m");
     expect(res).toEqual({ status: "error", errorCode: "llm_budget_exceeded", retry: false });
+  });
+});
+
+describe("flashcards que se pausan y se retoman", () => {
+  const PHRASES = [
+    "Los betabloqueantes reducen la frecuencia cardiaca",
+    "Están contraindicados en el asma grave",
+    "el bloqueo beta2 puede provocar broncoespasmo",
+    "pueden causar tos seca persistente por acumulación de bradicinina",
+    "El efecto adverso más grave es el angioedema",
+  ];
+  const NAMES = ["propranolol", "salbutamol", "broncoespasmo severo", "enalapril", "angioedema facial"];
+  const five = (from: number, to: number) => ({ items: PHRASES.slice(from, to).map((q, i) => ({ ...card(i + from < 3 ? 1 : 3, q), front: `¿Qué relación tiene ${NAMES[i + from]} aquí?`, back: `Respuesta ${NAMES[i + from]} detallada` })) });
+  const quota = (retryAt?: Date) => new LlmError("llm_quota_day", "x", undefined, retryAt);
+  const fail = (e: Error) => () => {
+    throw e;
+  };
+
+  it("sin cuota a mitad: conserva lo creado, queda en pausa hasta la renovación y luego completa solo lo que falta", async () => {
+    const port = new MemoryPort();
+    const until = new Date("2026-12-29T08:10:00Z");
+    let n = 0;
+    const first = llm({ generate: () => (n++ === 0 ? five(0, 2) : fail(quota(until))()) });
+    const res = await runGenerationJob(port, first, job("flashcards", { count: 5 }), "m");
+    expect(res).toEqual({ status: "pausado", errorCode: "llm_quota_day", until });
+    expect(port.items).toHaveLength(2);
+    expect(port.liveCreated.at(-1)).toBe(2);
+    expect(port.failed).toEqual([]);
+
+    const second = llm({ generate: () => five(0, 5) });
+    await runGenerationJob(port, second, job("flashcards", { count: 5 }), "m");
+    expect(port.items).toHaveLength(5);
+    expect(port.finished.at(-1)!.result).toMatchObject({ created: 5, requested: 5 });
+    expect(second.calls.some((c) => c.purpose === "classify")).toBe(false);
+  });
+
+  it("si ya estaban todas guardadas, termina sin llamar al modelo", async () => {
+    const port = new MemoryPort();
+    await runGenerationJob(port, llm({ generate: () => five(0, 5) }), job("flashcards", { count: 5 }), "m");
+    const again = llm();
+    await runGenerationJob(port, again, job("flashcards", { count: 5 }), "m");
+    expect(again.calls).toHaveLength(0);
+    expect(port.items).toHaveLength(5);
+  });
+
+  it("la pausa vale para cualquier generación, y no dura más de una semana", async () => {
+    const port = new MemoryPort();
+    const down = llm({ classify: fail(quota()) });
+    expect((await runGenerationJob(port, down, job("plan"), "m")).status).toBe("pausado");
+    expect(port.paused[0].until.getTime()).toBeGreaterThan(Date.now());
+    const old = { ...job("plan"), created_at: new Date(Date.now() - 8 * 86_400_000).toISOString() };
+    expect(await runGenerationJob(port, down, old, "m")).toMatchObject({ status: "error", errorCode: "llm_quota_day", retry: false });
+  });
+
+  it("si se acaban los reintentos con tarjetas ya creadas, las entrega con aviso en vez de un error", async () => {
+    const port = new MemoryPort();
+    let n = 0;
+    const flaky = llm({ generate: () => (n++ === 0 ? five(0, 2) : fail(new LlmError("llm_unavailable", "x"))()) });
+    const res = await runGenerationJob(port, flaky, job("flashcards", { count: 5 }, 3), "m");
+    expect(res).toMatchObject({ status: "hecho", result: { created: 2, requested: 5, warnings: ["incompleto"] } });
+  });
+
+  it("cancelado: no llama a generar", async () => {
+    const port = new MemoryPort();
+    port.active = false;
+    const fake = llm();
+    await runGenerationJob(port, fake, job("flashcards", { count: 5 }), "m");
+    expect(fake.calls.filter((c) => c.purpose === "generate")).toHaveLength(0);
   });
 });
 
