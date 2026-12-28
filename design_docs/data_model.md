@@ -68,7 +68,7 @@ erDiagram
 | `reviews` | Historial de repaso espaciado. | Solo se escriben con `record_review(item, nota)`, que calcula el SM-2 simplificado de `web/lib/study/scheduler.ts`. La vista `card_schedule` da el estado vigente de cada flashcard; una nueva vence al crearse. |
 | `mock_exams` / `mock_questions` / `mock_attempts` | Simulacros, sus preguntas e intentos. | `blueprint`: formato inferido de exámenes pasados. `submit_attempt()` corrige las de opción múltiple; abiertas y ejercicios se autoevalúan con la respuesta modelo. La nota no la puede escribir el estudiante. `late`: enviado después de `time_limit_min` + 2 min (lo calcula el servidor); se corrige pero no cuenta para el progreso. Las preguntas bloqueadas no se corrigen. |
 | `llm_usage` | Tokens por usuario y propósito. | Alimenta el tope de gasto y el ledger de tokens. Sin contenido. |
-| `jobs` | Cola de trabajos: `ingest` y generación (`plan`, `flashcards`, `exercises`, `mock`). | `claim_job()` con SKIP LOCKED; reintentos con backoff; `enqueue_generation()` valida parámetros y es idempotente por materia y tipo; `result` solo cifras y códigos. |
+| `jobs` | Cola de trabajos: `ingest` y generación (`plan`, `flashcards`, `exercises`, `mock`). | `claim_job()` con SKIP LOCKED (una generación sin señal del worker en 5 min se reasigna) y `claim_ingest_job()` solo para ingesta; reintentos con backoff; `cancel_generation()` y `resume_generation()` para el dueño; `enqueue_generation()` valida parámetros y es idempotente por materia y tipo; `result` solo cifras y códigos. |
 
 ## Índices
 
