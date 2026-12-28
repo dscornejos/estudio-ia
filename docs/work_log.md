@@ -195,3 +195,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Páginas de error y 404 con la marca.
 - Verificado: con Supabase local real y dos cuentas en navegador, entrada, subida e ingesta por la interfaz, 15 peticiones de la otra cuenta (todas 404) y funciones internas sin sesión (401). Tests SQL, rollback y reaplicación, pruebas, lint, tipos y build.
 - No verificado: generación con modelo real. Riesgo residual: texto blanco sobre fondo blanco en un PDF sigue llegando a la IA, tratado solo como dato.
+
+## 2026-12-28 — Interfaz más cómoda y móvil
+
+- Inicio con "Qué toca hoy" (un botón), meta diaria, racha y primeros pasos.
+- Repaso: gestos en pantallas táctiles, atajos visibles y modo concentración con temporizador.
+- App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
+- Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.

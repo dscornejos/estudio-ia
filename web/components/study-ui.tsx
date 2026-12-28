@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/brand";
+import { NavLinks } from "@/components/nav-links";
 import type { Citation } from "@/lib/study/types";
 
 export const btnPrimary =
@@ -64,15 +64,19 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
 
 export function PageShell({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-      <header className="flex items-center justify-between gap-4">
-        <Wordmark />
-        <nav aria-label="Principal" className="flex gap-1 text-sm">
-          <Link href="/estudio" className="rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Mis cursos</Link>
-          <Link href="/cuenta" className="rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Mi cuenta</Link>
-        </nav>
-      </header>
-      <div className="animate-fade-up flex flex-col gap-6">{children}</div>
-    </main>
+    <>
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-blue-700 focus:px-4 focus:py-2 focus:text-white">
+        Saltar al contenido
+      </a>
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-10">
+        <header data-chrome className="flex items-center justify-between gap-4">
+          <Wordmark />
+          <nav aria-label="Principal" className="flex gap-1 text-sm">
+            <NavLinks />
+          </nav>
+        </header>
+        <div id="contenido" tabIndex={-1} className="animate-fade-up flex flex-col gap-6 focus:outline-none">{children}</div>
+      </main>
+    </>
   );
 }
