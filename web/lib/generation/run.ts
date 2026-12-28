@@ -5,6 +5,7 @@
  * Sin "server-only": lo importa el worker (Node) además de Next.
  */
 import type { LlmClient } from "../llm/types";
+import { JobPaused } from "../llm/resumable";
 import { LlmError } from "../llm/types";
 import { classifyMaterial, StudyInputError } from "../study/core/pipeline";
 import { generateExercises, generateMock, type Difficulty } from "../study/core/practice";
@@ -132,6 +133,8 @@ export const MAX_GENERATION_ATTEMPTS = 3;
 export type GenerationOutcome =
   | { status: "hecho"; resultRef: string | null; result: JobResult }
   | { status: "error"; errorCode: string; retry: boolean }
+  /** Se acabó el tiempo del tramo: quien llama devuelve el trabajo a la cola. advanced: guardó tarjetas nuevas. */
+  | { status: "tramo"; advanced: boolean }
   /** Cuota diaria agotada: sigue solo a partir de `until`. */
   | { status: "pausado"; errorCode: string; until: Date };
 
@@ -274,6 +277,7 @@ export async function runGenerationJob(
   };
   /** Tarjetas ya guardadas por este trabajo: si algo falla después, no se pierden. */
   let partial: JobResult | null = null;
+  let advanced = false;
   try {
     const pages = await port.loadPages(job.owner_id, job.course_id, job.params.topic_id);
     await progress(PROGRESS.loaded);
@@ -354,6 +358,7 @@ export async function runGenerationJob(
             const { rows } = toItemRows(cards, pages, topicId);
             const n = rows.length ? await port.appendCards(job, rows, model) : 0;
             state.created += n;
+            if (n > 0) advanced = true;
             if (state.created > 0) partial = state;
             last = Math.min(99, Math.round(PROGRESS.planned + ((PROGRESS.generated - PROGRESS.planned) * state.created) / requested));
             await port.setProgress(job.id, last, state).catch(() => undefined);
@@ -378,6 +383,7 @@ export async function runGenerationJob(
     await port.finish(job.id, null, result);
     return { status: "hecho", resultRef: null, result };
   } catch (e) {
+    if (e instanceof JobPaused) return { status: "tramo", advanced };
     const code = errorCode(e);
     const until = pauseUntil(e, job);
     if (until) {

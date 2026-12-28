@@ -18,6 +18,16 @@ Next.js 16 (App Router, TypeScript, Tailwind 4) + Supabase. Diseño en `../desig
 3. Base local opcional (requiere Docker): `npm run db -- start`.
 4. `npm run dev` y abre <http://localhost:3000>. `GET /api/health` dice qué configuración falta.
 
+## En la nube
+
+La app privada de Diego corre en <https://estudiora-kappa.vercel.app> (Vercel Hobby + Supabase gratis, registro cerrado). Cada cambio en `main` se publica solo; las ramas no.
+
+- Primera vez, o para volver a copiar lo local: `npm run nube` en la laptop (Docker Desktop abierto y base local en marcha). Aplica migraciones, copia cuentas, material y avances, y guarda las claves en Vercel sin mostrarlas. Lo que ya está en la nube no se toca.
+- **Migraciones nuevas:** no se aplican al publicar. Tras fusionar una, `npm run db -- db push --remote=ubfdtgijykjqeldgpqfq` (o `npm run nube`).
+- Sin worker aparte (`JOBS_RUNNER=inline`): los trabajos corren dentro de la app después de responder. Una función dura como mucho 300 s, así que la generación va por tramos y guarda cada respuesta del modelo hasta terminar (`lib/jobs/`, `lib/llm/resumable.ts`). Una tarea diaria limpia y retoma lo pendiente.
+- `SIGNUPS=closed` oculta el registro; la base además rechaza cualquier correo fuera de `signup_allowlist`.
+- El nivel gratuito de Gemini puede usar lo enviado: solo material propio (P-051).
+
 ## Verificar
 
 `npm run lint` · `npm run typecheck` · `npm test` · `npm run build` (lo mismo que corre CI).

@@ -10,13 +10,10 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { cleanupStaging } from "../lib/ingest/cleanup";
-import { runIngestJob, type JobRow } from "../lib/ingest/pipeline";
+import { processJob, type ClaimedJob } from "../lib/jobs/process";
+import { heartbeat } from "../lib/jobs/slices";
 import { scanConfigFromEnv } from "../lib/ingest/scan";
-import { supabasePort } from "../lib/ingest/supabase-port";
 import { log } from "../lib/log";
-import { runGenerationJob, type GenerationJob } from "../lib/generation/run";
-import { generationPort, OwnerUsageSink } from "../lib/generation/supabase-port";
-import { metered } from "../lib/llm/metered";
 import { modelRoles } from "../lib/llm/models";
 import { createLlm } from "../lib/llm/provider";
 import { runTutorLoop } from "../lib/tutor/loop";
@@ -33,20 +30,16 @@ async function main() {
     process.exit(1);
   }
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const port = supabasePort(db);
-  const genPort = generationPort(db);
-  const llmBase = createLlm();
-  const model = modelRoles().generation;
+  const llm = createLlm();
   const scan = scanConfigFromEnv();
   let stopping = false;
   let lastCleanup = 0;
   for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => (stopping = true));
   log("info", { event: "worker_started" });
   // El tutor responde en paralelo: no espera a que termine una generación.
-  const tutor = runTutorLoop(db, llmBase, model, () => stopping);
+  const tutor = runTutorLoop(db, llm, modelRoles().generation, () => stopping);
 
-  type Claimed = JobRow & { kind: string; owner_id: string };
-  const claim = (fn: "claim_job" | "claim_ingest_job") => async (): Promise<Claimed | null> => {
+  const claim = (fn: "claim_job" | "claim_ingest_job") => async (): Promise<ClaimedJob | null> => {
     if (Date.now() - lastCleanup > CLEANUP_EVERY_MS) {
       lastCleanup = Date.now();
       const removed = await cleanupStaging(db).catch(() => 0);
@@ -54,46 +47,16 @@ async function main() {
     }
     const { data, error } = await db.rpc(fn);
     if (error) throw new Error("db");
-    return (Array.isArray(data) ? data[0] : null) as Claimed | null;
+    return (Array.isArray(data) ? data[0] : null) as ClaimedJob | null;
   };
 
-  async function run(job: Claimed) {
-    const started = Date.now();
-    if (job.kind !== "ingest") {
-      const gen = job as unknown as GenerationJob;
-      if (!llmBase) {
-        await genPort.fail(gen.id, "llm_not_configured", null);
-        log("warn", { event: "generation_job", job_id: gen.id, user_id: gen.owner_id, status: "error", error_code: "llm_not_configured" });
-        return;
-      }
-      const llm = metered(llmBase, new OwnerUsageSink(db, gen.owner_id));
-      const res = await runGenerationJob(genPort, llm, gen, model);
-      log(res.status === "hecho" ? "info" : "warn", {
-        event: "generation_job",
-        job_id: gen.id,
-        user_id: gen.owner_id,
-        status: res.status,
-        error_code: res.status === "hecho" ? undefined : res.errorCode,
-        duration_ms: Date.now() - started,
-      });
-      return;
-    }
-    const outcome = await runIngestJob(port, job, { scan });
-    log(outcome.status === "listo" || outcome.status === "omitido" ? "info" : "warn", {
-      event: "ingest_job",
-      job_id: job.id,
-      user_id: job.owner_id,
-      status: outcome.status,
-      error_code: "errorCode" in outcome ? outcome.errorCode : undefined,
-      duration_ms: Date.now() - started,
-    });
+  async function run(job: ClaimedJob) {
+    await processJob(db, job, { llm, ingest: { scan } });
   }
 
   const shared = {
     run,
-    async heartbeat(id: string) {
-      await db.from("jobs").update({ locked_at: new Date().toISOString() }).eq("id", id).eq("status", "en_curso");
-    },
+    heartbeat: (id: string) => heartbeat(db, id),
     stopping: () => stopping,
     onError: (event: string, job_id?: string) => log("error", { event, job_id }),
     running: new Set<string>(),

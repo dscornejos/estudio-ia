@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-28T22:57:02Z }
+generated: { by: process:abm-tokens, at: 2026-12-28T23:01:07Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 1,187,076 tokens (entrada 890,307 · salida 296,769) en 13 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 13 eventos.
+- **Total:** 1,286,684 tokens (entrada 965,013 · salida 321,671) en 14 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 14 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 13 | 890,307 | 296,769 | n/d |
+| build | 14 | 965,013 | 321,671 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -27,6 +27,7 @@ generated: { by: process:abm-tokens, at: 2026-12-28T22:57:02Z }
 | DU-04 | 2 | 249,069 | 83,023 | n/d |
 | GEN-2812 | 1 | 208,740 | 69,580 | n/d |
 | SEG-2812 | 1 | 110,283 | 36,761 | n/d |
+| NUBE-2812 | 1 | 74,706 | 24,902 | n/d |
 | FU-03 | 1 | 70,596 | 23,532 | n/d |
 | FU-04 | 2 | 69,957 | 23,319 | n/d |
 | DU-07 | 1 | 63,393 | 21,131 | n/d |
@@ -40,13 +41,13 @@ generated: { by: process:abm-tokens, at: 2026-12-28T22:57:02Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 13 | 890,307 | 296,769 | n/d |
+| — | 14 | 965,013 | 321,671 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 1,187,076 | 3000000 | 6000000 | ok |
+| total | 1,286,684 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -57,4 +58,5 @@ generated: { by: process:abm-tokens, at: 2026-12-28T22:57:02Z }
 | unit:DU-04 | 332,092 | 200000 | 800000 | soft |
 | unit:DU-07 | 84,524 | 200000 | 800000 | ok |
 | unit:SEG-2812 | 147,044 | 200000 | 800000 | ok |
+| unit:NUBE-2812 | 99,608 | 200000 | 800000 | ok |
 | unit:GEN-2812 | 278,320 | 200000 | 800000 | soft |
