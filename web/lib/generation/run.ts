@@ -7,7 +7,9 @@
 import type { LlmClient } from "../llm/types";
 import { JobPaused } from "../llm/resumable";
 import { LlmError } from "../llm/types";
-import { classifyMaterial, generateItems, generateMock, StudyInputError } from "../study/core/pipeline";
+import { classifyMaterial, StudyInputError } from "../study/core/pipeline";
+import { generateExercises, generateMock, type Difficulty } from "../study/core/practice";
+import type { TopicWeight } from "../study/core/select";
 import type { StudyPlan } from "../study/core/pipeline";
 import { generateCards, type KnownCard } from "../study/core/cards";
 import type { SourcePage, StudyItem } from "../study/core/types";
@@ -17,12 +19,35 @@ import { newTopics } from "../study/core/topics";
 
 export type GenerationKind = "plan" | "flashcards" | "exercises" | "mock";
 
+/** Opciones de ejercicios y simulacros (enqueue_practice). */
+export type PracticeParams = {
+  /** flojos: más peso a los temas donde peor va. */
+  focus?: "flojos";
+  /** Practicar un solo tema. */
+  focus_topic_id?: string;
+  difficulty?: Difficulty;
+  /** Tantas preguntas como el examen pasado. */
+  like_exam?: boolean;
+};
+
+/** Lo que se sabe de la práctica anterior del curso. */
+export type PracticeContext = {
+  /** Temas flojos; peso 0-1, mayor cuanto más flojo. */
+  weak: TopicWeight[];
+  /** Nombre del tema elegido, si se eligió uno. */
+  focusTopic: string | null;
+  /** Blueprint del último simulacro que imitó un examen pasado. */
+  previousBlueprint: unknown;
+  /** Ejercicios y simulacros ya generados: rota las páginas. */
+  generations: number;
+};
+
 export type GenerationJob = {
   id: string;
   owner_id: string;
   course_id: string;
   kind: GenerationKind;
-  params: { count?: number; time_limit_min?: number; topic_id?: string };
+  params: { count?: number; time_limit_min?: number; topic_id?: string } & PracticeParams;
   attempts: number;
   /** Cuándo se pidió; acota cuántos días puede seguir en pausa por cuota. */
   created_at?: string;
@@ -53,7 +78,7 @@ export type ItemRow = {
   type: StudyItem["type"];
   format: string;
   origin: StudyItem["origin"];
-  body: { front: string; back: string; options: string[]; solution_steps: string[] };
+  body: { front: string; back: string; options: string[]; solution_steps: string[]; option_notes?: string[]; difficulty?: number };
   source_chunk_id: string;
   source_upload_id: string;
   source_page: number;
@@ -85,9 +110,11 @@ export interface GenerationPort {
     itemIds: string[],
   ): Promise<string>;
   countMocks(ownerId: string, courseId: string): Promise<number>;
-  /** Anverso y reverso de las tarjetas/ejercicios ya guardados, para no repetirlos. */
-  existingItems(ownerId: string, courseId: string, kind: "flashcards" | "exercises"): Promise<{ front: string; back: string }[]>;
+  /** Anverso y reverso de lo ya guardado de ese tipo, del más antiguo al más nuevo, para no repetirlo. */
+  existingItems(ownerId: string, courseId: string, kind: "flashcards" | "exercises" | "mock"): Promise<{ front: string; back: string }[]>;
   /** Avance del trabajo (0-100). Es informativo: un fallo aquí no debe romper la generación. */
+  /** Contexto para ejercicios y simulacros. */
+  practiceContext(job: GenerationJob): Promise<PracticeContext>;
   setProgress(jobId: string, progress: number, result?: JobResult): Promise<void>;
   /** Flashcards de la materia (también las ocultas), para no repetirlas y retomar un trabajo a medias. */
   savedCards(ownerId: string, courseId: string): Promise<SavedCard[]>;
@@ -162,7 +189,14 @@ export function toItemRows(
       type: it.type,
       format: /^[a-z0-9_]{0,40}$/.test(it.format) ? it.format : "",
       origin: it.origin,
-      body: { front: it.front, back: it.back, options: it.options, solution_steps: it.solution_steps },
+      body: {
+        front: it.front,
+        back: it.back,
+        options: it.options,
+        solution_steps: it.solution_steps,
+        ...(it.option_notes ? { option_notes: it.option_notes } : {}),
+        ...(it.difficulty ? { difficulty: it.difficulty } : {}),
+      },
       source_chunk_id: chunk.id,
       source_upload_id: it.source.source_id,
       source_page: it.source.page,
@@ -205,6 +239,24 @@ function errorCode(e: unknown): string {
   if (e instanceof DbError) return e.code;
   return "generation_failed";
 }
+
+/** Opciones de práctica a partir de lo pedido y de lo ya hecho. Si algo no se puede leer, se genera sin ello. */
+async function practiceOptions(port: GenerationPort, job: GenerationJob, kind: "exercises" | "mock") {
+  const none: PracticeContext = { weak: [], focusTopic: null, previousBlueprint: null, generations: 0 };
+  const [ctx, existing] = await Promise.all([
+    port.practiceContext(job).catch(() => none),
+    port.existingItems(job.owner_id, job.course_id, kind).catch(() => []),
+  ]);
+  const topics = ctx.focusTopic ? [{ name: ctx.focusTopic, weight: 1 }] : job.params.focus === "flojos" ? ctx.weak : [];
+  return {
+    options: { topics, onlyTopics: ctx.focusTopic !== null, difficulty: job.params.difficulty, existing, seed: ctx.generations },
+    focusTopic: ctx.focusTopic,
+    previousBlueprint: ctx.previousBlueprint,
+  };
+}
+
+/** Al practicar un solo tema, todo queda en ese tema aunque el modelo lo nombre distinto. */
+const withTopic = (items: StudyItem[], topic: string | null) => (topic ? items.map((it) => ({ ...it, topic })) : items);
 
 export async function runGenerationJob(
   port: GenerationPort,
@@ -260,13 +312,16 @@ export async function runGenerationJob(
     await progress(PROGRESS.planned);
     const topicId = job.params.topic_id ?? null;
     if (job.kind === "mock") {
+      const practice = await practiceOptions(port, job, "mock");
       const res = await generateMock(llm, pages, plan, {
-        questionCount: job.params.count,
+        ...practice.options,
+        questionCount: job.params.like_exam ? undefined : job.params.count,
         timeLimitMin: job.params.time_limit_min,
+        previous: practice.previousBlueprint,
         onProgress,
       });
       await progress(PROGRESS.saving);
-      const { rows, unresolved } = toItemRows(res.items, pages, topicId, true);
+      const { rows, unresolved } = toItemRows(withTopic(res.items, practice.focusTopic), pages, topicId, true);
       if (rows.length === 0) {
         await port.fail(job.id, "sin_items", null);
         return { status: "error", errorCode: "sin_items", retry: false };
@@ -318,20 +373,13 @@ export async function runGenerationJob(
       return { status: "hecho", resultRef: null, result: state };
     }
 
-    const kind = "exercises" as const;
-    // Si no se pueden leer las existentes, se genera igual (la deduplicación interna sigue activa).
-    const existing = await port.existingItems(job.owner_id, job.course_id, kind).catch(() => []);
-    const res = await generateItems(llm, pages, plan, {
-      mode: kind,
-      count: job.params.count ?? 10,
-      existing,
-      onProgress,
-    });
+    // Queda "exercises".
+    const practice = await practiceOptions(port, job, "exercises");
+    const res = await generateExercises(llm, pages, plan, { ...practice.options, count: job.params.count ?? 10, onProgress });
     await progress(PROGRESS.saving);
-    const { rows, unresolved } = toItemRows(res.items, pages, topicId);
-    const warnings = rows.length === 0 ? ["sin_items"] : [];
+    const { rows, unresolved } = toItemRows(withTopic(res.items, practice.focusTopic), pages, topicId);
     if (rows.length) await port.saveItems(job, rows, model);
-    const result = { created: rows.length, discarded: res.discarded.length + unresolved, warnings, pages_without_text: res.stats.pages_without_text.length, duplicates: res.stats.duplicates_removed ?? 0 };
+    const result = { created: rows.length, discarded: res.discarded.length + unresolved, warnings: rows.length ? [] : ["sin_items"], pages_without_text: res.stats.pages_without_text.length, duplicates: res.stats.duplicates_removed ?? 0 };
     await port.finish(job.id, null, result);
     return { status: "hecho", resultRef: null, result };
   } catch (e) {

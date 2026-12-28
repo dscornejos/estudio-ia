@@ -10,3 +10,4 @@
 {"input_tokens": 110283, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 36761, "phase": "build", "source": "estimate", "ts": "2026-12-28T21:13:35Z", "unit": "SEG-2812"}
 {"input_tokens": 74706, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 24902, "phase": "build", "source": "estimate", "ts": "2026-12-28T21:20:54Z", "unit": "NUBE-2812"}
 {"input_tokens": 208740, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 69580, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-28T21:21:18Z", "unit": "GEN-2812"}
+{"input_tokens": 233103, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 77701, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-28T21:22:25Z", "unit": "DU-04"}

@@ -4,11 +4,9 @@ export { METHODOLOGIES, DOMAINS, chooseMethodology, type Methodology, type Domai
 export {
   classifyMaterial,
   generateItems,
-  generateMock,
   StudyInputError,
   LIMITS,
   type StudyPlan,
   type GenerationResult,
-  type MockResult,
-  type MockBlueprint,
 } from "./pipeline";
+export { generateExercises, generateMock, type MockResult, type MockBlueprint } from "./practice";

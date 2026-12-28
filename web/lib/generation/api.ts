@@ -11,9 +11,11 @@ const LIMITS: Record<Exclude<GenerationKind, "plan">, number> = { flashcards: 50
 
 export function generationSchema(kind: Exclude<GenerationKind, "plan">) {
   const base = { count: z.int().min(1).max(LIMITS[kind]).optional(), topic_id: z.uuid().optional() };
+  if (kind === "flashcards") return z.object(base).strict();
+  const practice = { ...base, focus: z.literal("flojos").optional(), difficulty: z.enum(["basico", "intermedio", "avanzado"]).optional() };
   return kind === "mock"
-    ? z.object({ ...base, time_limit_min: z.int().min(5).max(240).optional() }).strict()
-    : z.object(base).strict();
+    ? z.object({ ...practice, time_limit_min: z.int().min(5).max(240).optional(), like_exam: z.literal(true).optional() }).strict()
+    : z.object(practice).strict();
 }
 
 /**
@@ -40,7 +42,8 @@ export async function enqueueGeneration(request: Request, courseId: string, kind
     if (used >= cap) return problem(429, "Alcanzaste el tope mensual de generación con IA", "Se renueva el primer día del mes.");
   }
 
-  const { data, error } = await s.supabase.rpc("enqueue_generation", { p_course_id: courseId, p_kind: kind, p_params: params });
+  const fn = kind === "mock" || kind === "exercises" ? "enqueue_practice" : "enqueue_generation";
+  const { data, error } = await s.supabase.rpc(fn, { p_course_id: courseId, p_kind: kind, p_params: params });
   if (error?.code === "EI423") {
     return problem(409, "Ya hay una generación de este tipo en curso", "Espera a que termine para pedir otra.");
   }
