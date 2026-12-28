@@ -5,7 +5,7 @@
 insert into auth.users (id, email, raw_user_meta_data) values
   ('88888888-8888-8888-8888-888888888888', 'gala@example.test',
    '{"display_name":"Eva","age_confirmed_16":true,"terms_version":"2026-12","privacy_version":"2026-12"}'),
-  ('99999999-9999-9999-9999-999999999999', 'hugo@example.test',
+  ('99999999-9999-9999-9999-999999999999', 'ines@example.test',
    '{"display_name":"Fer","age_confirmed_16":true,"terms_version":"2026-12","privacy_version":"2026-12"}');
 
 do $$

@@ -56,7 +56,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   const { data: current, error: readErr } = await s.supabase
     .from("study_plans")
-    .select("id")
+    .select("id, domain, methods")
     .eq("course_id", id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -66,7 +66,8 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   const update: Record<string, unknown> = { edited_at: new Date().toISOString() };
   if (parsed.data.subject) update.subject = parsed.data.subject;
-  if (parsed.data.domain) {
+  // Si el tipo de materia no cambia, el plan conserva lo que se dedujo del material.
+  if (parsed.data.domain && parsed.data.domain !== current.domain) {
     const m = METHODOLOGIES[parsed.data.domain];
     update.domain = parsed.data.domain;
     update.methodology_id = m.id;
@@ -76,6 +77,9 @@ export async function PATCH(request: Request, { params }: Ctx) {
       why: m.why,
       flashcard_share: m.flashcardShare,
       exercise_formats: m.exerciseFormats,
+      // Los temas salen del material y siguen valiendo; lo que se suele preguntar era de la otra materia.
+      topics: (current.methods as { topics?: unknown } | null)?.topics ?? [],
+      focus: [],
     };
   }
   const { data, error } = await s.supabase.from("study_plans").update(update).eq("id", current.id).select(PLAN_COLUMNS).single();

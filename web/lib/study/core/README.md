@@ -28,11 +28,12 @@ type SourcePage = { sourceId: string; kind: "notes" | "book" | "syllabus" | "pas
 import { AnthropicLlm } from "@/lib/llm/anthropic";
 import { metered } from "@/lib/llm/metered";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
-import { classifyMaterial, generateExercises, generateItems, generateMock } from "@/lib/study/core";
+import { classifyMaterial, generateExercises, generateMock } from "@/lib/study/core";
+import { generateCards } from "@/lib/study/core/cards";
 
 const llm = metered(new AnthropicLlm(), new SupabaseUsageSink(supabase)); // tope mensual + llm_usage
 const plan = await classifyMaterial(llm, pages);           // materia, dominio, metodología (tabla)
-const cards = await generateItems(llm, pages, plan, { mode: "flashcards", count: 20 }); // ≤ 50
+const cards = await generateCards(llm, pages, plan, { count: 20, existing, save }); // guarda por tandas
 const exs = await generateExercises(llm, pages, plan, { count: 10, difficulty: "intermedio" }); // ≤ 20
 const mock = await generateMock(llm, pages, plan, { questionCount: 20 });             // ≤ 60
 ```
@@ -48,6 +49,14 @@ options, solution_steps, source: { source_id, page, quote, page_corrected_from? 
 Ejercicios y simulacros (`practice.ts`) piden hasta 12 preguntas por llamada: el gasto depende de la
 cantidad pedida, no del tamaño del material. El formato del examen se lee una vez y se reutiliza desde el
 `blueprint` anterior mientras no cambien los exámenes. `select.ts` elige las páginas por tema.
+
+## Flashcards (`cards.ts`)
+
+- Ventanas grandes de material (`windows.ts`) y hasta 20 tarjetas por llamada: menos peticiones.
+- `save` recibe cada tarjeta validada en cuanto el modelo la escribe, y así se guarda y se muestra.
+- `existing` (tarjetas ya creadas) evita repetir y permite retomar un trabajo a medias.
+- `card-guides.ts`: formatos y reglas por dominio. `card-quality.ts`: descarta sí/no, respuestas
+  larguísimas o que ya están en la pregunta, y repara LaTeX.
 
 ## Garantías
 

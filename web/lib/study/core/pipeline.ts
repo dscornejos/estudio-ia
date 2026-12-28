@@ -7,7 +7,7 @@ import { LlmError, type JsonRequest, type LlmClient } from "@/lib/llm/types";
 import { dedupeItems } from "./dedupe";
 import { preferencePrompt, type StudyPreferences } from "../preferences";
 import { chooseMethodology, type Domain, type Methodology } from "./methodology";
-import { chunkPages, classificationSample, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
+import { chunkPages, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
 import {
   classifyJsonSchema,
   classifySchema,
@@ -15,7 +15,9 @@ import {
   itemsSchema,
 } from "./schemas";
 import type { DiscardedItem, SourcePage, StudyItem } from "./types";
+import { cleanTopic, newTopics } from "./topics";
 import { SourceIndex, verifyItems, type RawItem } from "./verify";
+import { planSample } from "./windows";
 
 export const GUARD =
   "Eres el generador de material de estudio de una app para estudiantes. " +
@@ -41,6 +43,8 @@ export type StudyPlan = {
   preferences?: StudyPreferences | null;
   /** Temas que el curso ya tiene, para reutilizarlos. */
   topics?: string[];
+  /** Qué se suele preguntar en esta materia (p. ej. "mecanismo de acción"), según el material. */
+  focus?: string[];
 };
 
 export type GenerationStats = {
@@ -75,13 +79,19 @@ export function assertHasText(pages: SourcePage[]) {
 // Clasificación y plan
 // ---------------------------------------------------------------------------
 
+/** Etiquetas cortas del modelo, saneadas y sin repetir. */
+function labels(raw: string[], max: number): string[] {
+  return newTopics(raw.map(cleanTopic), []).slice(0, max);
+}
+
 export async function classifyMaterial(llm: LlmClient, pages: SourcePage[]): Promise<StudyPlan> {
   assertHasText(pages);
-  const sample = classificationSample(pages);
+  const sample = planSample(pages);
   const user =
-    "Clasifica este material de estudio. 'confidence' entre 0 y 1.\n" +
+    "Clasifica este material de estudio. 'confidence' entre 0 y 1. Si hay sílabo, saca de ahí los temas.\n" +
     "Dominios: medicina_salud, matematica, ciencias_exactas (física/química/ingeniería), programacion, " +
-    "idiomas, derecho_humanidades (derecho, historia, filosofía, sociales), general (si no encaja).\n\n" +
+    "idiomas, derecho_humanidades (derecho, historia, filosofía, sociales), " +
+    "economia_negocios (economía, contabilidad, finanzas, administración), general (si no encaja).\n\n" +
     renderPages(sample, docAliases(sample));
   const res = await llm.completeJson({
     purpose: "classify",
@@ -106,6 +116,8 @@ export async function classifyMaterial(llm: LlmClient, pages: SourcePage[]): Pro
     rationale: c.rationale,
     methodology,
     fallback_used: domain !== c.domain,
+    topics: labels(c.topics, 10),
+    focus: labels(c.focus, 6),
   };
 }
 

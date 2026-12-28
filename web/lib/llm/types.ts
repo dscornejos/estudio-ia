@@ -19,6 +19,11 @@ export type JsonRequest = {
   schema: Record<string, unknown>;
   effort: Effort;
   maxTokens?: number;
+  /**
+   * Si se pasa y el proveedor lo permite, la respuesta llega por partes: recibe el texto acumulado.
+   * Es opcional para el proveedor; el resultado final es siempre el que devuelve completeJson.
+   */
+  onText?: (accumulated: string) => void;
 };
 
 export type LlmUsage = {
@@ -44,6 +49,8 @@ export type LlmErrorCode =
   | "llm_bad_output"
   | "llm_bad_request"
   | "llm_unavailable"
+  /** La respuesta empezó a llegar y se cortó: lo recibido por onText es aprovechable. */
+  | "llm_interrupted"
   | "llm_budget_exceeded";
 
 export class LlmError extends Error {
@@ -52,6 +59,8 @@ export class LlmError extends Error {
     message: string,
     /** Tokens consumidos aunque la llamada no sirva (refusal, max_tokens...): cuentan para el tope. */
     readonly usage?: LlmUsage,
+    /** Cuándo tiene sentido volver a intentarlo (p. ej. al renovarse la cuota diaria). */
+    readonly retryAt?: Date,
   ) {
     super(message);
     this.name = "LlmError";

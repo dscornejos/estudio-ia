@@ -14,6 +14,8 @@ const querySchema = z.object({
   topic_id: z.uuid().optional(),
   /** Cursor: id del último ítem de la página anterior. */
   after: z.uuid().optional(),
+  /** Solo lo que creó este trabajo de generación. */
+  job_id: z.uuid().optional(),
 });
 
 /**
@@ -31,6 +33,7 @@ export async function GET(request: Request, { params }: Ctx) {
     limit: sp.get("limit") ?? undefined,
     topic_id: sp.get("topic_id") ?? undefined,
     after: sp.get("after") ?? undefined,
+    job_id: sp.get("job_id") ?? undefined,
   });
   if (!parsed.success) return problem(422, "Datos inválidos");
 
@@ -47,6 +50,7 @@ export async function GET(request: Request, { params }: Ctx) {
   if (parsed.data.type === "practice") q = q.neq("type", "flashcard");
   else if (parsed.data.type) q = q.eq("type", parsed.data.type);
   if (parsed.data.topic_id) q = q.eq("topic_id", parsed.data.topic_id);
+  if (parsed.data.job_id) q = q.eq("job_id", parsed.data.job_id);
   if (parsed.data.after) {
     // Cursor compuesto (created_at, id): un lote insertado comparte created_at.
     const { data: last } = await s.supabase.from("study_items").select("created_at").eq("id", parsed.data.after).maybeSingle();

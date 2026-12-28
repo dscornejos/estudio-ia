@@ -37,7 +37,7 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `DELETE /api/uploads/{id}` | 204 | 404 | DU-01 |
 | `POST /api/courses/{id}/plan` | → 202 `{job_id}`; genera (o regenera) el plan | 409 (sin material), 429 (tope mensual) | FU-06 |
 | `GET /api/courses/{id}/plan` · `PATCH` | plan vigente `{subject, domain, level, methodology_id, methods, rationale, confidence, fallback_used, edited_at}`; `PATCH {subject?, domain?}` recalcula la metodología con la tabla, sin llamar al modelo | 404, 422 | FU-06 |
-| `GET /api/courses/{id}/items?type=&limit=&after=` | `{items: [ítem], next}` (`type`: `flashcard`, `exercise`, `mcq`, `open` o `practice` = todo menos flashcards; forma de abajo, con `source.file_name`); `after` = `next` de la página anterior; sin las preguntas de simulacro | 404, 422 | FU-06 |
+| `GET /api/courses/{id}/items?type=&job_id=&limit=&after=` | `{items: [ítem], next}` (`type`: `flashcard`, `exercise`, `mcq`, `open` o `practice` = todo menos flashcards; forma de abajo, con `source.file_name`); `job_id` = solo lo creado por ese trabajo; `after` = `next` de la página anterior; sin las preguntas de simulacro | 404, 422 | FU-06 |
 | `GET /api/mocks/{id}` | simulacro con `questions[{position, points, item}]`, sin respuestas ni citas (`item.source = null`); omite las preguntas bloqueadas | 404 | FU-06 |
 | `POST /api/courses/{id}/flashcards` | `{topic_id?, count≤50}` → 202 `{job_id}`; repetir la misma petición devuelve el mismo trabajo; otra distinta con una en curso → 409 | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
@@ -56,7 +56,8 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/courses/{id}/practice` | `{topics: [{id, name, strength 0-1 o null, answers}], errors: {total, due}, has_past_exam}` | 404 | DU-05 |
 | `GET /api/courses/{id}/errors` | `{errors, total}`: preguntas falladas que aún no se dominan (≤ 50), primero las que tocan | 404 | DU-05 |
 | `GET /api/courses/{id}/progress` | dominio por tema, próximos repasos | 404 | DU-06 |
-| `GET /api/jobs/{id}` | `{kind, status, progress, result_ref?, result?, error_code?}`; en generación `result = {created, discarded, warnings[], pages_without_text}` y `error_code` estable (`sin_texto`, `sin_items`, `llm_budget_exceeded`, `llm_not_configured`, `llm_*`, `db_unavailable` (se reintenta), `generation_failed`, `abandonado` (el worker cayó 5 veces)) | 404 | FU-03, FU-06 |
+| `GET /api/jobs/{id}` | `{kind, status, progress, result_ref?, result?, error_code?, resume_at?}`; `resume_at` = cuándo sigue solo un trabajo en espera (por ejemplo, cuota diaria agotada); en generación `result = {created, discarded, warnings[], pages_without_text, requested?}` (en flashcards se llena mientras corre; aviso `incompleto` si se entregó menos) y `error_code` estable (`sin_texto`, `sin_items`, `llm_budget_exceeded`, `llm_not_configured`, `llm_*`, `db_unavailable` (se reintenta), `generation_failed`, `llm_interrupted` (respuesta cortada a medias), `cancelado`, `abandonado` (el worker cayó 5 veces)) | 404 | FU-03, FU-06 |
+| `PATCH /api/jobs/{id}` | `{action: "cancel" \| "resume"}` → 204. `cancel` detiene una generación propia y conserva lo creado; `resume` reintenta ya una en espera | 404, 422 | FU-06 |
 
 ## Esquema de un ítem generado
 

@@ -62,6 +62,7 @@ const DEFAULT_SHARE: Record<Domain, TypeShare> = {
   programacion: { mcq: 50, exercise: 50, open: 0 },
   idiomas: { mcq: 60, exercise: 0, open: 40 },
   derecho_humanidades: { mcq: 50, exercise: 0, open: 50 },
+  economia_negocios: { mcq: 60, exercise: 40, open: 0 },
   general: { mcq: 70, exercise: 0, open: 30 },
 };
 
@@ -87,6 +88,9 @@ const DOMAIN_GUIDE: Record<Domain, string> = {
   derecho_humanidades:
     "Plantea casos o fuentes breves y pide aplicar, comparar o argumentar. En las abiertas, back es una respuesta modelo y solution_steps " +
     "lista los puntos que debe tener una buena respuesta.",
+  economia_negocios:
+    "Plantea situaciones breves de una empresa o un mercado con sus datos y pide calcular e interpretar un indicador, registrar una " +
+    "operación o decidir. En los cálculos muestra la operación en solution_steps y di qué significa el resultado.",
   general: "Pregunta por ideas importantes y su aplicación, no por detalles anecdóticos.",
 };
 
