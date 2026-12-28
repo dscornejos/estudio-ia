@@ -2,6 +2,7 @@ import { problem } from "@/lib/http/problem";
 import { log } from "@/lib/log";
 import { createAdminClient, STAGING_BUCKET } from "@/lib/material/admin";
 import { fromDbError, isUuid, notFound, readJson, requireSession, UPLOAD_COLUMNS } from "@/lib/material/api";
+import { hasUploadExtension } from "@/lib/material/kinds";
 import { createUploadSchema, fieldErrors, MAX_UPLOAD_BYTES } from "@/lib/material/schemas";
 
 const ROUTE = "/api/courses/[id]/uploads";
@@ -35,6 +36,9 @@ export async function POST(request: Request, { params }: Ctx) {
   const parsed = createUploadSchema.safeParse(await readJson(request));
   if (!parsed.success) return problem(422, "Datos inválidos", fieldErrors(parsed.error));
   const { file_name, bytes, kind, rights_accepted } = parsed.data;
+  if (!hasUploadExtension(file_name)) {
+    return problem(415, "Tipo de archivo no admitido", "Sube PDF, DOCX, PPTX, TXT, MD, PNG o JPG.");
+  }
   if (bytes > MAX_UPLOAD_BYTES) return problem(413, "Archivo demasiado grande", "El límite es 50 MB por archivo.");
 
   const { data: uploadId, error } = await s.supabase.rpc("create_upload", {

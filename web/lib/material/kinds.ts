@@ -16,6 +16,10 @@ export const KIND_LABELS: Record<UploadKind, string> = {
   otro: "Otro",
 };
 
+/** Extensiones admitidas. Es un filtro previo para no subir en vano; el tipo real lo decide el contenido. */
+export const UPLOAD_EXTENSIONS = [".pdf", ".docx", ".pptx", ".txt", ".md", ".png", ".jpg", ".jpeg"] as const;
+export const hasUploadExtension = (name: string) => UPLOAD_EXTENSIONS.some((e) => name.toLowerCase().endsWith(e));
+
 /** Libros y exámenes exigen la declaración de acceso legítimo (REQ-030). */
 export const KINDS_REQUIRING_RIGHTS: readonly UploadKind[] = ["libro", "examen"];
 
