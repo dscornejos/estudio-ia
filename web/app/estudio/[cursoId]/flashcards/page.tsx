@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { btnSecondary, EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
 import { dueCards, studyPreferences } from "@/lib/study/queries";
@@ -12,6 +12,15 @@ import { ReviewSession, type ReviewCard } from "./review-session";
 
 export const metadata: Metadata = { title: "Flashcards · Estudiora" };
 
+function Heading({ children }: { children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="t" data-chrome className="text-2xl font-bold">Repaso de hoy</h2>
+      {children}
+    </div>
+  );
+}
+
 async function Due({ params, searchParams }: { params: Promise<{ cursoId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { cursoId } = await params;
   const practice = (await searchParams).practica === "1";
@@ -20,7 +29,12 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   const prefs = await studyPreferences(sb);
   const r = await dueCards(sb, cursoId, prefs.daily_cards, practice);
   if ("error" in r) {
-    return <EmptyState title="No pudimos cargar tus tarjetas">Recarga la página en un momento.</EmptyState>;
+    return (
+      <>
+        <Heading />
+        <EmptyState title="No pudimos cargar tus tarjetas">Recarga la página en un momento.</EmptyState>
+      </>
+    );
   }
   const { count: owned } = await sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).eq("course_id", cursoId);
   const cards: ReviewCard[] = r.cards.map((c) => ({
@@ -32,6 +46,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   }));
   return (
     <>
+      <Heading>{cards.length > 0 && <FocusMode />}</Heading>
       {cards.length === 0 ? (
         owned ? (
           <EmptyState
@@ -44,10 +59,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
           <EmptyState title="Aún no tienes tarjetas">Genera tarjetas a partir de tu material y empieza a repasar.</EmptyState>
         )
       ) : (
-        <>
-        <FocusMode />
         <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} />
-        </>
       )}
       <div data-chrome className="mt-2 flex flex-col gap-4">
       <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
@@ -62,9 +74,8 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/flashcards">) {
   return (
-    <section aria-labelledby="t" className="flex flex-col gap-5">
-      <h2 id="t" className="text-2xl font-bold">Repaso de hoy</h2>
-      <Suspense fallback={<ListSkeleton label="Cargando tarjetas…" />}>
+    <section aria-labelledby="t" className="flex flex-col gap-4 sm:gap-5">
+      <Suspense fallback={<><Heading /><ListSkeleton label="Cargando tarjetas…" /></>}>
         <Due params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </section>

@@ -1,5 +1,4 @@
-/** Rayos por día y tamaño del lienzo. */
-const RAYS = 12;
+/** Tamaño del lienzo. */
 const W = 700;
 const H = 300;
 
@@ -14,7 +13,7 @@ const noise = (n: number) => {
  * alta. Los días en blanco dejan solo un resplandor en el horizonte. Es decorativa: quien la use debe
  * dar el dato también en texto.
  */
-export function Aurora({ values, id, className = "" }: { values: number[]; id: string; className?: string }) {
+export function Aurora({ values, id, rays = 12, className = "" }: { values: number[]; id: string; rays?: number; className?: string }) {
   const col = W / values.length;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false" className={className}>
@@ -28,14 +27,14 @@ export function Aurora({ values, id, className = "" }: { values: number[]; id: s
         </linearGradient>
       </defs>
       {values.map((v, day) =>
-        Array.from({ length: RAYS }, (_, r) => {
-          const n = day * RAYS + r;
-          const at = (r + 0.5) / RAYS;
+        Array.from({ length: rays }, (_, r) => {
+          const n = day * rays + r;
+          const at = (r + 0.5) / rays;
           const x = day * col + at * col;
           const swell = 0.55 + 0.45 * Math.sin(at * Math.PI);
           const height = v > 0 ? (0.3 + 0.7 * v) * swell * (0.78 + 0.22 * noise(n)) * (H - 46) : 9;
           const base = H - 16 - 11 * Math.sin((x / W) * Math.PI * 2.6 + 0.6);
-          const width = (col / RAYS) * (0.9 + noise(n + 400) * 0.9);
+          const width = (col / rays) * (0.9 + noise(n + 400) * 0.9);
           return (
             <rect
               key={n}

@@ -30,16 +30,17 @@ export function ExamDate({ courseId, date, days }: { courseId: string; date: str
   if (!editing) {
     return (
       <p className="flex flex-wrap items-center gap-x-3">
-        {days !== null && <span className="font-bold text-foreground">{examLabel(days)}</span>}
-        <button type="button" className={`${linkBtn} py-1`} onClick={() => setEditing(true)}>
-          {days !== null ? "Cambiar fecha" : "Añadir fecha de examen"}
+        {days !== null && <span className="hidden font-bold text-foreground lg:inline">{examLabel(days)}</span>}
+        <button type="button" className={`${linkBtn} py-2 text-left lg:py-1`} onClick={() => setEditing(true)}>
+          {/* En el celular la cuenta regresiva es el propio botón. */}
+          {days !== null ? <><span className="font-bold lg:hidden">{days > 1 ? `Examen en ${days} días` : examLabel(days)}<span className="sr-only">, cambiar fecha</span></span><span className="hidden lg:inline">Cambiar fecha</span></> : "Añadir fecha de examen"}
         </button>
       </p>
     );
   }
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      className="flex basis-full flex-wrap items-end gap-2"
       onSubmit={(e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         void save(String(new FormData(e.currentTarget).get("exam_date") ?? "") || null);

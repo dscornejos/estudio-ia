@@ -44,7 +44,7 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/tutor">) {
   return (
-    <section aria-labelledby="t" className="flex flex-col gap-6">
+    <section aria-labelledby="t" className="flex flex-col gap-4 sm:gap-6">
       <h2 id="t" className="text-2xl font-bold">Tutor</h2>
       <Suspense fallback={<ListSkeleton label="Cargando el tutor…" />}>
         <Body params={props.params} searchParams={props.searchParams} />
