@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeLlm } from "@/lib/llm/fake";
+import { JobPaused } from "@/lib/llm/resumable";
 import { LlmError, type JsonRequest } from "@/lib/llm/types";
 import { FARMACO } from "@/lib/study/core/__fixtures__/material";
 import { DEFAULT_PREFERENCES, type StudyPreferences } from "@/lib/study/preferences";
@@ -161,6 +162,15 @@ const job = (kind: GenerationJob["kind"], params: GenerationJob["params"] = {}, 
 });
 
 describe("runGenerationJob", () => {
+  it("si se acaba el tiempo del tramo, se pausa sin marcar error ni guardar nada", async () => {
+    const port = new MemoryPort();
+    const paused = { completeJson: () => Promise.reject(new JobPaused()) };
+    const res = await runGenerationJob(port, paused, job("flashcards", { count: 5 }), "fake-model");
+    expect(res).toEqual({ status: "tramo", advanced: false });
+    expect(port.failed).toHaveLength(0);
+    expect(port.items).toHaveLength(0);
+  });
+
   it("plan: clasifica el material y guarda el plan", async () => {
     const port = new MemoryPort();
     const res = await runGenerationJob(port, llm(), job("plan"), "fake-model");
@@ -302,6 +312,15 @@ describe("flashcards que se pausan y se retoman", () => {
   const fail = (e: Error) => () => {
     throw e;
   };
+
+  it("se acaba el tiempo del tramo: conserva lo creado, avisa que avanzó y no marca fallo", async () => {
+    const port = new MemoryPort();
+    let n = 0;
+    const first = llm({ generate: () => (n++ === 0 ? five(0, 2) : fail(new JobPaused())()) });
+    expect(await runGenerationJob(port, first, job("flashcards", { count: 5 }), "m")).toEqual({ status: "tramo", advanced: true });
+    expect(port.items).toHaveLength(2);
+    expect(port.failed).toEqual([]);
+  });
 
   it("sin cuota a mitad: conserva lo creado, queda en pausa hasta la renovación y luego completa solo lo que falta", async () => {
     const port = new MemoryPort();

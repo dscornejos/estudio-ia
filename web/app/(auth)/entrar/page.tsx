@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthShell, Notice } from "@/components/form";
+import { signupsClosed } from "@/lib/auth/signups";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar · Estudiora" };
@@ -23,7 +24,7 @@ export default function Page(props: PageProps<"/entrar">) {
       <Suspense fallback={null}>
         <LinkNotice searchParams={props.searchParams} />
       </Suspense>
-      <LoginForm />
+      <LoginForm signups={!signupsClosed()} />
     </AuthShell>
   );
 }

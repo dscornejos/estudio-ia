@@ -184,6 +184,16 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: pruebas unitarias con un cliente simulado (pedido, reintentos, errores, rechazos), typecheck, lint y build.
 - No verificado: llamada real a Gemini, porque no hay clave en el entorno. La prueba se hará en la laptop de Diego.
 
+## 2026-12-28 — Estudiora en la nube (abrir con un enlace)
+
+- Pedido de Diego: que sea más fácil abrir la app, con los conectores que agregó. Se publica en Vercel + Supabase, planes gratis, sin dominio propio y con el registro cerrado.
+- Cola sin worker aparte: `lib/jobs/` ejecuta los trabajos dentro de la app; `lib/llm/resumable.ts` reparte la generación en tramos de menos de 300 s sin repetir llamadas al modelo. El worker local sigue igual y comparte `processJob`.
+- Migración `20261228220000_nube.sql`: respuestas a medias (solo clave de servicio) y lista de correos que pueden crear cuenta.
+- `npm run nube` copia cuentas, material y avances desde la laptop, y pasa las claves a Vercel sin mostrarlas.
+- La extracción sigue en un proceso hijo sin secretos (`dist/sandbox-child.mjs`). En la nube no hay antivirus ni corte de red: aceptable mientras solo Diego suba material propio.
+- Verificado: 244 pruebas, lint, tipos, build, pruebas SQL; copia de datos entre dos bases Postgres (repetida, sin duplicar); extracción de un PDF solo con los archivos que viajan a la nube.
+- No verificado al fusionar: el recorrido en la nube con datos y modelo reales.
+
 ## 2026-12-28 — Tutor del curso (DU-07)
 
 - Pestaña Tutor en cada curso: responde solo con el material subido, con archivo, página y frase comprobada. Tres modos: explicar, guiar con pistas y explicación propia con huecos señalados (Feynman). Diseño: `design_docs/tutor.md`.

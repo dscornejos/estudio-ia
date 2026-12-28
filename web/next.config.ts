@@ -31,6 +31,18 @@ const nextConfig: NextConfig = {
     ];
   },
   partialPrefetching: true,
+  // Extracción en un proceso hijo cuando no hay worker aparte (lib/jobs/inline.ts): se lanza por ruta,
+  // así que hay que incluir sus archivos a mano.
+  outputFileTracingIncludes: {
+    "/api/**": [
+      "./dist/sandbox-child.mjs",
+      "./node_modules/pdfjs-dist/package.json",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/@napi-rs/canvas/**",
+      "./node_modules/@napi-rs/canvas-linux-x64-gnu/**",
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,6 +1,6 @@
 import { fork } from "node:child_process";
-import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DEFAULT_EXTRACT_LIMITS, type ExtractErrorCode, type ExtractLimits, type ExtractResult } from "./types";
 
 /**
@@ -37,12 +37,12 @@ export function extractInSandbox(
   const useTsx = opts.useTsx ?? childPath.endsWith(".ts");
   const execArgv: string[] = [];
   if (useTsx) {
-    const tsxPath = createRequire(import.meta.url).resolve("tsx");
-    execArgv.push("--import", pathToFileURL(tsxPath).href);
+    // Se resuelve desde el directorio de trabajo (web/). Como texto, para que Next no empaquete tsx.
+    execArgv.push("--import", "tsx");
   }
   execArgv.push(`--max-old-space-size=${limits.maxMemoryMb}`);
   if (opts.permissionModel) {
-    const root = fileURLToPath(new URL("../../", import.meta.url));
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
     execArgv.push("--permission", `--allow-fs-read=${filePath}`, `--allow-fs-read=${root}`);
   }
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, NODE_ENV: process.env.NODE_ENV };
@@ -50,7 +50,7 @@ export function extractInSandbox(
   return new Promise<ExtractResult>((resolve) => {
     let settled = false;
     let gotResult = false;
-    const child = fork(childPath, [], { execArgv, env, stdio: ["ignore", "ignore", "ignore", "ipc"], serialization: "json" });
+    const child = fork(/* turbopackIgnore: true */ childPath, [], { execArgv, env, stdio: ["ignore", "ignore", "ignore", "ipc"], serialization: "json" });
     const done = (r: ExtractResult) => {
       if (settled) return;
       settled = true;

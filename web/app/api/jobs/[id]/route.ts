@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { problem } from "@/lib/http/problem";
+import { kickJobs } from "@/lib/jobs/inline";
 import { fromDbError, isUuid, notFound, readJson, requireSession } from "@/lib/material/api";
 
 const ROUTE = "/api/jobs/[id]";
@@ -27,6 +28,8 @@ export async function GET(_req: Request, { params }: Ctx) {
     .maybeSingle();
   if (error) return fromDbError(error, ROUTE, s.userId);
   if (!data) return notFound();
+  // Sin worker aparte, consultar el estado también retoma lo pendiente (reintentos, tramos sueltos).
+  if (data.status === "pendiente" || data.status === "en_curso") kickJobs();
   return Response.json({
     id: data.id,
     kind: data.kind,
@@ -53,5 +56,6 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!parsed.success) return problem(422, "Datos inválidos", "action debe ser cancel o resume.");
   const { error } = await s.supabase.rpc(parsed.data.action === "cancel" ? "cancel_generation" : "resume_generation", { p_job_id: id });
   if (error) return fromDbError(error, ROUTE, s.userId);
+  if (parsed.data.action === "resume") kickJobs();
   return new Response(null, { status: 204 });
 }

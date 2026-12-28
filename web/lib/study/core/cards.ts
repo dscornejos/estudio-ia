@@ -197,17 +197,21 @@ export async function generateCards(llm: LlmClient, pages: SourcePage[], plan: S
     const total = picked.reduce((n, w) => n + chars(w), 0);
     const spare: StudyItem[] = [];
     let fatal: LlmError | undefined;
+    let aborted: { e: unknown } | undefined;
     let next = 0;
     await Promise.all(
       Array.from({ length: Math.min(CONCURRENCY, picked.length) }, async () => {
-        while (!fatal && !saveError && next < picked.length) {
+        while (!fatal && !aborted && !saveError && next < picked.length) {
           const w = picked[next++];
           const share = Math.min(CARDS_PER_CALL, Math.ceil((want * chars(w)) / total));
           try {
             await callWindow(w, share, spare);
             succeeded = true;
           } catch (e) {
-            if (!(e instanceof LlmError)) throw e;
+            if (!(e instanceof LlmError)) {
+              aborted ??= { e };
+              return;
+            }
             result.failures.push(e.code);
             if (FATAL.has(e.code)) fatal ??= e;
           }
@@ -218,6 +222,7 @@ export async function generateCards(llm: LlmClient, pages: SourcePage[], plan: S
     // Lo que sobró de un bloque completa lo que faltó en otro, sin gastar otra llamada.
     if (spare.length) await store(spare.splice(0), () => Infinity, () => {}, []);
     if (saveError) throw (saveError as { e: unknown }).e;
+    if (aborted) throw (aborted as { e: unknown }).e;
     if (fatal) throw fatal;
     if (result.created === before) break;
     // Por pocas tarjetas que falten no vale la pena otra petición.

@@ -7,7 +7,7 @@ import { linkBtn } from "@/components/styles";
 import { initialState } from "@/lib/auth/state";
 import { login } from "../actions";
 
-export function LoginForm() {
+export function LoginForm({ signups = true }: { signups?: boolean }) {
   const [state, action, pending] = useActionState(login, initialState);
   const e = state.errors ?? {};
   return (
@@ -18,7 +18,7 @@ export function LoginForm() {
       <Submit pending={pending}>Entrar</Submit>
       <p className="flex flex-wrap justify-between gap-2">
         <Link href="/recuperar" className={linkBtn}>Olvidé mi contraseña</Link>
-        <Link href="/registro" className={linkBtn}>Crear una cuenta</Link>
+        {signups && <Link href="/registro" className={linkBtn}>Crear una cuenta</Link>}
       </p>
     </form>
   );

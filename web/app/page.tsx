@@ -2,6 +2,7 @@ import { Aurora } from "@/components/aurora";
 import { Wordmark } from "@/components/brand";
 import { DemoCard } from "@/components/home/demo-card";
 import { btnPrimary } from "@/components/styles";
+import { signupsClosed } from "@/lib/auth/signups";
 
 const METHODS = [
   { subject: "Medicina", method: "Repaso espaciado y casos clínicos", color: "#b8405a" },
@@ -11,6 +12,8 @@ const METHODS = [
 ];
 
 export default function Home() {
+  // Con el registro cerrado, la acción principal es entrar.
+  const cta = signupsClosed() ? { href: "/entrar", label: "Entrar" } : { href: "/registro", label: "Crear cuenta" };
   return (
     <>
       <header className="relative isolate overflow-hidden bg-linear-to-b from-noche to-noche-alta text-white">
@@ -24,8 +27,8 @@ export default function Home() {
           <p className="mt-6 max-w-xl text-lg text-[#d3e5ea] sm:text-xl sm:leading-relaxed">
             Sube notas, libros, sílabos y exámenes pasados. Estudiora elige cómo conviene estudiar tu materia y te prepara flashcards, simulacros y ejercicios.
           </p>
-          <a href="/registro" className="mt-8 flex min-h-13 items-center justify-center rounded-[0.625rem] bg-boreal px-8 text-lg font-bold text-zinc-950 transition-colors hover:bg-blue-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:self-start">
-            Crear cuenta
+          <a href={cta.href} className="mt-8 flex min-h-13 items-center justify-center rounded-[0.625rem] bg-boreal px-8 text-lg font-bold text-zinc-950 transition-colors hover:bg-blue-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:self-start">
+            {cta.label}
           </a>
         </div>
       </header>
@@ -52,7 +55,7 @@ export default function Home() {
             ))}
           </dl>
         </section>
-        <a href="/registro" className={`${btnPrimary} min-h-13 px-8 text-lg sm:self-start`}>Crear cuenta</a>
+        <a href={cta.href} className={`${btnPrimary} min-h-13 px-8 text-lg sm:self-start`}>{cta.label}</a>
       </main>
     </>
   );
