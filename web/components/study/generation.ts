@@ -12,6 +12,7 @@ export type JobState = {
   result_ref: string | null;
   result: { created: number; discarded: number; warnings: string[]; pages_without_text: number; duplicates?: number } | null;
   error_code: string | null;
+  resume_at?: string | null;
 };
 
 const JOB_ERRORS: Record<string, string> = {
@@ -21,6 +22,8 @@ const JOB_ERRORS: Record<string, string> = {
   llm_not_configured: "La generación con IA aún no está activada en este servidor.",
   llm_quota_day: "La IA alcanzó su límite de uso de hoy. Se renueva cada madrugada; mientras tanto puedes repasar lo que ya tienes.",
   llm_rate_limited: "La IA llegó a su límite de uso por ahora. Espera un rato e inténtalo de nuevo; tu material está a salvo.",
+  llm_interrupted: "La respuesta de la IA se cortó. Inténtalo de nuevo en unos minutos.",
+  cancelado: "Cancelaste la generación. Lo que ya se había creado se conserva.",
   llm_unavailable: "El servicio de IA está saturado. Inténtalo de nuevo en unos minutos.",
   llm_refusal: "La IA no pudo generar contenido con este material.",
   db_unavailable: "El servicio no respondió. Inténtalo de nuevo en unos minutos.",

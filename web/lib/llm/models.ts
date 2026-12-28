@@ -36,3 +36,14 @@ export function modelRoles(env: Record<string, string | undefined> = process.env
     planning: env.LLM_PLANNING_MODEL || fallback,
   };
 }
+
+/**
+ * Modelos de respaldo, en orden: se usan si el principal agotó su cuota diaria o está saturado. Gemini
+ * limita por modelo, así que otro modelo tiene su propia cuota. LLM_FALLBACK_MODEL: lista separada por
+ * comas; "ninguno" lo desactiva. Claude ya tiene su respaldo del lado del servidor.
+ */
+export function fallbackModels(env: Record<string, string | undefined> = process.env): string[] {
+  if (llmProvider(env) !== "gemini") return [];
+  const raw = env.LLM_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite";
+  return raw.toLowerCase() === "ninguno" ? [] : raw.split(",").map((m) => m.trim()).filter(Boolean);
+}

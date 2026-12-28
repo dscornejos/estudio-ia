@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MODEL, DEFAULT_MODELS, llmProvider, modelRoles } from "./models";
+import { DEFAULT_MODEL, DEFAULT_MODELS, fallbackModels, llmProvider, modelRoles } from "./models";
 
 describe("modelRoles", () => {
   it("usa el modelo por defecto si no hay configuración", () => {
@@ -18,5 +18,14 @@ describe("llmProvider", () => {
     expect(llmProvider({})).toBe("anthropic");
     expect(llmProvider({ LLM_PROVIDER: " Gemini " })).toBe("gemini");
     expect(llmProvider({ LLM_PROVIDER: "otro" })).toBe("anthropic");
+  });
+});
+
+describe("fallbackModels", () => {
+  it("Gemini tiene respaldo por defecto, configurable y desactivable; Claude no", () => {
+    expect(fallbackModels({ LLM_PROVIDER: "gemini" })).toEqual(["gemini-3.5-flash-lite"]);
+    expect(fallbackModels({ LLM_PROVIDER: "gemini", LLM_FALLBACK_MODEL: "a, b" })).toEqual(["a", "b"]);
+    expect(fallbackModels({ LLM_PROVIDER: "gemini", LLM_FALLBACK_MODEL: "ninguno" })).toEqual([]);
+    expect(fallbackModels({})).toEqual([]);
   });
 });

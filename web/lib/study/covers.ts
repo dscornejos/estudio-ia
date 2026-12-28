@@ -8,6 +8,7 @@ const COVERS: Record<Domain, string> = {
   programacion: "#45566b",
   idiomas: "#d08a1d",
   derecho_humanidades: "#75508f",
+  economia_negocios: "#a35a2a",
   general: "#3b7d50",
 };
 

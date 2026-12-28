@@ -50,7 +50,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
         </>
       )}
       <div data-chrome className="mt-2 flex flex-col gap-4">
-      <GenerateButton courseId={cursoId} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
+      <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         Repasas hasta {prefs.daily_cards} por sesión.{" "}
         <Link href="/cuenta#preferencias" className={linkBtn}>Cambiar mis preferencias</Link>
