@@ -1,14 +1,40 @@
 "use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { GenerateButton } from "@/components/generation/generate-button";
+import { PracticeGenerator } from "@/components/practice/practice-generator";
+import { usePractice } from "@/components/practice/use-practice";
 import { btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
-import { apiJson, setHidden, type ApiItem } from "@/lib/generation/client";
+import { apiJson, setHidden, type ApiItem, type ApiPractice } from "@/lib/generation/client";
+import { ErrorNotebook } from "./error-notebook";
 import { ExerciseCard } from "./exercise-card";
 
 type Page = { items: ApiItem[]; next: string | null };
 
-export function ExerciseList({ cursoId }: { cursoId: string }) {
+const tabCls = "border-b-2 border-transparent px-3 py-2 font-medium text-zinc-600 aria-[current=page]:border-violet-500 aria-[current=page]:text-blue-800 dark:text-zinc-400 dark:aria-[current=page]:text-blue-200";
+
+/** Ejercicios nuevos y cuaderno de errores (?ver=errores). */
+export function Exercises({ cursoId }: { cursoId: string }) {
+  const errorsView = useSearchParams().get("ver") === "errores";
+  const { practice, reload } = usePractice(cursoId);
+  const base = `/estudio/${cursoId}/ejercicios`;
+  const due = practice?.errors.due ?? 0;
+  return (
+    <div className="flex flex-col gap-4">
+      <nav aria-label="Tipo de práctica" className="flex gap-1 border-b border-zinc-200 dark:border-zinc-800">
+        <Link href={base} aria-current={errorsView ? undefined : "page"} className={tabCls}>Practicar</Link>
+        <Link href={`${base}?ver=errores`} aria-current={errorsView ? "page" : undefined} className={tabCls}>
+          Mis errores{due > 0 && ` (${due})`}
+        </Link>
+      </nav>
+      {errorsView ? <ErrorNotebook cursoId={cursoId} onChange={() => void reload()} /> : <ExerciseList cursoId={cursoId} practice={practice} onAnswered={() => void reload()} />}
+    </div>
+  );
+}
+
+function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; practice: ApiPractice | null; onAnswered: () => void }) {
+  const [topic, setTopic] = useState("");
   const [items, setItems] = useState<ApiItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -17,7 +43,7 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
   const load = useCallback(
     async (after?: string) => {
       try {
-        const q = new URLSearchParams({ type: "practice", limit: "20", ...(after ? { after } : {}) });
+        const q = new URLSearchParams({ type: "practice", limit: "20", ...(topic ? { topic_id: topic } : {}), ...(after ? { after } : {}) });
         const page = await apiJson<Page>(`/api/courses/${cursoId}/items?${q}`);
         setItems((cur) => (after && cur ? [...cur, ...page.items] : page.items));
         setNext(page.next);
@@ -26,11 +52,11 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
         setError(e instanceof Error ? e.message : "No se pudo cargar.");
       }
     },
-    [cursoId],
+    [cursoId, topic],
   );
 
   useEffect(() => {
-    // Carga inicial al montar: el setState ocurre tras el fetch, no de forma síncrona.
+    // Carga inicial y al cambiar de tema: el setState ocurre tras el fetch, no de forma síncrona.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -45,8 +71,16 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
     }
   }
 
-  const generator = (
-    <GenerateButton endpoint={`/api/courses/${cursoId}/exercises`} label="Generar ejercicios" what="tus ejercicios" resume={{ courseId: cursoId, kind: "exercises" }} counts={[5, 10, 20]} onDone={() => void load()} />
+  const generator = <PracticeGenerator cursoId={cursoId} kind="exercises" label="Generar ejercicios" practice={practice} onDone={() => { onAnswered(); void load(); }} />;
+  const topics = practice?.topics ?? [];
+  const filter = topics.length > 1 && (
+    <label className="flex max-w-full items-center gap-2 text-sm">
+      Ver
+      <select value={topic} onChange={(e) => setTopic(e.target.value)} className="max-w-full rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900">
+        <option value="">Todos los temas</option>
+        {topics.map((t) => <option key={t.id} value={t.id}>{t.name}{t.strength !== null && ` (${Math.round(t.strength * 100)}% de acierto)`}</option>)}
+      </select>
+    </label>
   );
 
   if (error && !items) return <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;
@@ -55,16 +89,23 @@ export function ExerciseList({ cursoId }: { cursoId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {visible.length === 0 ? (
+      {visible.length === 0 && topic ? (
+        <>
+          {generator}
+          {filter}
+          <p>Aún no tienes ejercicios de este tema. Elígelo en «Temas» y genera algunos.</p>
+        </>
+      ) : visible.length === 0 ? (
         <EmptyState title="Aún no hay ejercicios" action={generator}>
           Genera ejercicios con tu material; cada uno trae su solución paso a paso y la página de donde sale.
         </EmptyState>
       ) : (
         <>
           {generator}
+          {filter}
           <ol className="flex flex-col gap-4">
             {visible.map((e, i) => (
-              <ExerciseCard key={e.id} item={e} number={i + 1} onHide={() => void hide(e.id)} />
+              <ExerciseCard key={e.id} item={e} courseId={cursoId} onAnswered={onAnswered} number={i + 1} onHide={() => void hide(e.id)} />
             ))}
           </ol>
           {next && (

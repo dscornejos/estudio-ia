@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CountSelect } from "@/components/generation/count-select";
 import { activeJob } from "@/lib/generation/client";
 import { btnPrimary } from "@/components/study-ui";
@@ -17,6 +17,12 @@ type Props = {
   resume: { courseId: string; kind: "exercises" | "mock" };
   /** Cantidades a elegir; la primera es la inicial. */
   counts: number[];
+  /** Opciones que se envían junto con la cantidad (undefined = no se envía). */
+  params?: Record<string, unknown>;
+  /** Controles entre el botón y el progreso; reciben la cantidad elegida. */
+  options?: (state: { count: number; busy: boolean }) => ReactNode;
+  /** Oculta la cantidad cuando la decide el servidor. */
+  hideCount?: boolean;
   /** Se llama cuando el trabajo termina bien. */
   onDone: (warnings: string[]) => void;
 };
@@ -30,7 +36,7 @@ async function problemText(res: Response): Promise<string> {
 }
 
 /** Pide generar con IA y sigue el trabajo (GET /api/jobs/{id}) hasta que termine. */
-export function GenerateButton({ endpoint, label, what = "tu material de estudio", resume, counts, onDone }: Props) {
+export function GenerateButton({ endpoint, label, what = "tu material de estudio", resume, counts, params, options, hideCount = false, onDone }: Props) {
   const [count, setCount] = useState(counts[0]);
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState(false);
@@ -91,7 +97,7 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
 
   const run = () =>
     follow(async () => {
-      const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ count }) });
+      const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(hideCount ? {} : { count }), ...params }) });
       if (!res.ok) throw new Error(await problemText(res));
       return ((await res.json()) as { job_id: string }).job_id;
     });
@@ -102,8 +108,9 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
         <button type="button" className={btnPrimary} onClick={() => void run()} disabled={busy} aria-busy={busy}>
           {busy ? "Generando…" : label}
         </button>
-        <CountSelect value={count} options={counts} disabled={busy} onChange={setCount} />
+        {!hideCount && <CountSelect value={count} options={counts} disabled={busy} onChange={setCount} />}
       </div>
+      {options?.({ count, busy })}
       {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} />}
       {msg && (
         <p role={isError ? "alert" : "status"} className={isError ? "text-red-800 dark:text-red-300" : "text-zinc-700 dark:text-zinc-300"}>

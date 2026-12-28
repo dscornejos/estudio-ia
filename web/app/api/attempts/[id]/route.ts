@@ -44,3 +44,18 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (out.error) return fromDbError(out.error, ROUTE, s.userId);
   return Response.json(out.body);
 }
+
+const selfSchema = z.object({ item_id: z.uuid(), self: z.union([z.literal(0), z.literal(0.5), z.literal(1)]) }).strict();
+
+/** Autoevalúa una pregunta abierta de un intento ya enviado: 0 no me salió, 0.5 a medias, 1 me salió. */
+export async function PATCH(request: Request, { params }: Ctx) {
+  const { id } = await params;
+  const s = await requireSession();
+  if (s instanceof Response) return s;
+  if (!isUuid(id)) return notFound();
+  const parsed = selfSchema.safeParse(await readJson(request));
+  if (!parsed.success) return problem(422, "Datos inválidos", "self debe ser 0, 0.5 o 1.");
+  const { error } = await s.supabase.rpc("grade_open_answer", { p_attempt_id: id, p_item_id: parsed.data.item_id, p_self: parsed.data.self });
+  if (error) return fromDbError(error, ROUTE, s.userId);
+  return Response.json({ item_id: parsed.data.item_id, self: parsed.data.self });
+}

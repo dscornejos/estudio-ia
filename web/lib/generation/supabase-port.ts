@@ -12,6 +12,9 @@ import type { StudyPlan } from "../study/core/pipeline";
 import { DbError, type GenerationJob, type GenerationPort, type ItemRow, type JobResult, type MaterialPage, type SavedPlan } from "./run";
 
 const PAGE_SIZE = 1000;
+/** Por debajo de esta fuerza (0-1) un tema se considera flojo; igual que create_bank_mock(). */
+const WEAK_STRENGTH = 0.7;
+const MAX_WEAK_TOPICS = 8;
 
 /** Lee todas las filas de una consulta paginada (PostgREST devuelve como máximo 1000). */
 async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
@@ -201,9 +204,26 @@ export function generationPort(db: SupabaseClient): GenerationPort {
     async existingItems(ownerId, courseId, kind) {
       const rows = await all<{ body: { front?: string; back?: string } }>((from, to) => {
         const q = db.from("study_items").select("body").eq("owner_id", ownerId).eq("course_id", courseId);
-        return (kind === "flashcards" ? q.eq("type", "flashcard") : q.neq("type", "flashcard")).eq("in_mock", false).order("created_at").range(from, to);
+        return (kind === "flashcards" ? q.eq("type", "flashcard") : q.neq("type", "flashcard")).eq("in_mock", kind === "mock").order("created_at").range(from, to);
       });
       return rows.map((r) => ({ front: r.body.front ?? "", back: r.body.back ?? "" })).filter((r) => r.front);
+    },
+
+    async practiceContext(job) {
+      const topicId = job.params.focus_topic_id;
+      const [weak, topic, last, done] = await Promise.all([
+        db.from("topic_strength").select("name, strength").eq("owner_id", job.owner_id).eq("course_id", job.course_id).lt("strength", WEAK_STRENGTH).order("strength").limit(MAX_WEAK_TOPICS),
+        topicId ? db.from("topics").select("name").eq("owner_id", job.owner_id).eq("course_id", job.course_id).eq("id", topicId).maybeSingle() : null,
+        db.from("mock_exams").select("blueprint").eq("owner_id", job.owner_id).eq("course_id", job.course_id).eq("blueprint->>based_on", "past_exam").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        db.from("jobs").select("id", { count: "exact", head: true }).eq("owner_id", job.owner_id).eq("course_id", job.course_id).in("kind", ["exercises", "mock"]).eq("status", "hecho"),
+      ]);
+      if (weak.error || topic?.error || last.error || done.error) throw new DbError("db");
+      return {
+        weak: (weak.data ?? []).map((t) => ({ name: t.name as string, weight: 1 - Number(t.strength) })),
+        focusTopic: (topic?.data?.name as string | undefined) ?? null,
+        previousBlueprint: last.data?.blueprint ?? null,
+        generations: done.count ?? 0,
+      };
     },
 
     async setProgress(jobId, progress) {

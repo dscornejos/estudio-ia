@@ -28,12 +28,12 @@ type SourcePage = { sourceId: string; kind: "notes" | "book" | "syllabus" | "pas
 import { AnthropicLlm } from "@/lib/llm/anthropic";
 import { metered } from "@/lib/llm/metered";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
-import { classifyMaterial, generateItems, generateMock } from "@/lib/study/core";
+import { classifyMaterial, generateExercises, generateItems, generateMock } from "@/lib/study/core";
 
 const llm = metered(new AnthropicLlm(), new SupabaseUsageSink(supabase)); // tope mensual + llm_usage
 const plan = await classifyMaterial(llm, pages);           // materia, dominio, metodología (tabla)
 const cards = await generateItems(llm, pages, plan, { mode: "flashcards", count: 20 }); // ≤ 50
-const exs = await generateItems(llm, pages, plan, { mode: "exercises", count: 10 });    // ≤ 20
+const exs = await generateExercises(llm, pages, plan, { count: 10, difficulty: "intermedio" }); // ≤ 20
 const mock = await generateMock(llm, pages, plan, { questionCount: 20 });             // ≤ 60
 ```
 
@@ -44,6 +44,10 @@ options, solution_steps, source: { source_id, page, quote, page_corrected_from? 
 (solo motivo y tipo, sin contenido) y `stats` (páginas sin texto, bloques procesados, omitidos y fallidos).
 `generateMock` añade `blueprint` (formato inferido de exámenes pasados o por metodología) y `warnings`
 (`sin_examen_pasado`, `menos_preguntas_de_las_pedidas`).
+
+Ejercicios y simulacros (`practice.ts`) piden hasta 12 preguntas por llamada: el gasto depende de la
+cantidad pedida, no del tamaño del material. El formato del examen se lee una vez y se reutiliza desde el
+`blueprint` anterior mientras no cambien los exámenes. `select.ts` elige las páginas por tema.
 
 ## Garantías
 
