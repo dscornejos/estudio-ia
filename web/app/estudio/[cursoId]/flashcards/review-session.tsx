@@ -4,7 +4,7 @@ import { MathText } from "@/components/math-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { btnPrimary, btnSecondary, card as cardBox, EmptyState, ProgressBar } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, EmptyState, linkBtn, ProgressBar } from "@/components/study-ui";
 import { setHidden } from "@/lib/generation/client";
 import { intervalLabel } from "@/lib/study/scheduler";
 import { swipeResult } from "@/lib/study/swipe";
@@ -21,10 +21,10 @@ export type ReviewCard = {
 };
 
 const GRADES: { grade: Grade; value: 1 | 2 | 3 | 4; key: string; label: string; tone: string }[] = [
-  { grade: "again", value: 1, key: "1", label: "Otra vez", tone: "hover:border-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40" },
-  { grade: "hard", value: 2, key: "2", label: "Difícil", tone: "hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40" },
-  { grade: "good", value: 3, key: "3", label: "Bien", tone: "hover:border-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40" },
-  { grade: "easy", value: 4, key: "4", label: "Fácil", tone: "hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40" },
+  { grade: "again", value: 1, key: "1", label: "Otra vez", tone: "bg-rose-100 text-rose-950 hover:bg-rose-200 dark:bg-rose-900/70 dark:text-rose-50 dark:hover:bg-rose-800" },
+  { grade: "hard", value: 2, key: "2", label: "Difícil", tone: "bg-amber-100 text-amber-950 hover:bg-amber-200 dark:bg-amber-900/70 dark:text-amber-50 dark:hover:bg-amber-800" },
+  { grade: "good", value: 3, key: "3", label: "Bien", tone: "bg-blue-100 text-blue-950 hover:bg-blue-200 dark:bg-blue-900/70 dark:text-blue-50 dark:hover:bg-blue-800" },
+  { grade: "easy", value: 4, key: "4", label: "Fácil", tone: "bg-sky-100 text-sky-950 hover:bg-sky-200 dark:bg-sky-900/70 dark:text-sky-50 dark:hover:bg-sky-800" },
 ];
 
 type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
@@ -177,7 +177,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
       {hidden && (
         <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
           {hidden.note}{" "}
-          {hidden.undo && <button type="button" className="py-1 underline underline-offset-2" onClick={() => void undoHide(hidden.id)}>Deshacer</button>}
+          {hidden.undo && <button type="button" className={`${linkBtn} py-1`} onClick={() => void undoHide(hidden.id)}>Deshacer</button>}
         </p>
       )}
       {authLost && <p role="alert" className="text-sm text-red-700 dark:text-red-400">Tu sesión caducó. Inicia sesión de nuevo; tus últimas respuestas no se guardaron.</p>}
@@ -193,7 +193,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
   if (done && practiceOnly) {
     return (
       <div role="status" className="flex flex-col gap-4">
-        <EmptyState title="¡Práctica terminada! 🌅">Tu calendario de repasos sigue igual.</EmptyState>
+        <EmptyState title="¡Práctica terminada!">Tu calendario de repasos sigue igual.</EmptyState>
         {alerts}
         <Link href={`/estudio/${courseId}/progreso`} className={`${btnSecondary} self-start`}>Ver qué sigue</Link>
       </div>
@@ -205,7 +205,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
     const good = log.length - again;
     return (
       <div role="status" className="flex flex-col gap-4">
-        <EmptyState title="¡Repaso de hoy terminado! 🌅">
+        <EmptyState title="¡Repaso de hoy terminado!">
           Repasaste {log.length} {log.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
           {total > cards.length ? ` Te quedan ${total - cards.length} por repasar; puedes seguir o dejarlas para luego.` : " Vuelve mañana."}
           {inFlight > 0 && " Guardando tus últimas respuestas…"}
@@ -221,13 +221,13 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
     );
   }
 
+  const swipe = swipeResult(drag, 0);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="isolate flex flex-col gap-5">
       <div className="flex items-center gap-3">
         <div className="flex-1"><ProgressBar value={index} max={queue.length} label="Progreso del repaso" /></div>
         <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{index + 1}/{queue.length}</p>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{index < cards.length && practiceOnly ? "Práctica extra (no cambia tu calendario)" : practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
       <article
         key={`${current.id}-${index}`}
         aria-label={`Tarjeta ${index + 1}`}
@@ -237,42 +237,45 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         style={drag ? { translate: `${drag / 2}px 0`, rotate: `${drag / 60}deg` } : undefined}
-        className={`${cardBox} animate-fade-up flex min-h-56 touch-pan-y flex-col justify-center gap-4 p-6 sm:p-8 ${shown ? "" : "cursor-pointer"} ${swipeResult(drag, 0) === "good" ? "border-teal-500! bg-teal-50! dark:bg-teal-950/40!" : swipeResult(drag, 0) === "again" ? "border-rose-500! bg-rose-50! dark:bg-rose-950/40!" : ""}`}
+        className={`relative flex min-h-80 touch-pan-y flex-col rounded-md border border-zinc-200 bg-surface shadow-[0_10px_28px_rgb(10_31_45/0.1)] dark:border-zinc-600 ${queue.length - index > 1 ? "before:absolute before:inset-x-2 before:-bottom-2 before:-z-10 before:h-8 before:rounded-md before:border before:border-zinc-300 before:bg-zinc-50 dark:before:border-zinc-600 dark:before:bg-zinc-900" : ""} ${shown ? "" : "cursor-pointer"} ${swipe === "good" ? "bg-blue-100! dark:bg-blue-900!" : swipe === "again" ? "bg-rose-100! dark:bg-rose-950!" : ""}`}
       >
-        <p className="text-xl leading-relaxed"><MathText text={current.front} /></p>
-        <div aria-live="polite">
-          {shown && (
-            <div className="animate-fade-up flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
-              <p className="sr-only">Respuesta</p>
-              <p className="text-xl font-medium leading-relaxed"><MathText text={current.back} /></p>
-              {current.source && (
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  Fuente: <span className="font-medium">{current.source.fileName}</span>, página {current.source.page}
-                </p>
-              )}
-            </div>
-          )}
+        <p className="border-b-2 border-franja px-5 py-3 text-[0.95rem] font-semibold sm:px-8">{index < cards.length && practiceOnly ? "Práctica extra (no cambia tu calendario)" : practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
+        <div className="flex flex-1 flex-col justify-center gap-6 px-5 py-7 font-serif sm:px-8">
+          <p className="text-xl leading-normal sm:text-2xl sm:leading-snug"><MathText text={current.front} /></p>
+          <div aria-live="polite" className="empty:hidden">
+            {shown && (
+              <div className="animate-fade-up flex flex-col gap-4 border-t border-zinc-300 pt-6 dark:border-zinc-600">
+                <p className="sr-only">Respuesta</p>
+                <p className="text-xl leading-normal font-semibold"><MathText text={current.back} /></p>
+                {current.source && (
+                  <p className="font-sans text-sm">
+                    Fuente: <mark>{current.source.fileName}, página {current.source.page}</mark>
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </article>
       {alerts}
       {last && failed.length === 0 && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
       {!shown ? (
-        <button ref={showRef} type="button" className={`${btnPrimary} py-3`} onClick={reveal}>
-          Mostrar respuesta <span className="hidden text-sm opacity-80 pointer-fine:inline">(espacio)</span>
+        <button ref={showRef} type="button" className={`${btnPrimary} min-h-14 text-lg`} onClick={reveal}>
+          Mostrar respuesta <span className="hidden text-sm font-medium opacity-80 pointer-fine:inline">(espacio)</span>
         </button>
       ) : (
-        <div role="group" aria-label="¿Qué tan bien la recordaste?" className="animate-fade-up grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div role="group" aria-label="¿Qué tan bien la recordaste?" className="grid grid-cols-4 gap-2 sm:gap-3">
           {GRADES.map((g) => (
-            <button key={g.grade} type="button" className={`${btnSecondary} py-3 ${g.tone}`} onClick={() => grade(g)}>
-              {g.label} <span className="hidden text-sm text-zinc-600 pointer-fine:inline dark:text-zinc-400">({g.key})</span>
+            <button key={g.grade} type="button" className={`min-h-14 rounded-[0.625rem] px-1 text-[0.95rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 active:translate-y-px sm:text-base ${g.tone}`} onClick={() => grade(g)}>
+              {g.label} <span className="hidden text-sm font-medium opacity-75 pointer-fine:inline">({g.key})</span>
             </button>
           ))}
         </div>
       )}
       {shown && (
-        <div className="flex flex-wrap gap-x-5 text-sm text-zinc-600 dark:text-zinc-400">
-          <Link href={tutorHref(courseId, current.id)} className="py-1 underline underline-offset-2">No la entiendo, preguntar al tutor</Link>
-          <button type="button" className="py-1 underline underline-offset-2" onClick={() => void hideCurrent()}>
+        <div className="flex flex-wrap gap-x-6 text-sm">
+          <Link href={tutorHref(courseId, current.id)} className={`${linkBtn} py-1`}>No la entiendo, preguntar al tutor</Link>
+          <button type="button" className={`${linkBtn} py-1`} onClick={() => void hideCurrent()}>
             No me sirve, ocultar esta tarjeta
           </button>
         </div>
@@ -281,7 +284,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         Toca la tarjeta para ver la respuesta. Luego desliza a la derecha si la sabías o a la izquierda para repetirla.
       </p>
       <details className="hidden text-sm text-zinc-600 pointer-fine:block dark:text-zinc-400">
-        <summary className="cursor-pointer py-1 underline underline-offset-2">Atajos de teclado</summary>
+        <summary className="w-fit py-1 underline underline-offset-4">Atajos de teclado</summary>
         <p className="mt-1">Espacio o Enter: mostrar respuesta. 1 a 4: calificar. Flecha izquierda: volver a ocultarla.</p>
       </details>
     </div>

@@ -1,14 +1,15 @@
 "use client";
 
 import { Wordmark } from "@/components/brand";
+import { btnPrimary, muted } from "@/components/styles";
 
 export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-6 py-16">
-      <Wordmark href="/" size="text-lg" />
-      <h1 className="text-2xl font-semibold tracking-tight">Algo no salió bien</h1>
-      <p role="alert" className="text-zinc-600 dark:text-zinc-400">Tus datos están a salvo. Inténtalo de nuevo; si sigue fallando, vuelve en unos minutos.</p>
-      <button type="button" onClick={() => retry()} className="self-start rounded-lg bg-blue-700 px-4 py-2.5 font-medium text-white transition hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500">
+      <Wordmark href="/" />
+      <h1 className="text-3xl font-extrabold tracking-tight">Algo no salió bien</h1>
+      <p role="alert" className={muted}>Tus datos están a salvo. Inténtalo de nuevo; si sigue fallando, vuelve en unos minutos.</p>
+      <button type="button" onClick={() => retry()} className={`${btnPrimary} self-start`}>
         Reintentar
       </button>
     </main>

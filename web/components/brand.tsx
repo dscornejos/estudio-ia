@@ -1,28 +1,24 @@
 import Link from "next/link";
 
-/** Marca: un libro abierto cuyas páginas se abren en arcos de aurora. */
-export function LogoMark({ size = 28 }: { size?: number }) {
+/** Marca: un libro abierto del que sube una aurora. */
+export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="estudiora-g" x1="2" y1="26" x2="30" y2="6" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#2dd4bf" />
-          <stop offset="0.55" stopColor="#8b5cf6" />
-          <stop offset="1" stopColor="#f472b6" />
-        </linearGradient>
-      </defs>
-      <path d="M3 24c4-3.2 9-3.2 13 0 4-3.2 9-3.2 13 0V9c-4-3.2-9-3.2-13 0-4-3.2-9-3.2-13 0v15Z" fill="url(#estudiora-g)" opacity="0.18" />
-      <path d="M16 24V9M3 24V9c4-3.2 9-3.2 13 0 4-3.2 9-3.2 13 0v15c-4-3.2-9-3.2-13 0-4-3.2-9-3.2-13 0Z" stroke="url(#estudiora-g)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M8 5.5c3-1.6 5.5-1.6 8 0M16 5.5c2.5-1.6 5-1.6 8 0" stroke="url(#estudiora-g)" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
+      <rect width="32" height="32" rx="8" fill="#0c2a3d" />
+      <g strokeLinecap="round" strokeWidth="2.4">
+        <path d="M8 18.5V13M12 19V8.5M20 19V6.5M24 18.5V11" stroke="#45e0a0" />
+        <path d="M16 20V10.5" stroke="#e0437e" />
+      </g>
+      <path d="M5.5 22.5c3.7-1.7 7.3-1.5 10.5.7 3.2-2.2 6.8-2.4 10.5-.7" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 export function Wordmark({ href = "/estudio", size = "text-xl" }: { href?: string; size?: string }) {
   return (
-    <Link href={href} className={`inline-flex items-center gap-2 font-semibold tracking-tight ${size} focus-visible:outline-2 focus-visible:outline-offset-4`}>
+    <Link href={href} className={`inline-flex items-center gap-2.5 rounded-md font-extrabold tracking-tight ${size} focus-visible:outline-2 focus-visible:outline-offset-4`}>
       <LogoMark />
-      <span className="text-aurora">Estudiora</span>
+      Estudiora
     </Link>
   );
 }

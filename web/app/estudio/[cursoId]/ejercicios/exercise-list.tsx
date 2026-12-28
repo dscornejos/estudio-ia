@@ -5,14 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { PracticeGenerator } from "@/components/practice/practice-generator";
 import { usePractice } from "@/components/practice/use-practice";
-import { btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnSecondary, EmptyState, field, ListSkeleton } from "@/components/study-ui";
 import { apiJson, setHidden, type ApiItem, type ApiPractice } from "@/lib/generation/client";
 import { ErrorNotebook } from "./error-notebook";
 import { ExerciseCard } from "./exercise-card";
 
 type Page = { items: ApiItem[]; next: string | null };
 
-const tabCls = "border-b-2 border-transparent px-3 py-2 font-medium text-zinc-600 aria-[current=page]:border-violet-500 aria-[current=page]:text-blue-800 dark:text-zinc-400 dark:aria-[current=page]:text-blue-200";
+const tabCls = "-mb-px border-b-2 border-transparent px-1 py-2.5 font-semibold text-zinc-600 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue-500 aria-[current=page]:border-franja aria-[current=page]:text-foreground dark:text-zinc-300";
 
 /** Ejercicios nuevos y cuaderno de errores (?ver=errores). */
 export function Exercises({ cursoId }: { cursoId: string }) {
@@ -21,8 +21,8 @@ export function Exercises({ cursoId }: { cursoId: string }) {
   const base = `/estudio/${cursoId}/ejercicios`;
   const due = practice?.errors.due ?? 0;
   return (
-    <div className="flex flex-col gap-4">
-      <nav aria-label="Tipo de práctica" className="flex gap-1 border-b border-zinc-200 dark:border-zinc-800">
+    <div className="flex flex-col gap-6">
+      <nav aria-label="Tipo de práctica" className="flex gap-6 border-b border-zinc-300 dark:border-zinc-700">
         <Link href={base} aria-current={errorsView ? undefined : "page"} className={tabCls}>Practicar</Link>
         <Link href={`${base}?ver=errores`} aria-current={errorsView ? "page" : undefined} className={tabCls}>
           Mis errores{due > 0 && ` (${due})`}
@@ -74,9 +74,9 @@ function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; prac
   const generator = <PracticeGenerator cursoId={cursoId} kind="exercises" label="Generar ejercicios" practice={practice} onDone={() => { onAnswered(); void load(); }} />;
   const topics = practice?.topics ?? [];
   const filter = topics.length > 1 && (
-    <label className="flex max-w-full items-center gap-2 text-sm">
+    <label className="flex max-w-full items-center gap-3">
       Ver
-      <select value={topic} onChange={(e) => setTopic(e.target.value)} className="max-w-full rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900">
+      <select value={topic} onChange={(e) => setTopic(e.target.value)} className={`${field} w-auto min-w-0 max-w-full`}>
         <option value="">Todos los temas</option>
         {topics.map((t) => <option key={t.id} value={t.id}>{t.name}{t.strength !== null && ` (${Math.round(t.strength * 100)}% de acierto)`}</option>)}
       </select>
@@ -88,7 +88,7 @@ function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; prac
   const visible = items.filter((e) => !e.blocked);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {visible.length === 0 && topic ? (
         <>
           {generator}

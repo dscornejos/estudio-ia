@@ -1,44 +1,45 @@
 import Link from "next/link";
-import { btnPrimary, card, ProgressBar } from "@/components/study-ui";
+import { Aurora } from "@/components/aurora";
 import type { Activity, TodayAction } from "@/lib/study/today";
 
-/** Portada del día: un solo botón para empezar, la meta de hoy y la racha, sin reproches. */
+/**
+ * Portada del día: un solo botón para empezar y la aurora de la semana, que crece con cada día
+ * estudiado. Sin reproches: un día en blanco solo queda sin luz.
+ */
 export function TodayPanel({ action, activity, goal }: { action: TodayAction; activity: Activity; goal: number }) {
   const { today, streak, week } = activity;
+  const top = Math.max(20, ...week.map((d) => d.count));
+  const days = week.filter((d) => d.active).length;
   return (
-    <section aria-labelledby="hoy" className={`${card} animate-fade-up relative overflow-hidden p-5 sm:p-6`}>
-      <div aria-hidden="true" className="bg-aurora absolute inset-x-0 top-0 h-1" />
-      <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">Qué toca hoy</p>
-      <h2 id="hoy" className="mt-1 text-xl font-semibold tracking-tight">{action.title}</h2>
-      <p className="mt-1 text-zinc-600 dark:text-zinc-400">{action.why}</p>
-      <Link href={action.href} className={`${btnPrimary} mt-4 block text-center sm:inline-block sm:px-8`}>{action.cta}</Link>
-      <div className="mt-5 flex flex-col gap-4 border-t border-zinc-200 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-        <div className="flex-1 sm:max-w-xs">
+    <section aria-labelledby="hoy" className="relative isolate -mx-4 overflow-hidden bg-linear-to-b from-noche to-noche-alta text-white sm:mx-0 sm:rounded-2xl lg:grid lg:min-h-80 lg:grid-cols-2">
+      <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-8 lg:pb-8">
+        <h2 id="hoy" className="text-[1.75rem] leading-[1.12] font-extrabold sm:text-4xl">{action.title}</h2>
+        <p className="mt-3 max-w-sm text-[#c4dbe2]">{action.why}</p>
+        <Link
+          href={action.href}
+          className="mt-6 flex min-h-12 items-center justify-center rounded-[0.625rem] bg-boreal px-7 text-lg font-bold text-zinc-950 transition-colors hover:bg-blue-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-px sm:inline-flex"
+        >
+          {action.cta}
+        </Link>
+        <p className="mt-5 text-[0.95rem] text-[#c4dbe2]">
           {goal > 0 ? (
-            <>
-              <p className="mb-1.5 text-sm">
-                {today >= goal ? "Meta de hoy cumplida ✨" : `Hoy: ${today} de ${goal} tarjetas`}
-              </p>
-              <ProgressBar value={Math.min(today, goal)} max={goal} label="Meta de hoy" />
-            </>
+            today >= goal ? `Meta de hoy cumplida: ${today} tarjetas.` : <>Hoy llevas <strong className="text-white">{today} de {goal}</strong> tarjetas.</>
+          ) : today > 0 ? (
+            `Hoy repasaste ${today}.`
           ) : (
-            <p className="text-sm">{today > 0 ? `Hoy repasaste ${today}.` : "Hoy no hay repasos pendientes."}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <ul aria-hidden="true" className="flex gap-1.5">
-            {week.map((d) => (
-              <li key={d.key} className="flex flex-col items-center gap-1 text-xs text-zinc-600 dark:text-zinc-400">
-                <span className={`h-3.5 w-3.5 rounded-full ${d.active ? "bg-aurora" : "border border-zinc-300 dark:border-zinc-700"}`} />
-                {d.initial}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm">
-            {streak > 1 ? `${streak} días seguidos` : streak === 1 ? "1 día de racha" : "Empieza tu racha cuando quieras"}
-            <span className="sr-only">. Repasaste {week.filter((d) => d.active).length} de los últimos 7 días.</span>
-          </p>
-        </div>
+            "Hoy no hay repasos pendientes."
+          )}{" "}
+          {streak > 1 ? `Vas ${streak} días seguidos.` : streak === 1 ? "Ya tienes 1 día de racha." : "Cada día que estudias enciende una luz."}
+          <span className="sr-only"> Repasaste {days} de los últimos 7 días.</span>
+        </p>
+      </div>
+      <div aria-hidden="true" className="flex flex-col justify-end">
+        <Aurora id="cielo-hoy" values={week.map((d) => d.count / top)} className="h-36 w-full sm:h-44 lg:h-[15.5rem]" />
+        <ul className="grid grid-cols-7 bg-[#081f2e] py-2.5 text-center text-sm font-semibold">
+          {week.map((d, i) => (
+            <li key={d.key} className={i === 6 ? "text-boreal" : d.active ? "text-white" : "text-[#7f9ba8]"}>{i === 6 ? "Hoy" : d.initial}</li>
+          ))}
+        </ul>
       </div>
     </section>
   );

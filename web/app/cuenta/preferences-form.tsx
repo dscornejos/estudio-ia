@@ -2,15 +2,16 @@
 
 import { useActionState } from "react";
 import { Notice, Submit } from "@/components/form";
+import { field } from "@/components/styles";
 import { initialState } from "@/lib/auth/state";
 import { ANSWER_STYLE_LABELS, DAILY_CARDS, DIFFICULTY_LABELS, FOCUS_LABELS, type StudyPreferences } from "@/lib/study/preferences";
 import { updatePreferences } from "./actions";
 
 function Choice({ label, name, value, options }: { label: string; name: string; value: string; options: [string, string][] }) {
   return (
-    <label className="flex flex-col gap-1 font-medium">
+    <label className="flex flex-col gap-1.5 font-semibold">
       {label}
-      <select name={name} defaultValue={value} className="rounded-md border border-zinc-400 px-3 py-2 font-normal dark:bg-zinc-900">
+      <select name={name} defaultValue={value} className={`${field} font-normal`}>
         {options.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
     </label>

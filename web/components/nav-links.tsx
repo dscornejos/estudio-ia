@@ -15,7 +15,7 @@ function Links({ pathname }: { pathname: string }) {
       key={l.href}
       href={l.href}
       aria-current={pathname === l.href ? "page" : undefined}
-      className="rounded-md px-3 py-2 hover:bg-zinc-100 aria-[current=page]:font-semibold aria-[current=page]:text-blue-800 dark:hover:bg-zinc-800 dark:aria-[current=page]:text-blue-200"
+      className="rounded-lg px-2.5 py-2.5 text-[0.95rem] font-medium text-zinc-600 hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue-500 aria-[current=page]:font-bold aria-[current=page]:text-foreground sm:px-3 dark:text-zinc-300"
     >
       {l.label}
     </Link>

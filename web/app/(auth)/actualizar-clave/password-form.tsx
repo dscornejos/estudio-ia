@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field, Notice, Submit } from "@/components/form";
+import { linkBtn } from "@/components/styles";
 import { initialState } from "@/lib/auth/state";
 import { updatePassword } from "../actions";
 
@@ -11,7 +12,7 @@ export function PasswordForm() {
   if (state.ok)
     return (
       <Notice ok>
-        {state.message} <Link href="/cuenta" className="underline">Ir a mi cuenta</Link>
+        {state.message} <Link href="/cuenta" className={linkBtn}>Ir a mi cuenta</Link>
       </Notice>
     );
   const e = state.errors ?? {};

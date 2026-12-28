@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { ItemTags, letter, ReviewedOptions, SelfGrade, SolutionSteps } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
-import { btnSecondary, card } from "@/components/study-ui";
+import { btnSecondary, card, field, linkBtn, muted } from "@/components/study-ui";
 import { postJson, type ApiItem, type SelfScore } from "@/lib/generation/client";
 import { tutorHref } from "@/lib/tutor/client";
 
@@ -59,22 +59,22 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
   }
 
   return (
-    <li className={`${card} flex flex-col gap-3 p-4`}>
+    <li className={`${card} flex flex-col gap-4 p-5 sm:p-7`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-semibold">Ejercicio {number}</h3>
-        <button type="button" className="py-1 text-sm text-zinc-600 underline underline-offset-2 dark:text-zinc-400" onClick={onHide}>
+        <h3 className="text-lg font-bold">Ejercicio {number}</h3>
+        <button type="button" className={`${linkBtn} py-1 text-sm`} onClick={onHide}>
           Ocultar<span className="sr-only"> el ejercicio {number}</span>
         </button>
       </div>
       <ItemTags topic={item.topic} difficulty={item.difficulty} />
       {note && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{note}</p>}
-      <div><RichText text={item.front} /></div>
+      <div className="font-serif text-lg leading-relaxed"><RichText text={item.front} /></div>
 
       {mcq && !open && (
         <div role="group" aria-label={`Opciones del ejercicio ${number}`} className="flex flex-col gap-2">
           {item.options.map((o, i) => (
-            <button key={i} type="button" onClick={() => choose(o)} className="flex gap-3 rounded-lg border border-zinc-300 p-3 text-left transition hover:border-blue-400 dark:border-zinc-700">
-              <span className="font-medium">{letter(i)}</span>
+            <button key={i} type="button" onClick={() => choose(o)} className="flex min-h-12 gap-3 rounded-[0.625rem] border border-zinc-300 px-4 py-3 text-left font-serif text-[1.05rem] transition-colors hover:border-zinc-500 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-zinc-600 dark:hover:bg-zinc-800">
+              <span className="font-sans font-bold">{letter(i)}</span>
               <span className="min-w-0 flex-1"><RichText text={o} /></span>
             </button>
           ))}
@@ -87,28 +87,28 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
           rows={3}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="rounded-md border border-zinc-400 p-3 dark:bg-transparent"
+          className={field}
         />
       )}
 
-      <div aria-live="polite" className="flex flex-col gap-3">
-        {choice !== null && <p className="font-medium">{choice === item.back ? "¡Correcto!" : "No era esa. Revisa por qué antes de seguir."}</p>}
+      <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
+        {choice !== null && <p className="text-lg font-bold">{choice === item.back ? "¡Correcto!" : "No era esa. Revisa por qué antes de seguir."}</p>}
         {mcq && open && <ReviewedOptions item={item} chosen={choice} />}
-        {!mcq && solved && draft.trim() && <p>Tu intento: <RichText text={draft} /></p>}
+        {!mcq && solved && draft.trim() && <p>Tu intento: <span className="font-serif"><RichText text={draft} /></span></p>}
         <SolutionSteps steps={item.solution_steps.slice(0, open ? total : steps)} />
-        {open && !mcq && item.back && <p className="font-medium">Respuesta: <RichText text={item.back} /></p>}
+        {open && !mcq && item.back && <p className="font-serif text-lg font-semibold">Respuesta: <RichText text={item.back} /></p>}
         {open && <SourceNote source={item.source} courseId={courseId} />}
         {open && (
-          <Link href={tutorHref(courseId, item.id, { options: item.options, answer: choice })} className="self-start py-1 text-sm underline underline-offset-2">
+          <Link href={tutorHref(courseId, item.id, { options: item.options, answer: choice })} className={`${linkBtn} self-start py-1 text-sm`}>
             Preguntar al tutor<span className="sr-only"> por el ejercicio {number}</span>
           </Link>
         )}
         {solved && !mcq && <SelfGrade value={self} busy={saving} about={`el ejercicio ${number}`} onGrade={(s) => void record({ self: s })} />}
-        {saved !== null && saved < 1 && <p className="text-sm text-zinc-600 dark:text-zinc-400">Está en tu cuaderno de errores para que lo repitas.</p>}
+        {saved !== null && saved < 1 && <p className={`text-sm ${muted}`}>Está en tu cuaderno de errores para que lo repitas.</p>}
         {failed && (
           <p role="alert" className="text-red-800 dark:text-red-300">
             No pudimos guardar tu respuesta.{" "}
-            <button type="button" className="underline underline-offset-2" onClick={() => void record(failed)}>Reintentar</button>
+            <button type="button" className={linkBtn} onClick={() => void record(failed)}>Reintentar</button>
           </p>
         )}
       </div>
@@ -121,7 +121,7 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
             </button>
           )}
           {!mcq && <button type="button" className={btnSecondary} onClick={() => setSolved(true)}>Ver solución</button>}
-          {steps === 0 && <p className="text-sm text-zinc-600 dark:text-zinc-400">Inténtalo primero: así se aprende más.</p>}
+          {steps === 0 && <p className={`text-sm ${muted}`}>Inténtalo primero: así se aprende más.</p>}
         </div>
       )}
     </li>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Field, Notice, Submit } from "@/components/form";
+import { card } from "@/components/styles";
 import { api, type Course } from "@/components/material/api";
 
 /** Crear un curso y entrar a su material para subir lo primero. */
@@ -33,8 +34,8 @@ export function NewCourseForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-labelledby="nuevo" className="flex flex-col gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-      <h2 id="nuevo" className="font-medium">Crear un curso</h2>
+    <form onSubmit={onSubmit} noValidate aria-labelledby="nuevo" className={`${card} flex max-w-xl flex-col items-start gap-4 p-5 *:w-full sm:p-7`}>
+      <h2 id="nuevo" className="text-xl font-bold">Crear un curso</h2>
       <Field label="Nombre del curso" name="name" error={fieldError} hint="Por ejemplo: Farmacología I" />
       {formError && <Notice>{formError}</Notice>}
       <Submit pending={pending}>Crear curso</Submit>

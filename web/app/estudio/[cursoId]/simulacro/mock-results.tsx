@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { ItemTags, ReviewedOptions, SelfGrade, SolutionSteps } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
-import { btnPrimary, btnSecondary, card, ProgressBar } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, linkBtn, ProgressBar, warning } from "@/components/study-ui";
 import { postJson, type ApiCorrection, type SelfScore } from "@/lib/generation/client";
 import { tutorHref } from "@/lib/tutor/client";
 import { byTopic, questionScore, totals } from "./results";
@@ -42,25 +42,25 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
+        <h3 ref={headingRef} tabIndex={-1} className="text-3xl font-extrabold focus:outline-none">
           {t.pct === null ? "Autoevalúa tus respuestas para ver tu nota" : `Resultado: ${num(t.score)} de ${num(t.max)} puntos (${t.pct}%)`}
         </h3>
         {t.pending > 0 && (
           <p>{t.pending === 1 ? "Falta 1 pregunta abierta" : `Faltan ${t.pending} preguntas abiertas`} por autoevaluar: compara la tuya con la respuesta modelo y di cómo te fue.</p>
         )}
-        {correction.late && !timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
-        {timedOut && <p role="status" className="rounded-md border border-amber-700 p-3">Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
+        {correction.late && !timedOut && <p role="status" className={warning}>Enviado fuera de tiempo: no cuenta para tu progreso.</p>}
+        {timedOut && <p role="status" className={warning}>Se acabó el tiempo. Enviamos lo que alcanzaste a responder.</p>}
       </div>
 
       {topics.length > 1 && (
         <section aria-labelledby="por-tema" className="flex flex-col gap-3">
-          <h4 id="por-tema" className="font-semibold">Por tema</h4>
+          <h4 id="por-tema" className="text-xl font-bold">Por tema</h4>
           <ul className="flex flex-col gap-3">
             {topics.map((x) => (
               <li key={x.name} className="flex flex-col gap-1">
-                <div className="flex justify-between gap-3 text-sm"><span>{x.name}</span><span className="tabular-nums">{num(x.score)} de {x.graded}</span></div>
+                <div className="flex justify-between gap-3"><span>{x.name}</span><span className="tabular-nums">{num(x.score)} de {x.graded}</span></div>
                 <ProgressBar value={x.pct} max={100} label={`Aciertos en ${x.name}`} />
               </li>
             ))}
@@ -73,7 +73,7 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
           <button type="button" className={btnSecondary} aria-pressed={onlyMissed} onClick={() => setOnlyMissed((v) => !v)}>
             {onlyMissed ? "Ver todas" : `Ver solo ${missed === 1 ? "la que fallaste" : `las ${missed} que fallaste`}`}
           </button>
-          <Link href={`/estudio/${courseId}/ejercicios?ver=errores`} className="underline underline-offset-2">Ir a tu cuaderno de errores</Link>
+          <Link href={`/estudio/${courseId}/ejercicios?ver=errores`} className={linkBtn}>Ir a tu cuaderno de errores</Link>
         </div>
       )}
       {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
@@ -81,12 +81,12 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
       <ol className="flex flex-col gap-4">
         {questions.map((q, i) =>
           onlyMissed && !isMissed(q) ? null : (
-            <li key={q.item.id} className={`${card} flex flex-col gap-3 p-4`}>
-              <div><span className="font-semibold">{i + 1}. </span><RichText text={q.item.front} /></div>
+            <li key={q.item.id} className={`${card} flex flex-col gap-4 p-5 sm:p-6`}>
+              <div className="font-serif text-lg leading-snug font-semibold"><span>{i + 1}. </span><RichText text={q.item.front} /></div>
               <ItemTags topic={q.topic} difficulty={q.item.difficulty} />
               {q.correct !== null ? (
                 <>
-                  <p className={`font-medium ${q.correct ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}`}>
+                  <p className={`font-bold ${q.correct ? "text-blue-700 dark:text-blue-300" : "text-red-800 dark:text-red-300"}`}>
                     {q.answer ? (q.correct ? "Correcta" : "Incorrecta") : "Sin responder"}
                   </p>
                   <ReviewedOptions item={q.item} chosen={q.answer} />
@@ -94,13 +94,13 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
               ) : (
                 <>
                   <p>{q.answer?.trim() ? <>Tu respuesta: <RichText text={q.answer} /></> : "Sin responder"}</p>
-                  <p className="font-medium">Respuesta modelo: <RichText text={q.item.back ?? ""} /></p>
+                  <p className="font-serif font-semibold">Respuesta modelo: <RichText text={q.item.back ?? ""} /></p>
                 </>
               )}
               <SolutionSteps steps={q.item.solution_steps} />
               <SourceNote source={q.item.source} courseId={courseId} />
               {/* En otra pestaña, para no perder de vista la corrección. */}
-              <a href={tutorHref(courseId, q.item.id, { options: q.item.options, answer: q.answer })} target="_blank" rel="noopener" className="self-start py-1 text-sm underline underline-offset-2">
+              <a href={tutorHref(courseId, q.item.id, { options: q.item.options, answer: q.answer })} target="_blank" rel="noopener" className={`${linkBtn} self-start py-1 text-sm`}>
                 Preguntar al tutor<span className="sr-only"> por la pregunta {i + 1} (se abre en otra pestaña)</span>
               </a>
               {q.correct === null && (

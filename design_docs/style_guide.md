@@ -1,17 +1,23 @@
 ---
 type: Design Doc
-title: Guía de estilo — Estudio IA
+title: Guía de estilo — Estudiora
 description: Design system, tokens, tipografía y componentes base de la app de estudio.
 tags: [diseño, estilo]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-14T03:00:00Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-28T22:00:00Z }
 ---
 
 # Guía de estilo
 
-- **Base:** Tailwind CSS 4 con tokens en `web/app/globals.css`; componentes propios accesibles. Elegir una librería de componentes queda en cola si hace falta.
-- **Tipografía:** fuentes del sistema; texto base 16 px, interlineado 1.5; fórmulas con un renderizador de LaTeX en DU-05.
-- **Color:** neutros zinc + un color de acento; contraste ≥ 4.5:1; modo oscuro por preferencia del sistema.
-- **Componentes base:** botón, campo, tarjeta, pestañas, barra de progreso, aviso (info, error), estado vacío.
-- **Tono:** español neutro, tuteo, frases cortas; los errores dicen qué pasó y qué hacer.
-- **Accesibilidad:** WCAG 2.2 AA; navegación por teclado completa en el repaso de flashcards (atajos 1-4).
+Idea: estudio + aurora. Un solo elemento llama la atención (la aurora de la semana) y lo demás se apoya en útiles de estudio reconocibles: cuadernos forrados con etiqueta, fichas de cartulina y resaltador.
+
+- **Base:** Tailwind CSS 4 con tokens en `web/app/globals.css`. Clases compartidas en `web/components/styles.ts` (`btnPrimary`, `btnSecondary`, `btnDanger`, `linkBtn`, `field`, `card`, `muted`); úsalas en vez de repetir estilos.
+- **Color:** noche petróleo, verde boreal como acento, franja magenta solo en detalles y amarillo resaltador para citas (`<mark>`). Las escalas `blue` y `violet` están re-mapeadas al verde y `zinc` a neutros petróleo. Superficies con `bg-surface`. Contraste mínimo 4.5:1 en claro y oscuro.
+- **Tipografía:** Schibsted Grotesk para la voz de la app; Literata (`font-serif`) para lo que sale del material del estudiante: preguntas, respuestas, nombres de cursos, archivos y temas. Archivos en `web/app/fonts/` (licencia OFL). Texto base 16 px.
+- **Aurora** (`components/aurora.tsx`): en la portada del día cada cortina es un día y su altura, lo repasado. En la entrada es ambiente. No se usa como adorno en otras pantallas.
+- **Cuadernos** (`components/home/course-cover.tsx`): el color del forro depende del tipo de materia (`lib/study/covers.ts`).
+- **Flashcards:** ficha con el tema arriba y una línea magenta; las calificaciones van en una sola fila al alcance del pulgar.
+- **Navegación del curso:** menú al costado desde 1024 px; barra fija abajo en pantallas menores, con «Más» para lo que no entra. Una sección nueva se agrega en `course-tabs.tsx`.
+- **Movimiento:** la aurora crece una vez al abrir; lo demás solo responde a una acción. Respeta `prefers-reduced-motion`.
+- **Tono:** español neutro, tuteo, frases cortas; los errores dicen qué pasó y qué hacer. Sin etiquetas en mayúsculas ni emojis decorativos.
+- **Accesibilidad:** WCAG 2.2 AA; objetivos táctiles de 44 px en botones y campos; navegación completa por teclado en el repaso (atajos 1 a 4).

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { PracticeGenerator } from "@/components/practice/practice-generator";
 import { usePractice } from "@/components/practice/use-practice";
-import { btnPrimary, btnSecondary, card, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted, warning } from "@/components/study-ui";
 import { apiJson, postJson, type ApiAttempt, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
 import { openAttempt } from "./draft";
 import { MockResults } from "./mock-results";
@@ -140,7 +140,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   const pending = mock && history ? openAttempt(history.attempts, mock.time_limit_min, history.now) : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-10">
       {errorLine}
       {!mock ? (
         <EmptyState title="Aún no hay simulacros" action={generator("Generar simulacro")}>
@@ -148,19 +148,19 @@ export function MockExam({ cursoId }: { cursoId: string }) {
         </EmptyState>
       ) : (
         <>
-          <section aria-label="Simulacro elegido" className={`${card} flex flex-col gap-4 p-5`}>
+          <section aria-label="Simulacro elegido" className={`${card} flex flex-col gap-5 p-5 sm:p-8`}>
             {list.length > 1 && (
-              <label className="flex max-w-full items-center gap-2 text-sm">
+              <label className="flex items-center gap-3 font-semibold">
                 Simulacro
-                <select value={mock.id} disabled={busy} onChange={(e) => void act("No se pudo abrir el simulacro.", () => open(e.target.value))} className="max-w-full rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900">
+                <select value={mock.id} disabled={busy} onChange={(e) => void act("No se pudo abrir el simulacro.", () => open(e.target.value))} className={`${field} w-auto min-w-0 flex-1`}>
                   {list.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
                 </select>
               </label>
             )}
-            <h3 className="font-semibold">{mock.title}</h3>
-            <p>{mock.questions.length} {mock.questions.length === 1 ? "pregunta" : "preguntas"} · {mock.time_limit_min} minutos. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
+            <h3 className="font-serif text-2xl font-semibold">{mock.title}</h3>
+            <p className={muted}>Tienes {mock.time_limit_min} minutos para {mock.questions.length} {mock.questions.length === 1 ? "pregunta" : "preguntas"}. Si se acaba el tiempo, se envía lo que hayas respondido.</p>
             {mock.warnings.length > 0 && (
-              <ul role="note" className="flex flex-col gap-1 rounded-md border border-amber-700 p-3 text-sm">
+              <ul role="note" className={`${warning} flex flex-col gap-1`}>
                 {mock.warnings.map((w) => <li key={w}>{WARNINGS[w] ?? w}</li>)}
               </ul>
             )}
@@ -171,14 +171,14 @@ export function MockExam({ cursoId }: { cursoId: string }) {
               </button>
             </div>
             {past.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <h4 className="text-sm font-semibold">Tus intentos</h4>
-                <ul className="flex flex-col gap-1 text-sm">
+              <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                <h4 className="font-bold">Tus intentos</h4>
+                <ul className="flex flex-col gap-1">
                   {past.map((a) => (
                     <li key={a.id} className="flex flex-wrap items-center gap-x-3">
-                      <span>{dateFmt.format(new Date(a.submitted_at!))}</span>
-                      <span>{a.max_score ? `${a.score ?? 0} de ${a.max_score} en opción múltiple` : "Autoevaluado"}{a.late && " · fuera de tiempo"}</span>
-                      <button type="button" disabled={busy} className="py-1 underline underline-offset-2" onClick={() => void review(a.id)}>
+                      <span className="font-semibold">{dateFmt.format(new Date(a.submitted_at!))}</span>
+                      <span>{a.max_score ? `${a.score ?? 0} de ${a.max_score} en opción múltiple` : "Autoevaluado"}{a.late && ", fuera de tiempo"}</span>
+                      <button type="button" disabled={busy} className={`${linkBtn} py-1`} onClick={() => void review(a.id)}>
                         Ver corrección<span className="sr-only"> del {dateFmt.format(new Date(a.submitted_at!))}</span>
                       </button>
                     </li>
@@ -189,15 +189,15 @@ export function MockExam({ cursoId }: { cursoId: string }) {
           </section>
 
           <section aria-labelledby="sin-ia" className="flex flex-col gap-3">
-            <h3 id="sin-ia" className="font-semibold">Practicar con preguntas que ya tienes</h3>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">Se arma al momento y no usa la IA.</p>
+            <h3 id="sin-ia" className="text-xl font-bold">Practicar con preguntas que ya tienes</h3>
+            <p className={muted}>Se arma al momento y no usa la IA.</p>
             <div className="flex flex-wrap gap-3">
               {BANK.map((b) => <button key={b.source} type="button" className={btnSecondary} disabled={busy} onClick={() => void fromBank(b.source)}>{b.label}</button>)}
             </div>
           </section>
 
           <section aria-labelledby="otro" className="flex flex-col gap-3">
-            <h3 id="otro" className="font-semibold">Crear uno nuevo con IA</h3>
+            <h3 id="otro" className="text-xl font-bold">Crear uno nuevo con IA</h3>
             {generator("Generar otro simulacro")}
           </section>
         </>

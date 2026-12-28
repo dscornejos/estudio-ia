@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { btnSecondary } from "@/components/study-ui";
+import { btnSecondary, card, muted } from "@/components/styles";
 import { resumeLabel } from "@/lib/generation/messages";
 
 /** Etapas visibles; los umbrales coinciden con PROGRESS de lib/generation/run.ts. */
@@ -49,9 +49,9 @@ export function GenerationProgress({ progress, what, retrying = false, job, onCh
   const current = stageIndex(progress);
   const pct = Math.max(3, Math.min(99, progress));
   return (
-    <div role="status" aria-live="polite" className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+    <div role="status" aria-live="polite" className={`${card} flex flex-col gap-4 p-5`}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-medium">Preparando {what}…</p>
+        <p className="text-lg font-bold">Preparando {what}…</p>
         <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{clock(seconds)}</p>
       </div>
       <div
@@ -60,19 +60,19 @@ export function GenerationProgress({ progress, what, retrying = false, job, onCh
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(pct)}
-        className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+        className="h-3 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700"
       >
-        <div className="bg-aurora animate-shimmer h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
+        <div className="h-full animate-shimmer bg-blue-500 dark:bg-blue-400 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
       </div>
-      <ol className="flex flex-col gap-1 text-sm">
+      <ol className="flex flex-col gap-1.5">
         {STAGES.map((s, i) => (
-          <li key={s.label} className={i < current ? "text-zinc-500" : i === current ? "font-medium" : "text-zinc-400 dark:text-zinc-500"} aria-current={i === current ? "step" : undefined}>
+          <li key={s.label} className={i === current ? "font-bold" : muted} aria-current={i === current ? "step" : undefined}>
             <span aria-hidden="true" className="mr-2 inline-block w-4 text-center">{i < current ? "✓" : i === current ? "●" : "○"}</span>
             {s.label}
           </li>
         ))}
       </ol>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className={`text-sm ${muted}`}>
         {retrying
           ? "La IA está saturada en este momento. Lo reintentamos solos en unos minutos; puedes salir de esta página."
           : seconds > 90
@@ -87,9 +87,9 @@ export function GenerationProgress({ progress, what, retrying = false, job, onCh
 /** Cuota diaria de la IA agotada: el trabajo espera y sigue solo. */
 function Paused({ jobId, what, resumeAt, onChange }: { jobId: string; what: string; resumeAt: string; onChange?: () => void }) {
   return (
-    <div role="status" className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
-      <p className="font-medium">En pausa: la IA llegó a su límite de hoy</p>
-      <p className="text-sm text-zinc-700 dark:text-zinc-300">
+    <div role="status" className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/40">
+      <p className="text-lg font-bold">En pausa: la IA llegó a su límite de hoy</p>
+      <p className="max-w-prose text-zinc-700 dark:text-zinc-200">
         Seguimos solos con {what} {resumeLabel(resumeAt)}. Lo que ya se creó está guardado y puedes usarlo; no hace falta que dejes esta página abierta.
       </p>
       <JobActions jobId={jobId} canResume onChange={onChange} />

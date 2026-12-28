@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { GenerateButton } from "@/components/generation/generate-button";
 import type { ApiPractice } from "@/lib/generation/client";
+import { field, muted } from "@/components/styles";
 import { callsFor } from "@/lib/study/core/cost";
 
 /** Igual que en la base (create_bank_mock y practiceContext). */
 const WEAK_BELOW = 0.7;
 
-const selectCls = "max-w-full rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900";
+const selectCls = `${field} w-auto min-w-0 max-w-full`;
 
 type Props = {
   cursoId: string;
@@ -43,7 +44,7 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
         like_exam: copying || undefined,
       }}
       options={({ count, busy }) => (
-        <div className="flex flex-col gap-2 text-sm">
+        <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex max-w-full items-center gap-2">
               Temas
@@ -69,7 +70,7 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
               Tantas preguntas como el examen pasado
             </label>
           )}
-          <p className="text-zinc-600 dark:text-zinc-400">
+          <p className={`text-sm ${muted}`}>
             {copying ? "Usa hasta 7 consultas a la IA, según lo largo que sea el examen." : `Usa ${callsFor(count) === 1 ? "1 consulta" : `${callsFor(count)} consultas`} a la IA${canCopy ? ", y una más la primera vez que lee el examen" : ""}.`}
           </p>
         </div>

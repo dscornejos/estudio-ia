@@ -8,7 +8,7 @@ import { MathText } from "@/components/math-text";
 import { activeJob, apiJson, type ApiItem } from "@/lib/generation/client";
 import { cardsMessage, type CardsResult } from "@/lib/generation/messages";
 import { isRetrying, jobErrorMessage } from "@/components/study/generation";
-import { btnPrimary, btnSecondary } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card } from "@/components/study-ui";
 
 const POLL_MS = 2000;
 /** En pausa por cuota no hace falta preguntar cada dos segundos. */
@@ -152,7 +152,7 @@ export function GenerateButton({ courseId, label = "Generar flashcards", reviewi
       {cards.length > 0 && (busy || fresh) && (
         <section aria-labelledby="nuevas" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 id="nuevas" className="font-medium" aria-live="polite">
+            <h3 id="nuevas" className="text-lg font-bold" aria-live="polite">
               {busy && job?.result?.requested ? `${cards.length} de ${job.result.requested} tarjetas listas` : `Tarjetas nuevas (${cards.length})`}
             </h3>
             {fresh && (
@@ -171,10 +171,10 @@ export function GenerateButton({ courseId, label = "Generar flashcards", reviewi
           {/* Al terminar se oculta la lista: verla arruinaría el repaso. */}
           {busy && <ul className="flex flex-col gap-2">
             {cards.map((c) => (
-              <li key={c.id} className="animate-fade-up rounded-lg border border-zinc-200 dark:border-zinc-800">
+              <li key={c.id} className={`${card} animate-fade-up overflow-hidden`}>
                 <details>
-                  <summary className="cursor-pointer whitespace-pre-line px-4 py-3 focus-visible:outline-2 focus-visible:outline-violet-500"><MathText text={c.front} /></summary>
-                  <p className="whitespace-pre-line px-4 pb-3 text-zinc-700 dark:text-zinc-300"><MathText text={c.back ?? ""} /></p>
+                  <summary className="cursor-pointer whitespace-pre-line px-4 py-3 font-serif text-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500"><MathText text={c.front} /></summary>
+                  <p className="whitespace-pre-line px-4 pb-4 font-serif text-zinc-700 dark:text-zinc-200"><MathText text={c.back ?? ""} /></p>
                 </details>
               </li>
             ))}

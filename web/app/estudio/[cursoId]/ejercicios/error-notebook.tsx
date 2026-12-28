@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { btnPrimary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, EmptyState, ListSkeleton, muted } from "@/components/study-ui";
 import { apiJson, postJson, setHidden, type ApiError } from "@/lib/generation/client";
 import { ExerciseCard } from "./exercise-card";
 
@@ -63,7 +63,7 @@ export function ErrorNotebook({ cursoId, onChange }: { cursoId: string; onChange
       {data.total >= MIN_FOR_MOCK && (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className={btnPrimary} disabled={creating} onClick={() => void mock()}>{creating ? "Preparando…" : "Hacer un simulacro con mis errores"}</button>
-          <span className="text-sm text-zinc-600 dark:text-zinc-400">No usa la IA.</span>
+          <span className={`text-sm ${muted}`}>No usa la IA.</span>
         </div>
       )}
       {errorLine}
@@ -85,7 +85,7 @@ export function ErrorNotebook({ cursoId, onChange }: { cursoId: string; onChange
         <p>Por hoy no te toca repetir ninguna.</p>
       )}
       {later.length > 0 && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className={`text-sm ${muted}`}>
           {later.length === 1 ? "1 pregunta vuelve" : `${later.length} preguntas vuelven`} a partir del {dayFmt.format(new Date(later[0].due_at))}.
         </p>
       )}

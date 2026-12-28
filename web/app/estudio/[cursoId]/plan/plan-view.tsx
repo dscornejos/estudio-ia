@@ -7,7 +7,7 @@ import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
 import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, useGeneration } from "@/components/study/generation";
-import { btnPrimary, btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
 import { studyRoutine } from "@/lib/study/routine";
 
@@ -132,7 +132,7 @@ export function PlanView({ courseId }: { courseId: string }) {
         <EmptyState title="Aún no hay plan de estudio" action={generateButton("Generar plan con IA")}>
           La IA lee tu material, reconoce la materia y recomienda una metodología: por ejemplo, casos clínicos y repaso
           espaciado en medicina, o problemas resueltos paso a paso en matemática. Antes sube material en la pestaña{" "}
-          <Link href={`/estudio/${courseId}/material`} className="underline">Material</Link>.
+          <Link href={`/estudio/${courseId}/material`} className={linkBtn}>Material</Link>.
         </EmptyState>
         {status}
       </div>
@@ -144,40 +144,40 @@ export function PlanView({ courseId }: { courseId: string }) {
   const topics = plan.methods.topics ?? [];
   const focus = plan.methods.focus ?? [];
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="metodo" className="flex flex-col gap-2 rounded-lg border border-zinc-300 p-5 dark:border-zinc-700">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {plan.subject} · {domainLabel(plan.domain)}{plan.level ? ` · nivel ${plan.level}` : ""}
+    <div className="flex flex-col gap-10">
+      <section aria-labelledby="metodo" className={`${card} flex flex-col gap-3 p-5 sm:p-8`}>
+        <h2 id="metodo" className="text-3xl font-extrabold">{plan.methods.name ?? "Metodología general"}</h2>
+        <p className={muted}>
+          Para {plan.subject}, {domainLabel(plan.domain).toLowerCase()}{plan.level ? `, nivel ${plan.level}` : ""}.
         </p>
-        <h2 id="metodo" className="text-xl font-semibold">{plan.methods.name ?? "Metodología general"}</h2>
-        {plan.methods.why && <p>{plan.methods.why}</p>}
+        {plan.methods.why && <p className="max-w-prose text-lg">{plan.methods.why}</p>}
         {techniques.length > 0 && (
           <>
-            <h3 className="mt-2 font-medium">Cómo vas a estudiar</h3>
-            <ul className="list-disc pl-6">
+            <h3 className="mt-4 text-lg font-bold">Cómo vas a estudiar</h3>
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-franja">
               {techniques.map((t) => <li key={t}>{t}</li>)}
             </ul>
           </>
         )}
         {formats.length > 0 && (
-          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+          <p className={`mt-1 ${muted}`}>
             Ejercicios y preguntas en formato de {formats.map(formatLabel).join(", ")}.
           </p>
         )}
       </section>
 
       <section aria-labelledby="rutina" className="flex flex-col gap-3">
-        <h2 id="rutina" className="text-lg font-medium">Tu rutina para esta materia</h2>
-        <ol className="flex flex-col gap-2">
+        <h2 id="rutina" className="text-xl font-bold">Tu rutina para esta materia</h2>
+        <ol className={`${card} divide-y divide-zinc-200 overflow-hidden dark:divide-zinc-700/70`}>
           {studyRoutine(plan.domain).map((s, i) => (
             <li key={s.title}>
-              <Link href={`/estudio/${courseId}/${s.tab}`} className="flex gap-3 rounded-lg border border-zinc-300 p-4 transition hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-violet-500 dark:border-zinc-700">
-                <span aria-hidden="true" className="font-semibold text-blue-700 dark:text-blue-300">{i + 1}</span>
+              <Link href={`/estudio/${courseId}/${s.tab}`} className="flex items-baseline gap-4 px-5 py-4 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 dark:hover:bg-zinc-800">
+                <span aria-hidden="true" className="w-4 text-lg font-extrabold tabular-nums text-blue-700 dark:text-blue-300">{i + 1}</span>
                 <span className="flex flex-1 flex-col">
-                  <span className="font-medium">{s.title}</span>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">{s.detail}</span>
+                  <span className="font-bold">{s.title}</span>
+                  <span className={muted}>{s.detail}</span>
                 </span>
-                <span className="whitespace-nowrap text-sm text-zinc-600 dark:text-zinc-400">{s.minutes} min</span>
+                <span className={`whitespace-nowrap text-sm tabular-nums ${muted}`}>{s.minutes} min</span>
               </Link>
             </li>
           ))}
@@ -186,46 +186,46 @@ export function PlanView({ courseId }: { courseId: string }) {
 
       {(topics.length > 0 || focus.length > 0) && (
         <section aria-labelledby="temas" className="flex flex-col gap-3">
-          <h2 id="temas" className="text-lg font-medium">Lo que encontramos en tu material</h2>
+          <h2 id="temas" className="text-xl font-bold">Lo que encontramos en tu material</h2>
           {topics.length > 0 && (
             <div>
-              <h3 className="text-sm font-medium">Temas, en el orden en que conviene verlos</h3>
-              <ol className="mt-1 list-decimal pl-6">
+              <h3 className="font-semibold">Temas, en el orden en que conviene verlos</h3>
+              <ol className="mt-2 flex list-decimal flex-col gap-1 pl-6 marker:font-semibold marker:text-zinc-500">
                 {topics.map((t) => <li key={t}>{t}</li>)}
               </ol>
             </div>
           )}
           {focus.length > 0 && (
-            <p className="text-sm text-zinc-700 dark:text-zinc-300">Se suele preguntar: {focus.map(lowerFirst).join(", ")}. Tus tarjetas le dan prioridad.</p>
+            <p className="max-w-prose">Se suele preguntar: {focus.map(lowerFirst).join(", ")}. Tus tarjetas le dan prioridad.</p>
           )}
         </section>
       )}
 
       <section aria-labelledby="porque" className="flex flex-col gap-2">
-        <h2 id="porque" className="text-lg font-medium">Por qué este método</h2>
-        <p>{plan.rationale || "Lo elegimos según el tipo de materia."}</p>
+        <h2 id="porque" className="text-xl font-bold">Por qué este método</h2>
+        <p className="max-w-prose">{plan.rationale || "Lo elegimos según el tipo de materia."}</p>
         {plan.fallback_used && !plan.edited_at && (
           <Notice>
             La IA no estuvo segura de qué materia es, así que usamos un método general. Corrige la materia abajo y el
             método se ajusta.
           </Notice>
         )}
-        {plan.edited_at && <p className="text-sm text-zinc-600 dark:text-zinc-400">Corregiste la materia; el método se ajustó a tu elección.</p>}
+        {plan.edited_at && <p className="text-zinc-600 dark:text-zinc-300">Corregiste la materia; el método se ajustó a tu elección.</p>}
       </section>
 
       <section aria-labelledby="corregir" className="flex flex-col gap-3">
-        <h2 id="corregir" className="text-lg font-medium">¿No es tu materia?</h2>
+        <h2 id="corregir" className="text-xl font-bold">¿No es tu materia?</h2>
         {editing ? (
           <form onSubmit={onSave} className="flex flex-col gap-3" noValidate>
             <div className="flex flex-col gap-1">
-              <label htmlFor="subject" className="font-medium">Materia</label>
+              <label htmlFor="subject" className="font-semibold">Materia</label>
               <input id="subject" name="subject" defaultValue={plan.subject} maxLength={200} required
-                className="rounded-md border border-zinc-400 px-3 py-2 dark:bg-zinc-900" />
+                className={field} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="domain" className="font-medium">Tipo de materia</label>
+              <label htmlFor="domain" className="font-semibold">Tipo de materia</label>
               <select id="domain" name="domain" defaultValue={plan.domain}
-                className="rounded-md border border-zinc-400 px-3 py-2 dark:bg-zinc-900">
+                className={field}>
                 {Object.entries(DOMAIN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>

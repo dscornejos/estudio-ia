@@ -225,6 +225,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - App instalable (manifiesto e iconos), tema claro/oscuro elegible en Mi cuenta, enlace para saltar al contenido. Sin migraciones ni modo sin conexión.
 - Verificado: lint, typecheck, 215 pruebas, build; pantallas revisadas en navegador con datos de ejemplo. No verificado: con sesión y Supabase reales, ni instalación en un teléfono físico.
 
+## 2026-12-28 — Rediseño visual completo
+
+- Sistema visual nuevo (tokens, tipografías en el repo, clases compartidas en `web/components/styles.ts`) aplicado a todas las pantallas, incluidas portada, entrada y errores. Detalle en `design_docs/style_guide.md`.
+- Portada del día con la aurora de la semana, cursos como cuadernos, flashcards como fichas, citas con resaltador, gráfico de próximos repasos y zona para arrastrar archivos.
+- Celular: barra fija abajo dentro del curso. Iconos de la app instalable rehechos.
+- Verificado: lint, tipos, pruebas y build; pantallas a 1280 y 390 px, claro y oscuro, con un Supabase simulado. No verificado: Supabase real ni teléfono físico.
+
 ## 2026-12-28 — Generación con IA más rápida y retomable
 
 - Flashcards: hasta 20 tarjetas por llamada con ventanas grandes de material; cada tarjeta se guarda y se ve en cuanto la IA la escribe, y se puede repasar sin esperar al final. No se repite lo ya creado.

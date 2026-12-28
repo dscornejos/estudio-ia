@@ -12,8 +12,8 @@ async function Body({ params }: { params: Promise<{ cursoId: string }> }) {
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/simulacro">) {
   return (
-    <section aria-labelledby="t" className="flex flex-col gap-4">
-      <h2 id="t" className="text-lg font-semibold">Simulacro</h2>
+    <section aria-labelledby="t" className="flex flex-col gap-5">
+      <h2 id="t" className="text-2xl font-bold">Simulacro</h2>
       <Suspense fallback={<ListSkeleton label="Cargando…" />}>
         <Body params={props.params} />
       </Suspense>

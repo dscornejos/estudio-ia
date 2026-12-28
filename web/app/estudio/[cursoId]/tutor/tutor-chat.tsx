@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MathText } from "@/components/math-text";
-import { btnPrimary, btnSecondary, card as cardBox, ListSkeleton } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card as cardBox, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { api, ApiError } from "@/components/material/api";
 import { tutorErrorMessage, type ApiTutorItem, type ApiTutorMessage, type ApiTutorSummary, type ApiTutorThread } from "@/lib/tutor/client";
 import { MAX_MESSAGE_CHARS, type TutorMode } from "@/lib/tutor/types";
@@ -48,9 +48,9 @@ function Waiting() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className={`${cardBox} flex flex-col gap-2 p-4`}>
-      <p className="animate-shimmer font-medium">Buscando en tu material…</p>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+    <div className={`${cardBox} flex flex-col gap-2 p-5 sm:p-6`}>
+      <p className="animate-shimmer text-lg font-bold">Buscando en tu material…</p>
+      <p className={`text-sm ${muted}`}>
         {s < 20 ? "La respuesta aparecerá aquí." : "La IA puede tardar unos minutos. Si sales, la respuesta te esperará en esta conversación."}
       </p>
     </div>
@@ -278,16 +278,16 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
   const followups = !waiting && last?.status === "hecho" ? (last.reply?.followups ?? []) : [];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {(threads.length > 0 || threadId) && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex min-w-0 max-w-full items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <label className="flex max-w-full min-w-0 items-center gap-3 font-semibold">
             Conversación
             <select
               value={threadId ?? ""}
               disabled={sending}
               onChange={(e) => open(e.target.value || null)}
-              className="min-w-0 max-w-64 truncate rounded-md border border-zinc-400 px-2 py-2 dark:bg-zinc-900"
+              className={`${field} w-auto max-w-72 min-w-0 truncate`}
             >
               <option value="">Nueva</option>
               {threadId && !threads.some((t) => t.id === threadId) && <option value={threadId}>Actual</option>}
@@ -295,23 +295,23 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
             </select>
           </label>
           {threadId && !confirmDelete && (
-            <button type="button" className="py-1 underline underline-offset-2" onClick={() => setConfirmDelete(true)}>Borrar conversación</button>
+            <button type="button" className={`${linkBtn} py-1 text-sm`} onClick={() => setConfirmDelete(true)}>Borrar conversación</button>
           )}
           {threadId && confirmDelete && (
             <span role="group" aria-label="Confirmar borrado" className="flex items-center gap-3">
               ¿Borrarla para siempre?
-              <button type="button" className="py-1 font-medium text-red-800 underline underline-offset-2 dark:text-red-300" onClick={() => void remove()}>Sí, borrar</button>
-              <button type="button" className="py-1 underline underline-offset-2" onClick={() => setConfirmDelete(false)}>No</button>
+              <button type="button" className="rounded-sm py-1 font-semibold text-red-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-red-300" onClick={() => void remove()}>Sí, borrar</button>
+              <button type="button" className={`${linkBtn} py-1 text-sm`} onClick={() => setConfirmDelete(false)}>No</button>
             </span>
           )}
         </div>
       )}
 
       {focus && (
-        <div className={`${cardBox} p-4`}>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Sobre esta {focus.type === "flashcard" ? "tarjeta" : "pregunta"}</p>
-          <p className="mt-1 font-medium"><MathText text={focus.front} /></p>
-          {focus.chosen && <p className="mt-1 text-sm">Elegiste: <MathText text={focus.chosen.text} /></p>}
+        <div className={`${cardBox} px-5 py-4`}>
+          <p className={`text-sm ${muted}`}>Sobre esta {focus.type === "flashcard" ? "tarjeta" : "pregunta"}</p>
+          <p className="mt-1 font-serif text-lg font-semibold"><MathText text={focus.front} /></p>
+          {focus.chosen && <p className="mt-1">Elegiste: <MathText text={focus.chosen.text} /></p>}
         </div>
       )}
 
@@ -323,8 +323,8 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
           <button type="button" className={btnSecondary} onClick={() => open(threadId)}>Volver a intentar</button>
         </div>
       ) : messages.length === 0 ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-zinc-600 dark:text-zinc-400">Pregunta sobre este curso. El tutor responde solo con tu material, te da la página y te avisa si algo no está.</p>
+        <div className="flex flex-col gap-5">
+          <p className={`max-w-prose text-lg ${muted}`}>Pregunta sobre este curso. El tutor responde solo con tu material, te da la página y te avisa si algo no está.</p>
           <div className="flex flex-wrap gap-2">
             {starters(focus).map((s) => (
               <button key={s.label} type="button" className={`${btnSecondary} text-left`} onClick={() => prepare(s.mode, s.text)}>{s.label}</button>
@@ -337,11 +337,11 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
             <li key={m.id} ref={i === messages.length - 1 ? lastRef : undefined} className="scroll-my-4">
               <p className="sr-only">{m.role === "estudiante" ? "Tú" : "Tutor"}</p>
               {m.role === "estudiante" ? (
-                <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-xl bg-blue-100 px-4 py-2.5 dark:bg-blue-900/70">{m.text}</p>
+                <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-br-sm bg-noche px-4 py-3 text-white dark:bg-blue-900">{m.text}</p>
               ) : isPending(m) ? (
                 <Waiting />
               ) : m.status === "error" ? (
-                <div className="flex flex-col items-start gap-3 rounded-xl border border-red-300 p-4 dark:border-red-800">
+                <div className="flex flex-col items-start gap-3 rounded-xl border border-red-300 bg-surface p-5 dark:border-red-800">
                   <p role="alert">{tutorErrorMessage(m.error_code)}</p>
                   {i === messages.length - 1 && <button type="button" className={btnSecondary} disabled={retrying || !canAsk} onClick={() => void retry(m.id)}>{retrying ? "Reintentando…" : "Reintentar"}</button>}
                 </div>
@@ -364,7 +364,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
       )}
       {followups.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Para seguir</p>
+          <p className={`text-sm ${muted}`}>Para seguir</p>
           <div className="flex flex-wrap gap-2">
             {followups.map((q) => (
               <button key={q} type="button" className={`${btnSecondary} text-left text-sm`} onClick={() => prepare(mode === "feynman" ? "explicar" : mode, q)}><MathText text={q} /></button>
@@ -376,16 +376,16 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <fieldset>
           <legend className="sr-only">Cómo quieres que te ayude</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-zinc-300 p-1 dark:border-zinc-700">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-200 p-1 dark:bg-zinc-800">
             {MODES.map((m) => (
-              <label key={m.mode} className="flex cursor-pointer items-center justify-center rounded-md px-2 py-2 text-center text-sm font-medium has-[:checked]:bg-blue-700 has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-violet-500">
+              <label key={m.mode} className="flex cursor-pointer items-center justify-center min-h-11 rounded-[0.625rem] px-2 py-2 text-center font-semibold transition-colors has-[:checked]:bg-surface has-[:checked]:text-blue-700 has-[:checked]:shadow-sm dark:has-[:checked]:bg-blue-400 dark:has-[:checked]:text-zinc-950 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500">
                 <input type="radio" name="modo" className="sr-only" checked={mode === m.mode} onChange={() => setMode(m.mode)} />
                 {m.label}
               </label>
             ))}
           </div>
         </fieldset>
-        <p id="modo-ayuda" className="text-sm text-zinc-600 dark:text-zinc-400">{current.hint}</p>
+        <p id="modo-ayuda" className={`text-sm ${muted}`}>{current.hint}</p>
         <textarea
           ref={inputRef}
           aria-label="Tu mensaje para el tutor"
@@ -393,7 +393,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
           rows={mode === "feynman" ? 6 : 3}
           maxLength={MAX_MESSAGE_CHARS}
           placeholder={current.placeholder}
-          className="rounded-lg border border-zinc-400 bg-white/60 p-3 dark:bg-transparent"
+          className={`${field} p-4 text-lg`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
@@ -401,7 +401,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
         {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className={btnPrimary} disabled={!canAsk || sending || waiting || loading || loadFailed || !text.trim()}>{sending ? "Enviando…" : waiting ? "Respondiendo…" : "Enviar"}</button>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>
+          <p className={`text-sm ${muted}`}>{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>
         </div>
       </form>
     </div>

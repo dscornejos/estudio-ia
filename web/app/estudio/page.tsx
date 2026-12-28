@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { NewCourseForm } from "@/components/material/new-course-form";
-import { EmptyState, PageShell, ListSkeleton } from "@/components/study-ui";
-import { domainLabel } from "@/lib/study/domains";
+import { EmptyState, linkBtn, ListSkeleton, muted, PageShell } from "@/components/study-ui";
+import { CourseCover } from "@/components/home/course-cover";
 import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
@@ -47,28 +46,27 @@ async function Courses() {
       <FirstSteps done={{ course: true, material: list.some((c) => c.materials > 0), cards: list.some((c) => c.cards > 0), review: false }} />
     )}
     <InstallHint />
-    <h2 className="sr-only">Todos los cursos</h2>
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {courses.data.map((c) => {
-        const n = counts?.get(c.id)?.due ?? 0;
-        const days = daysUntil(c.exam_date);
-        return (
-          <li key={c.id} className="animate-fade-up rounded-xl border border-zinc-200 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60">
-            <h3 className="font-semibold">
-              <Link href={`/estudio/${c.id}/${n > 0 ? "flashcards" : "material"}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600">
-                {c.name}
-              </Link>
-            </h3>
-            {c.subject_area && <p className="text-sm text-zinc-600 dark:text-zinc-400">{domainLabel(c.subject_area)}</p>}
-            <p className="mt-2 text-sm">{!counts ? "No pudimos contar tus repasos de hoy" : n > 0 ? `${n} ${n === 1 ? "tarjeta" : "tarjetas"} para repasar hoy` : "Nada pendiente hoy"}</p>
-            {days !== null && <p className="mt-1 text-sm font-medium text-violet-700 dark:text-violet-300">{examLabel(days)}</p>}
-          </li>
-        );
-      })}
-    </ul>
-    <details className="group">
-      <summary className="cursor-pointer py-2 font-medium underline-offset-2 hover:underline">Crear otro curso</summary>
-      <div className="mt-2"><NewCourseForm /></div>
+    <section aria-labelledby="cursos" className="mt-4 flex flex-col gap-5">
+      <h2 id="cursos" className="text-2xl font-bold">Mis cursos</h2>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+        {courses.data.map((c) => {
+          const n = counts?.get(c.id)?.due ?? 0;
+          const days = daysUntil(c.exam_date);
+          return (
+            <li key={c.id} className="group relative flex flex-col gap-3">
+              <CourseCover name={c.name} domain={c.subject_area} href={`/estudio/${c.id}/${n > 0 ? "flashcards" : "material"}`} />
+              <div className="text-[0.95rem] leading-snug">
+                <p className={n > 0 ? "font-bold" : muted}>{!counts ? "No pudimos contar tus repasos de hoy" : n > 0 ? `${n} ${n === 1 ? "tarjeta" : "tarjetas"} para hoy` : "Nada pendiente hoy"}</p>
+                {days !== null && <p className={muted}>{examLabel(days)}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+    <details>
+      <summary className={`${linkBtn} w-fit py-2`}>Crear otro curso</summary>
+      <div className="mt-3"><NewCourseForm /></div>
     </details>
     </>
   );
@@ -77,7 +75,7 @@ async function Courses() {
 export default function Page() {
   return (
     <PageShell>
-      <h1 className="text-2xl font-semibold tracking-tight">Mis cursos</h1>
+      <h1 className="sr-only">Tu estudio de hoy</h1>
       <Suspense fallback={<ListSkeleton label="Cargando tus cursos…" />}>
         <Courses />
       </Suspense>

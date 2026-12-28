@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field, Notice, Submit } from "@/components/form";
+import { linkBtn } from "@/components/styles";
 import { initialState } from "@/lib/auth/state";
 import { login } from "../actions";
 
@@ -15,9 +16,9 @@ export function LoginForm({ signups = true }: { signups?: boolean }) {
       <Field label="Correo" name="email" type="email" autoComplete="email" error={e.email} />
       <Field label="Contraseña" name="password" type="password" autoComplete="current-password" error={e.password} />
       <Submit pending={pending}>Entrar</Submit>
-      <p className="flex flex-wrap justify-between gap-2 text-sm">
-        <Link href="/recuperar" className="underline">Olvidé mi contraseña</Link>
-        {signups && <Link href="/registro" className="underline">Crear una cuenta</Link>}
+      <p className="flex flex-wrap justify-between gap-2">
+        <Link href="/recuperar" className={linkBtn}>Olvidé mi contraseña</Link>
+        {signups && <Link href="/registro" className={linkBtn}>Crear una cuenta</Link>}
       </p>
     </form>
   );

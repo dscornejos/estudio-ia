@@ -7,10 +7,17 @@ import { Notice } from "@/components/form";
 import { api, errorMessage, formatBytes, isActive, KIND_LABELS, STATUS_LABELS, type Course, type Upload } from "@/components/material/api";
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { SearchPanel } from "@/components/material/search-panel";
+import { btnDanger, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { UploadForm } from "@/components/material/upload-form";
 
+const STATUS_TONE: Partial<Record<Upload["status"], string>> = {
+  listo: "text-blue-700 dark:text-blue-300",
+  error: "text-red-700 dark:text-red-300",
+  cuarentena: "text-red-700 dark:text-red-300",
+  bloqueado: "text-red-700 dark:text-red-300",
+};
+
 type Storage = { used_bytes: number; quota_bytes: number };
-const linkBtn = "underline focus:outline-2 focus:outline-offset-2 focus:outline-blue-600";
 
 /** Material de una materia: subida, archivos, búsqueda y borrado. Va dentro de /estudio/[cursoId], que pone el título. */
 export function CourseView({ courseId }: { courseId: string }) {
@@ -98,9 +105,9 @@ export function CourseView({ courseId }: { courseId: string }) {
   if (courseError) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <h1 className="text-2xl font-semibold">{courseError.notFound ? "No encontramos esta materia" : "No pudimos abrir la materia"}</h1>
+        <h2 className="text-2xl font-bold">{courseError.notFound ? "No encontramos esta materia" : "No pudimos abrir la materia"}</h2>
         <Notice>{courseError.msg}</Notice>
-        <Link href="/estudio" className="underline">Volver a mis cursos</Link>
+        <Link href="/estudio" className={linkBtn}>Volver a mis cursos</Link>
       </div>
     );
   }
@@ -109,18 +116,18 @@ export function CourseView({ courseId }: { courseId: string }) {
   return (
     <>
       <section aria-labelledby="subir" className="flex flex-col gap-3">
-        <h2 id="subir" className="text-lg font-medium">Subir material</h2>
+        <h2 id="subir" className="text-2xl font-bold">Subir material</h2>
         <UploadForm courseId={courseId} onUploaded={() => void loadUploads()} />
       </section>
 
-      <section aria-labelledby="archivos" className="flex flex-col gap-3">
-        <h2 id="archivos" className="text-lg font-medium">Archivos</h2>
+      <section aria-labelledby="archivos" className="flex flex-col gap-4 pt-6">
+        <h2 id="archivos" className="text-xl font-bold">Archivos</h2>
         {storage && (
           <div>
-            <label htmlFor="cuota" className="text-sm">
+            <label htmlFor="cuota" className={`text-[0.95rem] ${muted}`}>
               {formatBytes(storage.used_bytes)} de {formatBytes(storage.quota_bytes)} usados
             </label>
-            <progress id="cuota" max={storage.quota_bytes} value={storage.used_bytes} className="block w-full" aria-label={`Espacio usado: ${pct}%`} />
+            <progress id="cuota" max={storage.quota_bytes} value={storage.used_bytes} className="mt-1.5 block w-full" aria-label={`Espacio usado: ${pct}%`} />
           </div>
         )}
         {actionError && <Notice>{actionError}</Notice>}
@@ -130,33 +137,27 @@ export function CourseView({ courseId }: { courseId: string }) {
             <button type="button" onClick={() => void loadUploads()} className={linkBtn}>Reintentar</button>
           </div>
         ) : uploads === null ? (
-          <p role="status">Cargando archivos…</p>
+          <ListSkeleton label="Cargando archivos…" />
         ) : uploads.length === 0 ? (
-          <div className="rounded-md border border-dashed border-zinc-400 p-6 text-center">
-            <p className="font-medium">Todavía no hay material</p>
-            <p className="text-zinc-600 dark:text-zinc-400">Sube tus notas, libro, sílabo o un examen pasado.</p>
-          </div>
+          <EmptyState title="Todavía no hay material">Sube tus notas, libro, sílabo o un examen pasado.</EmptyState>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700`}>
             {uploads.map((u) => (
-              <li key={u.id} className="flex flex-col gap-2 rounded-md border border-zinc-300 p-4 dark:border-zinc-700">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="break-all font-medium">{u.file_name}</span>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                    {KIND_LABELS[u.kind]} · {formatBytes(u.bytes)}
-                    {u.pages ? ` · ${u.pages} pág.` : ""}
-                  </span>
-                </div>
-                <p role="status" aria-live="polite" className="text-sm">
-                  <span className="font-medium">{STATUS_LABELS[u.status]}</span>
-                  {(u.status === "error" || u.status === "cuarentena" || u.status === "bloqueado") && ` — ${errorMessage(u.error_code)}`}
+              <li key={u.id} className="flex flex-col gap-1.5 p-4 sm:px-5">
+                <p className="font-serif text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{u.file_name}</p>
+                <p className={`text-[0.95rem] ${muted}`}>
+                  {KIND_LABELS[u.kind]}, {u.pages ? `${u.pages} ${u.pages === 1 ? "página" : "páginas"}, ` : ""}{formatBytes(u.bytes)}
+                </p>
+                <p role="status" aria-live="polite" className="text-[0.95rem]">
+                  <span className={`font-semibold ${STATUS_TONE[u.status] ?? ""}`}>{STATUS_LABELS[u.status]}</span>
+                  {(u.status === "error" || u.status === "cuarentena" || u.status === "bloqueado") && `: ${errorMessage(u.error_code)}`}
                   {u.status === "listo" && (u.ocr_pages ?? 0) > 0 && (
                     <span className="block text-amber-800 dark:text-amber-300">
                       {u.ocr_pages} páginas sin texto (escaneadas) quedan pendientes de reconocimiento de texto
                     </span>
                   )}
                 </p>
-                <div className="flex flex-wrap gap-4 text-sm">
+                <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
                   {u.status === "listo" && (
                     <>
                       <a href={`/estudio/${courseId}/archivos/${u.id}`} className={linkBtn}>
@@ -167,7 +168,7 @@ export function CourseView({ courseId }: { courseId: string }) {
                       </button>
                     </>
                   )}
-                  <button type="button" onClick={() => setDelUpload(u)} className={`${linkBtn} text-red-700 dark:text-red-400`}>
+                  <button type="button" onClick={() => setDelUpload(u)} className={`${linkBtn} text-red-700! decoration-red-700/35! dark:text-red-300!`}>
                     Borrar<span className="sr-only"> {u.file_name}</span>
                   </button>
                 </div>
@@ -177,16 +178,16 @@ export function CourseView({ courseId }: { courseId: string }) {
         )}
       </section>
 
-      <section aria-labelledby="buscar" className="flex flex-col gap-3">
-        <h2 id="buscar" className="text-lg font-medium">Buscar</h2>
+      <section aria-labelledby="buscar" className="flex flex-col gap-4 pt-6">
+        <h2 id="buscar" className="text-xl font-bold">Buscar</h2>
         <SearchPanel courseId={courseId} />
       </section>
 
-      <section aria-labelledby="peligro" className="flex flex-col gap-3">
-        <h2 id="peligro" className="text-lg font-medium">Borrar materia</h2>
+      <section aria-labelledby="peligro" className="flex flex-col gap-4 pt-6">
+        <h2 id="peligro" className="text-xl font-bold">Borrar materia</h2>
         <p className="text-zinc-700 dark:text-zinc-300">Se borrarán la materia y todo su material.</p>
         <div>
-          <button type="button" onClick={() => setDelCourse(true)} className="rounded-md border border-red-700 px-4 py-2 font-medium text-red-700 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 dark:text-red-400">
+          <button type="button" onClick={() => setDelCourse(true)} className={btnDanger}>
             Borrar esta materia
           </button>
         </div>
