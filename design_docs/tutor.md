@@ -36,7 +36,7 @@ Se abre desde la pestaña Tutor o desde una tarjeta, un ejercicio o una pregunta
 
 ## Datos
 
-`tutor_threads` (curso, ítem de partida opcional, título) y `tutor_messages` (rol, modo, texto del estudiante o respuesta en JSON, estado, código de error). RLS: solo el dueño lee y borra. Escribir pasa por `ask_tutor`, `retry_tutor_message` y `save_tutor_card`; la respuesta solo la escribe el worker. Migración `20261228210500_tutor.sql`.
+`tutor_threads` (curso, ítem de partida opcional, título) y `tutor_messages` (rol, modo, texto del estudiante o respuesta en JSON, estado, código de error). RLS: solo el dueño lee y borra. Escribir pasa por `ask_tutor`, `retry_tutor_message` y `save_tutor_card`; la respuesta solo la escribe el worker. Migración `20261228224500_tutor.sql`.
 
 Límites: 2000 caracteres por mensaje, una respuesta en curso por conversación y tres por cuenta, y el tope mensual de tokens de siempre (`llm_usage.purpose = 'tutor'`).
 

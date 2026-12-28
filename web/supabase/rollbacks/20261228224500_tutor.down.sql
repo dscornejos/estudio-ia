@@ -1,4 +1,4 @@
--- Revierte 20261228210500_tutor.sql. Borra las conversaciones con el tutor; las flashcards creadas
+-- Revierte 20261228224500_tutor.sql. Borra las conversaciones con el tutor; las flashcards creadas
 -- desde él se conservan. El consumo de tokens del tutor pasa a 'generate' para no perder el tope.
 drop trigger tutor_messages_upload_gone on public.uploads;
 drop function public.tutor_messages_upload_gone();

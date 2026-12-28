@@ -1,5 +1,5 @@
 -- DU-07 · Tutor del curso: conversaciones, mensajes con su propia cola y búsqueda por relevancia.
--- Diseño: design_docs/tutor.md. Reversión: supabase/rollbacks/20261228210500_tutor.down.sql
+-- Diseño: design_docs/tutor.md. Reversión: supabase/rollbacks/20261228224500_tutor.down.sql
 --
 -- El estudiante escribe solo con ask_tutor / retry_tutor_message / save_tutor_card; la respuesta la
 -- escribe el worker (clave de servicio). El operador no tiene acceso (REQ-007).

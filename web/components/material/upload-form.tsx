@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Notice, Submit } from "@/components/form";
-import { ACCEPT, api, ApiError, formatBytes, KIND_LABELS, MAX_BYTES, type Upload, type UploadKind } from "./api";
+import { ACCEPT, api, ApiError, completeUpload, formatBytes, KIND_LABELS, MAX_BYTES, type Upload, type UploadKind } from "./api";
 
 const RIGHTS_TEXT =
   "Declaro que tengo acceso legítimo a este material (por compra, préstamo o entrega del curso) y que lo usaré solo para mi estudio personal.";
@@ -62,7 +62,7 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
         await api(`/api/uploads/${uploadId}`, { method: "DELETE" }).catch(() => undefined);
         throw err;
       }
-      await api(`/api/uploads/${uploadId}/complete`, { method: "POST" });
+      await completeUpload(uploadId);
       setOkMsg(`«${file.name}» se subió y quedó en cola para procesarse.`);
       if (fileRef.current) fileRef.current.value = "";
       setRights(false);

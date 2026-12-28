@@ -190,9 +190,20 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Se abre también desde una flashcard, un ejercicio o una pregunta de simulacro corregida.
 - Una sola llamada al modelo por mensaje; la búsqueda es de Postgres y la flashcard propuesta viene en la misma respuesta.
 - El worker responde al tutor en un bucle aparte, para que no espere detrás de una generación.
-- Migración `20261228210500_tutor.sql` con rollback y tests SQL.
+- Migración `20261228224500_tutor.sql` con rollback y tests SQL.
 - Verificado: tests SQL, unitarios, tipos, lint, build y recorrido en navegador móvil (390 px) con Postgres, PostgREST y worker reales, sesión simulada y un servidor que imita a Gemini.
 - No verificado: calidad, tiempo y esquema con el Gemini real (la clave está solo en la laptop de Diego) y Supabase completo.
+## 2026-12-28 — Seguridad, errores y rendimiento
+
+- Permisos: Supabase concede EXECUTE a `anon` y `authenticated` por defecto, así que `revoke ... from public` no cerraba las funciones internas. Con la clave pública y sin sesión se podía llamar a `claim_job()` y quedarse con trabajos ajenos (ids y estado, nunca contenido). Lo corrige `20261228211500_seguridad.sql`; `supabase/tests/shim.sql` imita ahora esos permisos y `seguridad.test.sql` falla si una función o tabla nueva queda abierta.
+- Sesión: cookies HttpOnly, y Secure con https (REQ-004; `@supabase/ssr` las crea legibles desde JavaScript). Política de contenido y cabeceras de seguridad. Cerrada una redirección abierta en `/auth/confirm` con tabuladores en `next`.
+- Subidas: extensión comprobada antes de subir (415), 50 archivos en proceso y 200 materias por cuenta, cuerpos JSON de hasta 1 MB, reintento si se corta la conexión al terminar.
+- Archivos colgados: un trabajo de ingesta abandonado cierra su archivo; volver a subir uno que falló ya no choca con el índice de duplicados; un reintento tras promover encuentra el archivo; la limpieza borra objetos sin fila.
+- IA: se descarta el texto que la persona no ve (fuera de página, microscópico, oculto en Word, caracteres invisibles) y se refuerza el filtro de etiquetas.
+- Rendimiento: índices en claves foráneas. Borrar una materia con 240 000 repasos en la base pasó de 1180 ms a 7 ms. El progreso lee todas las tarjetas (antes, 1000 como máximo).
+- Páginas de error y 404 con la marca.
+- Verificado: con Supabase local real y dos cuentas en navegador, entrada, subida e ingesta por la interfaz, 15 peticiones de la otra cuenta (todas 404) y funciones internas sin sesión (401). Tests SQL, rollback y reaplicación, pruebas, lint, tipos y build.
+- No verificado: generación con modelo real. Riesgo residual: texto blanco sobre fondo blanco en un PDF sigue llegando a la IA, tratado solo como dato.
 
 ## 2026-12-28 — Interfaz más cómoda y móvil
 
