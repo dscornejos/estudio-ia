@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["iad1"],
-  "git": { "deploymentEnabled": { "*": false, "main": true } },
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
   "functions": { "app/api/**/*": { "maxDuration": 300 } },
   "crons": [{ "path": "/api/jobs/run?limpiar=1", "schedule": "0 9 * * *" }]
 }
