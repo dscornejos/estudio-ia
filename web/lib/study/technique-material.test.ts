@@ -39,6 +39,9 @@ describe("makeGap", () => {
     expect(g.answer).toBe("enzima convertidora");
     expect(g.before + g.answer + g.after).toBe(q);
   });
+  it("no parte un nombre propio", () => {
+    expect(makeGap(quoted("La entrevista de Guayaquil reunió a San Martín y Bolívar en julio de 1822.", "San Martín y Bolívar"))!.answer).toBe("San Martín");
+  });
   it("no cruza puntuación ni inventa huecos", () => {
     expect(makeGap(quoted("Causa tos, angioedema y mareo en algunos pacientes.", "tos angioedema"))!.answer).toBe("angioedema");
     expect(makeGap(quoted("La fotosíntesis ocurre en los cloroplastos de la hoja.", "En la mitocondria"))).toBeNull();

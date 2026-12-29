@@ -84,14 +84,17 @@ export function makeGap(it: ApiItem): Gap | null {
   const words = [...quote.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\-/]*/gu)].map((m) => ({ text: m[0], key: plain(m[0]), at: m.index }));
   const answer = new Set([...it.back.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\-/]*/gu)].map((m) => plain(m[0])));
   const useful = (w: { key: string }) => !STOP.has(w.key) && (w.key.length > 2 || /\d/.test(w.key));
+  const name = (i: number) => /^\p{Lu}/u.test(words[i]?.text ?? "") && !(i === 0 && STOP.has(words[i].key));
+  /** Entre la palabra i y la siguiente hay un nombre propio que no se debe partir ("San | Martín"). */
+  const insideName = (i: number) => name(i) && name(i + 1) && quote.slice(words[i].at + words[i].text.length, words[i + 1].at) === " ";
   let best: { from: number; to: number; size: number } | null = null;
   for (let from = 0; from < words.length; from++) {
-    if (!useful(words[from]) || !answer.has(words[from].key)) continue;
+    if (!useful(words[from]) || !answer.has(words[from].key) || insideName(from - 1)) continue;
     for (let to = from; to < Math.min(words.length, from + MAX_GAP_WORDS); to++) {
       if (!answer.has(words[to].key)) break;
       // Un hueco no cruza signos de puntuación.
       if (to > from && /[^\s]/.test(quote.slice(words[to - 1].at + words[to - 1].text.length, words[to].at))) break;
-      if (!useful(words[to]) || words.length - (to - from + 1) < MIN_AROUND) continue;
+      if (!useful(words[to]) || insideName(to) || words.length - (to - from + 1) < MIN_AROUND) continue;
       const size = words.slice(from, to + 1).filter(useful).reduce((n, w) => n + w.key.length, 0);
       if (!best || size > best.size) best = { from, to, size };
     }
