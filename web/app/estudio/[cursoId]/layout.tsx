@@ -18,7 +18,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
   if (!UUID.test(cursoId)) notFound();
   const supabase = await createClient();
-  const [{ data: course }, { data: plan }, stage] = await Promise.all([
+  const [{ data: course }, { data: plan }, { stage, cards }] = await Promise.all([
     supabase.from("courses").select("id, name, subject_area, exam_date").eq("id", cursoId).maybeSingle(),
     supabase
       .from("study_plans")
@@ -41,7 +41,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
           {domain && <p className="mt-1.5 hidden border-t lg:block border-[#e0437e]/50 pt-1.5 text-sm leading-snug text-[#465b65]">{domainLabel(domain)}</p>}
         </div>
       </div>
-      <CourseTabs cursoId={cursoId} empty={stage !== "listo"} />
+      <CourseTabs cursoId={cursoId} empty={stage !== "listo" && !cards} />
       <div className={`contents text-[0.95rem] lg:flex lg:flex-col lg:gap-1 ${muted}`}>
         <ExamDate courseId={cursoId} date={course.exam_date} days={daysUntil(course.exam_date)} />
         {plan ? (

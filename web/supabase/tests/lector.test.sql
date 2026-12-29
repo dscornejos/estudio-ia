@@ -99,3 +99,37 @@ do $$ begin
   assert not exists (select 1 from public.highlights where id = current_setting('test.lh')::uuid), 'subrayado huérfano';
   assert exists (select 1 from public.study_items where format = 'subrayado' and source_deleted and source_quote is null), 'tarjeta';
 end $$;
+
+-- test_tema_subrayado: los trozos reales no llevan tema; la tarjeta hereda el más frecuente de lo generado
+-- con esa página o, si no hay, el que se nombra en ella. Sin pistas, queda sin tema.
+reset role;
+do $$
+declare v_owner uuid := '9a9a9a9a-9a9a-4a9a-8a9a-9a9a9a9a9a9a'; v_c uuid; v_u uuid; v_a uuid; v_b uuid;
+begin
+  insert into public.courses (owner_id, name) values (v_owner, 'Análisis') returning id into v_c;
+  insert into public.topics (owner_id, course_id, name) values (v_owner, v_c, 'Derivadas') returning id into v_a;
+  insert into public.topics (owner_id, course_id, name) values (v_owner, v_c, 'Integrales') returning id into v_b;
+  insert into public.uploads (owner_id, course_id, file_name, object_key, bytes, kind, status, pages)
+  values (v_owner, v_c, 'analisis.pdf', 'lk2', 10, 'apuntes', 'listo', 3) returning id into v_u;
+  insert into public.upload_texts (upload_id, page, owner_id, content) values
+    (v_u, 1, v_owner, 'La pendiente de la recta tangente.'), (v_u, 2, v_owner, 'Las integrales miden áreas.'), (v_u, 3, v_owner, 'Texto sin pistas de nada.');
+  insert into public.chunks (owner_id, course_id, upload_id, chunk_index, page_start, page_end, content)
+  values (v_owner, v_c, v_u, 0, 1, 3, 'La pendiente de la recta tangente. Las integrales miden áreas. Texto sin pistas de nada.');
+  insert into public.study_items (owner_id, course_id, topic_id, type, origin, body, source_upload_id, source_page, source_quote)
+  values (v_owner, v_c, v_a, 'flashcard', 'inspirado', '{"front":"a","back":"b"}', v_u, 1, 'La pendiente');
+  perform set_config('test.tu', v_u::text, false);
+end $$;
+set role authenticated;
+do $$
+declare h public.highlights; v_item uuid; t text; p integer; esperado text[] := array['Derivadas', 'Integrales', null];
+begin
+  perform set_config('request.jwt.claim.sub', '9a9a9a9a-9a9a-4a9a-8a9a-9a9a9a9a9a9a', false);
+  for p in 1..3 loop
+    select * into h from public.create_highlight(current_setting('test.tu')::uuid, p, 0, 20, 'importante');
+    v_item := public.save_highlight_card(h.id, 'pregunta', 'respuesta');
+    select x.name into t from public.study_items i left join public.topics x on x.id = i.topic_id where i.id = v_item;
+    assert t is not distinct from esperado[p], format('página %s: %s', p, coalesce(t, 'sin tema'));
+  end loop;
+end $$;
+reset role;
+delete from public.courses where owner_id = '9a9a9a9a-9a9a-4a9a-8a9a-9a9a9a9a9a9a' and name = 'Análisis';

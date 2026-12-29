@@ -8,6 +8,9 @@ export function dayKey(date: Date): string {
   return date.toLocaleDateString("en-CA", { timeZone: TZ });
 }
 
+/** Medianoche de hoy en Lima (UTC-5 todo el año), en ISO. */
+export const dayStart = (now = new Date()) => `${dayKey(now)}T05:00:00.000Z`;
+
 export type Activity = {
   /** Tarjetas distintas repasadas hoy. */
   today: number;
@@ -46,7 +49,10 @@ export function dailyGoal(dailyCards: number, done: number, due: number): number
 export type TodayCourse = {
   id: string;
   name: string;
+  /** Para hoy: repasos vencidos y las nuevas que caben en la meta. */
   due: number;
+  /** Nuevas que entran otro día. */
+  waiting: number;
   cards: number;
   materials: number;
   /** Días hasta el examen; null si no hay fecha o ya pasó. */
@@ -82,6 +88,10 @@ export function pickToday(courses: TodayCourse[]): TodayAction | null {
     return pending.materials === 0
       ? { courseId: pending.id, title: `Sube material de ${pending.name}`, why: "Todo lo que generamos sale de tus apuntes, libros y exámenes.", href: `/estudio/${pending.id}/material`, cta: "Subir material" }
       : { courseId: pending.id, title: `Crea las flashcards de ${pending.name}`, why: "Recordar sin mirar funciona mejor que releer.", href: `/estudio/${pending.id}/flashcards`, cta: "Crear flashcards" };
+  }
+  const ahead = [...courses].sort(byExam).find((c) => c.waiting > 0);
+  if (ahead) {
+    return { courseId: ahead.id, title: `Vas al día. ¿Adelantas ${ahead.name}?`, why: `Quedan ${ahead.waiting} ${ahead.waiting === 1 ? "tarjeta nueva que entrará" : "tarjetas nuevas que irán entrando"} en los próximos días.`, href: `/estudio/${ahead.id}/flashcards`, cta: "Ver nuevas" };
   }
   const next = [...courses].sort(byExam)[0];
   return { courseId: next.id, title: `Vas al día. ¿Practicamos ${next.name}?`, why: "La práctica extra no cambia tu calendario de repasos.", href: `/estudio/${next.id}/flashcards?practica=1`, cta: "Practicar" };

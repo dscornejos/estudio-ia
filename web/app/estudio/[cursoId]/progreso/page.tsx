@@ -39,7 +39,8 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
       <section aria-labelledby="total" className="flex flex-col gap-3">
         <h3 id="total" className="text-2xl font-bold">Dominas {p.totals.mastered} de {p.totals.cards} tarjetas</h3>
         <ProgressBar value={p.totals.mastered} max={p.totals.cards} label="Tarjetas dominadas" />
-        <p className={muted}>{p.totals.due === 0 ? "Hoy no tienes repasos pendientes." : p.totals.due === 1 ? "Hoy te toca repasar 1." : `Hoy te toca repasar ${p.totals.due}.`}</p>
+        <p className={muted}>{p.totals.due === 0 ? "Hoy no tienes repasos pendientes." : p.totals.due === 1 ? "Hoy te toca repasar 1." : `Hoy te toca repasar ${p.totals.due}.`}
+          {p.totals.waiting > 0 && ` ${p.totals.waiting === 1 ? "Queda 1 nueva, que entrará" : `Quedan ${p.totals.waiting} nuevas, que irán entrando`} otro día para no pasar de ${p.daily} diarias.`}</p>
       </section>
 
       <section aria-labelledby="dom" className="flex flex-col gap-3">
