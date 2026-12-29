@@ -317,3 +317,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Láminas y mapas: el editor muestra su nombre; el mapa va antes que el formulario y se abre centrado.
 - Verificado con Supabase local y datos de ejemplo, a 390 y 1280 px, claro y oscuro (muestra): recorrido de lector, tarjetas y mapa sin errores de consola. Sin migraciones.
 - No verificado: teléfono físico, lector de pantalla, selección de texto con el dedo.
+
+## 2026-12-29 · Segunda prueba completa: encaje de lector, tarjetas, láminas y mapas
+
+- Las flashcards creadas desde un subrayado quedaban «Sin tema» y no contaban por tema; ahora lo heredan con la misma regla que las del tutor (migración `20261229140000_tema_subrayado.sql`, con reversión; corrige también las ya guardadas).
+- Mazos grandes: importar 1557 tarjetas pedía «Repasa 1557» hoy. Las nunca vistas entran ahora al ritmo de la meta diaria, después de los repasos (`web/lib/study/pace.ts`); portada, repaso, progreso y semana dan el mismo número, y quien quiera puede adelantar. En la API de progreso, `totals.due` es lo de hoy y `totals.waiting` las nuevas que esperan.
+- Cursos con solo tarjetas propias o importadas: plan, ejercicios, simulacros y repaso ofrecían generar con IA sin material. Ahora piden subirlo, y repaso, técnicas, progreso y la semana siguen funcionando.
+- Verificado: «Caso por etapas» y «Ejemplos que se borran» con datos (insertados, no generados por Gemini), de principio a fin; láminas y mapas; borrado de un archivo con subrayados, tarjetas y lámina; una segunda cuenta no ve ni cambia nada (16 llamadas a la API y 6 pantallas); axe en 13 pantallas; lint, tipos, pruebas, build y SQL con reversión.
+- Aviso menor sin corregir: en el celular, el lector oculta el encabezado con el título de nivel 1.
+- No verificado: Gemini real, teléfono físico, lector de pantalla y voces.
