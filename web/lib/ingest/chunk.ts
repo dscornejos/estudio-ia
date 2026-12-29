@@ -2,6 +2,9 @@ import type { Chunk, PageText } from "./types";
 
 type Seg = { page: number; start: number; end: number };
 
+/** Un corte en medio de un carácter de dos unidades (𝑥, emoji) retrocede a su inicio. */
+const whole = (text: string, at: number) => (/[\uDC00-\uDFFF]/.test(text[at] ?? "") && /[\uD800-\uDBFF]/.test(text[at - 1] ?? "") ? at - 1 : at);
+
 /** Mejor punto de corte dentro de [min, max]: párrafo > oración > espacio > duro. */
 function findCut(text: string, from: number, min: number, max: number): number {
   const win = text.slice(min, max);
@@ -32,7 +35,7 @@ export function chunkPages(pages: PageText[], opts: { targetChars?: number; over
   while (pos < full.length) {
     let end = full.length;
     if (full.length - pos > target) {
-      end = findCut(full, pos, pos + Math.floor(target * 0.6), pos + target);
+      end = whole(full, findCut(full, pos, pos + Math.floor(target * 0.6), pos + target));
     }
     const raw = full.slice(pos, end);
     const content = raw.trim();
@@ -49,7 +52,7 @@ export function chunkPages(pages: PageText[], opts: { targetChars?: number; over
       });
     }
     if (end >= full.length) break;
-    const next = end - overlap;
+    const next = whole(full, end - overlap);
     pos = next > pos ? next : end;
   }
   return chunks;

@@ -3,6 +3,7 @@ import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { fallbackModels, modelRoles, type ModelRoles } from "./models";
 import { nextPacificMidnight } from "./quota";
 import { LlmError, type Effort, type JsonRequest, type JsonResponse, type LlmClient, type LlmUsage } from "./types";
+import { parseCleanJson, wellFormed } from "../text/invisible";
 
 /** Mínimo que usamos del SDK; permite inyectar un cliente simulado en tests. */
 type GenAiLike = Pick<GoogleGenAI, "models">;
@@ -109,7 +110,7 @@ export class GeminiLlm implements LlmClient {
   private async call(req: JsonRequest, model: string, delays: number[]): Promise<JsonResponse> {
     const params = {
       model,
-      contents: req.user,
+      contents: wellFormed(req.user), // un recorte puede dejar medio carácter, que la API rechaza
       config: {
         systemInstruction: req.system,
         maxOutputTokens: req.maxTokens ?? 16000,
@@ -146,7 +147,7 @@ export class GeminiLlm implements LlmClient {
     const text = textOf(resp);
     if (!text) throw new LlmError("llm_bad_output", "Respuesta sin texto.", usage);
     try {
-      return { data: JSON.parse(text), usage };
+      return { data: parseCleanJson(text), usage };
     } catch {
       throw new LlmError("llm_bad_output", "La respuesta no es JSON válido.", usage);
     }

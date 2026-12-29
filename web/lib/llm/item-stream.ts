@@ -2,6 +2,7 @@
  * Lee una respuesta {"items": [...]} mientras llega y entrega cada objeto en cuanto se cierra.
  * Sirve para mostrar tarjetas al vuelo y para rescatar lo ya escrito si la respuesta se corta.
  */
+import { parseCleanJson } from "../text/invisible";
 export class ItemStream {
   private pos = 0;
   private start = -1;
@@ -35,7 +36,7 @@ export class ItemStream {
         if (--this.depth === 0) {
           this.count++;
           try {
-            out.push(JSON.parse(text.slice(this.start, this.pos + 1)));
+            out.push(parseCleanJson(text.slice(this.start, this.pos + 1)));
           } catch {
             /* objeto roto: se omite */
           }

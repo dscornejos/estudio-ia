@@ -38,5 +38,10 @@ describe("chunkPages", () => {
     expect(c.length).toBeGreaterThan(3);
     expect(c.every((x) => x.content.length <= 3600)).toBe(true);
   });
+  it("no parte letras matemáticas (𝑥 ocupa dos unidades): Postgres rechazaría el trozo", () => {
+    for (const text of ["𝑥".repeat(900), `a${"𝑥".repeat(900)}`, "𝑥𝑦 = 𝑧 ".repeat(200)]) {
+      for (const c of chunkPages([pg(1, text)], { targetChars: 101, overlapChars: 15 })) expect(c.content.isWellFormed()).toBe(true);
+    }
+  });
   it("sin entrada → []", () => expect(chunkPages([])).toEqual([]));
 });

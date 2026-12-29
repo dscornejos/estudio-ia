@@ -333,3 +333,15 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, tipos, 578 tests, build, tests SQL y reversión; recorrido con navegador y Supabase local (corte a mitad, contestación perdida, dos pestañas, servidor caído, sesión caducada, cambio de cuenta, cierre de sesión): un repaso por respuesta.
 - Revisión independiente: 11 hallazgos; 10 corregidos y uno documentado como límite (respuestas de la misma tarjeta en dos dispositivos).
 - Riesgos residuales: sin probar en teléfono físico, Safari ni la app publicada. Las dos migraciones deben aplicarse antes de usar este código.
+
+## 2026-12-29 · Segunda revisión de seguridad y errores
+
+- Alcance: todo lo fusionado desde el PR 21 (importación, láminas, mapas, lector, tutor, sin conexión, trabajos en Vercel, funciones y permisos SQL). Sin migraciones nuevas.
+- Aislamiento: con una segunda cuenta en el navegador, 50 llamadas a la API contra recursos ajenos (también propios que apuntan a ajenos) y 7 pantallas; ninguna mostró ni cambió nada.
+- Corregido, material de matemáticas: si un corte de trozo caía en medio de una letra como 𝑥 (dos unidades UTF-16), la base rechazaba el lote y el archivo se quedaba en «procesando». Reproducido con un archivo real y comprobado después (`web/lib/ingest/chunk.ts`).
+- Corregido, texto pegado: un nulo (común al copiar de un PDF) o un emoji cortado daba error 500 en cursos, notas, tarjetas, mapas, láminas y tutor. `parseCleanJson` lo limpia en la entrada de la API y en la salida del modelo.
+- Corregido, valores fuera de rango: la base los rechazaba y salía 500; ahora 422. Sesión caducada a mitad de una función: 401; trabajo en curso: 409.
+- KaTeX 0.16 → 0.19.1 por el aviso GHSA-238p-pmpm-9mq7 (severidad baja). `npm audit --omit=dev`: 0. Fórmulas revisadas en el navegador.
+- Verificado: 588 tests, lint, tipos, build y el mismo recorrido de ataque repetido sin ningún 500.
+- No verificado: Gemini real, Safari, la app publicada. La suite SQL no se repitió en local (no cambió SQL); corre en el CI.
+- Riesgo residual: repasos, respuestas y mensajes del tutor no tienen tope de filas por cuenta (cola de pendientes; importa al abrir el registro).

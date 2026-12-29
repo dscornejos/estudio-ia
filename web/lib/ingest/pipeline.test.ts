@@ -115,10 +115,10 @@ describe("runIngestJob", () => {
     expect(state.uploads.get("u1")!.status).toBe("error");
   });
 
-  it("quita U+0000 del texto antes de guardarlo (Postgres no lo admite)", async () => {
+  it("quita del texto lo que Postgres no admite: U+0000 y medios emoji", async () => {
     const { port, state, job } = memoryPort(makePdf(["x"]));
     const out = await runIngestJob(port, job, {
-      extract: async () => ({ ok: true, mime: "application/pdf", pages: [{ page: 1, text: "Hola\u0000 mundo con texto suficiente", needsOcr: false }] }),
+      extract: async () => ({ ok: true, mime: "application/pdf", pages: [{ page: 1, text: "Hola\u0000 mundo\ud83d con texto suficiente", needsOcr: false }] }),
     });
     expect(out.status).toBe("listo");
     expect(state.texts[0].text).toBe("Hola mundo con texto suficiente");

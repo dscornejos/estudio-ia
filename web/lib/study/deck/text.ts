@@ -1,4 +1,5 @@
 /** Limpieza del texto de un mazo ajeno. Es contenido no confiable: aquí todo termina como texto plano. */
+import { wellFormed } from "../../text/invisible";
 
 export const MAX_FRONT = 2000;
 export const MAX_BACK = 4000;
@@ -66,9 +67,6 @@ export function htmlToText(html: string, dropped?: Dropped): string {
     .replace(/\[\$\]((?:(?!\[\$\])[\s\S])*?)\[\/\$\]/g, (_, f: string) => `$${f.trim()}$`);
   return tidy(s);
 }
-
-/** Sin caracteres que la base rechaza: el nulo y las mitades sueltas de un par sustituto. */
-export const wellFormed = (s: string) => s.replace(/[\u0000\p{Surrogate}]/gu, "");
 
 export function cleanTags(tags: string[]): string[] {
   const one = (t: string) => {

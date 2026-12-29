@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { problem } from "@/lib/http/problem";
 import { log } from "@/lib/log";
+import { parseCleanJson } from "@/lib/text/invisible";
 import { authUnavailable, createClient, currentUser } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,9 +35,21 @@ export async function requireDeviceSession(): Promise<Session | Response> {
 
 export const notFound = () => problem(404, "No encontrado");
 
+/**
+ * La base no admite el valor: carácter imposible, número o fecha fuera de rango, formato. Es un dato de quien
+ * llama, no un fallo nuestro. El resto de la clase 22 (división por cero, por ejemplo) sí sería un error propio.
+ */
+const BAD_VALUE = new Set(["22P02", "22P05", "22003", "22007", "22008", "22021"]);
+
 /** Traduce los SQLSTATE propios de las funciones de la migración (EIxxx) a problem+json. */
 export function fromDbError(err: { code?: string } | null, route: string, userId?: string): Response {
+  if (err?.code && BAD_VALUE.has(err.code)) {
+    log("warn", { event: "db_bad_value", route, user_id: userId, error_code: err.code });
+    return problem(422, "Datos inválidos");
+  }
   switch (err?.code) {
+    case "EI401":
+      return problem(401, "Inicia sesión para continuar");
     case "EI404":
       return notFound();
     case "EI409":
@@ -47,6 +60,8 @@ export function fromDbError(err: { code?: string } | null, route: string, userId
       return problem(413, "Archivo demasiado grande", "El límite es 50 MB por archivo.");
     case "EI422":
       return problem(422, "Datos inválidos");
+    case "EI423":
+      return problem(409, "Ya hay algo en marcha", "Espera a que termine e inténtalo de nuevo.");
     case "EI429":
       return problem(429, "Espacio lleno", "Superas tu espacio de 1 GB. Borra material para subir más.");
     case "EI431":
@@ -62,7 +77,7 @@ export function fromDbError(err: { code?: string } | null, route: string, userId
 /** Tope del cuerpo de una petición: la más grande (respuestas de un simulacro) no pasa de 1 MB en uso normal. */
 const MAX_BODY_BYTES = 1024 * 1024;
 
-/** Lee un JSON del cuerpo sin lanzar. Un cuerpo que pasa del tope se corta sin terminar de leerlo. */
+/** Lee un JSON del cuerpo sin lanzar y con los textos limpios (parseCleanJson). Un cuerpo que pasa del tope se corta sin terminar de leerlo. */
 export async function readJson(request: Request): Promise<unknown> {
   if (!request.body) return undefined;
   const reader = request.body.getReader();
@@ -79,7 +94,7 @@ export async function readJson(request: Request): Promise<unknown> {
       }
       parts.push(value);
     }
-    return JSON.parse(Buffer.concat(parts).toString("utf8"));
+    return parseCleanJson(Buffer.concat(parts).toString("utf8"));
   } catch {
     return undefined;
   }
