@@ -360,6 +360,7 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Producido: `npm run e2e` (`web/e2e/`), 15 recorridos con navegador, base local y Gemini falso. No corre en CI. Uso en `web/README.md`.
 - Verificado: lint, tipos, 638 tests, build y los 15 recorridos (1,1 min), también con los topes de datos del PR 41. La orden se niega a correr con una base remota, con un worker abierto o con trabajos en cola, y no deja cuentas de prueba.
 - No verificado: `npm run e2e` en Windows, Gemini real, teléfono físico, Safari, lector de pantalla.
+
 ## 2026-12-29 · Antivirus en la nube y topes de datos por cuenta
 
 - Antivirus: ClamAV en una máquina aislada del plan gratuito, con la red limitada al servidor de firmas (`web/lib/ingest/scan-cloud.ts`). Se activa con `ANTIVIRUS=vercel-sandbox`, que guarda `npm run nube`; sin ella nada cambia. Opciones descartadas y mediciones en `design_docs/antivirus.md`. No se contrató nada.
