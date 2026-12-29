@@ -7,7 +7,7 @@ import type { ModelRoles } from "./models";
 export type Effort = "low" | "medium" | "high";
 
 /** Para qué se usó el modelo; se guarda en llm_usage.purpose (sin contenido). */
-export type LlmPurpose = "classify" | "generate" | "mock" | "tutor";
+export type LlmPurpose = "classify" | "generate" | "mock" | "tutor" | "ocr";
 
 export type JsonRequest = {
   purpose: LlmPurpose;
@@ -15,6 +15,8 @@ export type JsonRequest = {
   role: keyof ModelRoles;
   system: string;
   user: string;
+  /** Imágenes que acompañan al texto, en orden. */
+  images?: { mime: "image/jpeg"; base64: string }[];
   /** JSON Schema de la salida (structured outputs). La salida se vuelve a validar con zod. */
   schema: Record<string, unknown>;
   effort: Effort;

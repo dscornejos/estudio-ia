@@ -7,6 +7,8 @@ import { metered } from "../llm/metered";
 import { modelRoles } from "../llm/models";
 import { resumable, type SliceLimits } from "../llm/resumable";
 import type { LlmClient } from "../llm/types";
+import { runOcrJob, type OcrJob } from "../ocr/run";
+import { ocrPort } from "../ocr/supabase-port";
 import { log } from "../log";
 import { pauseJob, responseStore, forgetResponses } from "./slices";
 
@@ -18,7 +20,12 @@ export type ProcessOptions = {
   ingest: IngestOptions;
   /** Con límites de tiempo, la generación se hace por tramos (ver lib/llm/resumable.ts). */
   slice?: SliceLimits;
+  /** Proceso compilado que lee imágenes, donde no hay tsx. */
+  ocrChild?: string;
 };
+
+/** Cuánto lee de un tirón antes de ceder el turno: un libro escaneado puede tardar media hora. */
+const OCR_SLICE_MS = 45_000;
 
 /** Ejecuta un trabajo ya reclamado. "tramo": queda pendiente y hay que seguirlo ya mismo en otro tramo. */
 export async function processJob(db: SupabaseClient, job: ClaimedJob, opts: ProcessOptions): Promise<"terminado" | "tramo"> {
@@ -34,6 +41,24 @@ export async function processJob(db: SupabaseClient, job: ClaimedJob, opts: Proc
       duration_ms: Date.now() - started,
     });
     return "terminado";
+  }
+
+  if (job.kind === "ocr") {
+    const outcome = await runOcrJob(ocrPort(db), job as unknown as OcrJob, {
+      llm: opts.llm && metered(opts.llm, new OwnerUsageSink(db, job.owner_id)),
+      // En la nube el tramo termina antes del límite de la función: leer una página puede tardar un minuto.
+      until: opts.slice ? Math.min(started + 120_000, opts.slice.stopAt - 90_000) : started + OCR_SLICE_MS,
+      childPath: opts.ocrChild,
+    });
+    log(outcome.status === "error" || outcome.status === "reintento" ? "warn" : "info", {
+      event: "ocr_job",
+      job_id: job.id,
+      user_id: job.owner_id,
+      status: outcome.status,
+      error_code: "errorCode" in outcome ? outcome.errorCode : undefined,
+      duration_ms: Date.now() - started,
+    });
+    return outcome.status === "tramo" ? "tramo" : "terminado";
   }
 
   const gen = job as unknown as GenerationJob;

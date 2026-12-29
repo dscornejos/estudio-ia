@@ -64,7 +64,7 @@ export async function newCourse(owner: Account, name = "Fisiología"): Promise<C
   const [course] = await insert<{ id: string }>("courses", [{ ...own, name }]);
   const at = { ...own, course_id: course.id };
   const topics = await insert<{ id: string; name: string }>("topics", TOPICS.map(([n], position) => ({ ...at, name: n, position })), "id, name");
-  const [upload] = await insert<{ id: string }>("uploads", [{ ...at, file_name: "Guyton.pdf", object_key: `${owner.id}/${randomUUID()}`, mime: "application/pdf", bytes: 1000, kind: "apuntes", status: "listo", pages: TOPICS.length }]);
+  const [upload] = await insert<{ id: string }>("uploads", [{ ...at, file_name: "Guyton.pdf", object_key: `${owner.id}/${randomUUID()}`, mime: "application/pdf", bytes: 1000, kind: "apuntes", status: "listo", pages: TOPICS.length, text_chars: PAGES.flat().join("\n").length }]);
   await insert("upload_texts", PAGES.map((lines, i) => ({ ...own, upload_id: upload.id, page: i + 1, content: lines.join("\n") })), "page");
   const chunks = await insert<{ id: string }>("chunks", PAGES.map((lines, i) => ({ ...at, upload_id: upload.id, topic_id: topics[i].id, chunk_index: i, page_start: i + 1, page_end: i + 1, content: lines.join("\n") })));
   await insert("study_plans", [{ ...at, subject: "Fisiología cardiovascular", domain: "medicina_salud", level: "universitario", methodology_id: "recuerdo-activo-casos", confidence: 0.9 }]);

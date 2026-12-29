@@ -1,8 +1,9 @@
 import { problem } from "@/lib/http/problem";
+import { kickJobs } from "@/lib/jobs/inline";
 import { log } from "@/lib/log";
 import { createAdminClient, STAGING_BUCKET } from "@/lib/material/admin";
 import { fromDbError, isUuid, notFound, readJson, requireSession, UPLOAD_COLUMNS } from "@/lib/material/api";
-import { hasUploadExtension } from "@/lib/material/kinds";
+import { hasUploadExtension, howToConvert, type OcrState } from "@/lib/material/kinds";
 import { createUploadSchema, fieldErrors, MAX_UPLOAD_BYTES } from "@/lib/material/schemas";
 
 const ROUTE = "/api/courses/[id]/uploads";
@@ -20,7 +21,27 @@ export async function GET(_req: Request, { params }: Ctx) {
     s.supabase.rpc("my_storage").maybeSingle(),
   ]);
   if (uploads.error) return fromDbError(uploads.error, ROUTE, s.userId);
-  return Response.json({ uploads: uploads.data, storage: storage.data ?? null });
+  // Cómo va la lectura de las páginas que son una imagen: el último trabajo de cada archivo que aún las tiene.
+  const waiting = uploads.data.filter((u) => u.status === "listo" && (u.ocr_pages ?? 0) > 0).map((u) => u.id);
+  const reads = waiting.length
+    ? await s.supabase.from("jobs").select("upload_id, status, progress, params, last_error_code, run_after").eq("kind", "ocr").in("upload_id", waiting).order("created_at", { ascending: false })
+    : null;
+  if (reads?.error) return fromDbError(reads.error, ROUTE, s.userId);
+  const latest = new Map<string, OcrState>();
+  for (const j of reads?.data ?? []) {
+    if (latest.has(j.upload_id)) continue;
+    const active = j.status === "pendiente" || j.status === "en_curso";
+    latest.set(j.upload_id, {
+      active,
+      engine: (j.params as { engine?: string } | null)?.engine === "ia" ? "ia" : "local",
+      progress: j.progress,
+      error_code: j.last_error_code,
+      resume_at: active && j.last_error_code && Date.parse(j.run_after) > Date.now() ? j.run_after : null,
+    });
+  }
+  // Sin worker aparte, mirar la lista también retoma lo pendiente (tramos sueltos, reintentos).
+  if ([...latest.values()].some((o) => o.active)) kickJobs();
+  return Response.json({ uploads: uploads.data.map((u) => ({ ...u, ocr: latest.get(u.id) ?? null })), storage: storage.data ?? null });
 }
 
 /**
@@ -37,7 +58,7 @@ export async function POST(request: Request, { params }: Ctx) {
   if (!parsed.success) return problem(422, "Datos inválidos", fieldErrors(parsed.error));
   const { file_name, bytes, kind, rights_accepted } = parsed.data;
   if (!hasUploadExtension(file_name)) {
-    return problem(415, "Tipo de archivo no admitido", "Sube PDF, DOCX, PPTX, TXT, MD, PNG o JPG.");
+    return problem(415, "Tipo de archivo no admitido", howToConvert(file_name));
   }
   if (bytes > MAX_UPLOAD_BYTES) return problem(413, "Archivo demasiado grande", "El límite es 50 MB por archivo.");
 

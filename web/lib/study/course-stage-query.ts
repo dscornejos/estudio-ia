@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { materialStatuses } from "./material-status";
 import { stageOf, type CourseStage } from "./course-stage";
 
 const OWN = "(propio,importado)";
@@ -15,11 +16,11 @@ export const courseStage = cache(async (courseId: string): Promise<CourseState> 
   await connection(); // la sesión mira la hora: al prerenderizar un enlace, Next lo registra como error
   const sb = await createClient();
   const [uploads, made, plans, own] = await Promise.all([
-    sb.from("uploads").select("status").eq("course_id", courseId),
+    materialStatuses(sb, [courseId]),
     sb.from("study_items").select("id", head).eq("course_id", courseId).not("origin", "in", OWN),
     sb.from("study_plans").select("id", head).eq("course_id", courseId),
     sb.from("study_items").select("id", head).eq("course_id", courseId).in("origin", ["propio", "importado"]),
   ]);
-  if (uploads.error || made.error || plans.error || own.error) return { stage: "listo", cards: false };
-  return { stage: stageOf((uploads.data ?? []).map((u) => u.status as string), (made.count ?? 0) + (plans.count ?? 0)), cards: (own.count ?? 0) > 0 };
+  if (!uploads || made.error || plans.error || own.error) return { stage: "listo", cards: false };
+  return { stage: stageOf(uploads.map((u) => u.status), (made.count ?? 0) + (plans.count ?? 0)), cards: (own.count ?? 0) > 0 };
 });

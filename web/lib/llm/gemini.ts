@@ -110,7 +110,10 @@ export class GeminiLlm implements LlmClient {
   private async call(req: JsonRequest, model: string, delays: number[]): Promise<JsonResponse> {
     const params = {
       model,
-      contents: wellFormed(req.user), // un recorte puede dejar medio carácter, que la API rechaza
+      // wellFormed: un recorte puede dejar medio carácter, que la API rechaza.
+      contents: req.images?.length
+        ? [{ role: "user", parts: [...req.images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.base64 } })), { text: wellFormed(req.user) }] }]
+        : wellFormed(req.user),
       config: {
         systemInstruction: req.system,
         maxOutputTokens: req.maxTokens ?? 16000,

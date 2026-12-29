@@ -31,6 +31,7 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `POST /api/courses/{id}/uploads` | JSON `{file_name, bytes, kind, rights_accepted}` → 201 `{upload, upload_url}` (URL firmada a staging, 2 h; ver [ingesta.md](ingesta.md)) | 404, 413, 422, 429 (cuota) | FU-03 |
 | `POST /api/uploads/{id}/complete` | tras el `PUT` del archivo → 202 `{upload, job_id}`; el tipo por contenido (antes 415) se informa como `error_code = unsupported_type` | 404, 409, 410 (reserva vencida) | FU-03 |
 | `GET /api/courses/{id}/uploads` · `GET /api/uploads/{id}` | estado, `error_code`, páginas | 404 | DU-01 |
+| `POST /api/uploads/{id}/ocr` | lee con IA las páginas de `ocr_todo` → 202 `{job_id}`; el avance va en `ocr` de `GET /api/courses/{id}/uploads` | 404, 409, 503 (sin IA) | FU-03 |
 | `GET /api/uploads/{id}/text?page=N` | `{pages: [{page, content, source}], total_pages}` | 404, 409 (aún procesando) | FU-03 |
 | `GET /api/uploads/{id}/download` | `{url, expires_in: 300}` URL firmada (REQ-013) | 404, 409 | FU-03 |
 | `GET /api/courses/{id}/search?q=` | `{results: [{chunk_id, upload_id, file_name, page_start, page_end, snippet, snippet_parts}]}` | 404, 422 | FU-03 |

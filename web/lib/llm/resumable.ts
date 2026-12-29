@@ -27,7 +27,7 @@ export type SliceLimits = {
 };
 
 export function requestKey(req: JsonRequest): string {
-  const parts = [req.purpose, req.role, req.system, req.user, req.schema, req.effort, req.maxTokens ?? null];
+  const parts = [req.purpose, req.role, req.system, req.user, req.schema, req.effort, req.maxTokens ?? null, ...(req.images ?? []).map((i) => i.base64)];
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 

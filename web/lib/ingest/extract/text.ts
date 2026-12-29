@@ -1,4 +1,5 @@
 import type { ExtractResult, PageText, SupportedMime } from "../types";
+import { decodeText } from "../decode";
 import { finish } from "./pages";
 
 const SEGMENT = 3000;
@@ -22,12 +23,9 @@ function splitSegments(s: string): string[] {
 }
 
 export function extractText(bytes: Uint8Array, mime: "text/plain" | "text/markdown"): ExtractResult {
-  let s: string;
-  try {
-    s = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return { ok: false, errorCode: "corrupt" };
-  }
+  const decoded = decodeText(bytes);
+  if (decoded === null) return { ok: false, errorCode: "corrupt" };
+  let s = decoded;
   s = s.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
   const parts = s.includes("\f") ? s.split("\f") : splitSegments(s);
   const pages: PageText[] = parts.map((p, i) => ({ page: i + 1, text: p.trim(), needsOcr: false }));

@@ -42,7 +42,7 @@ erDiagram
   uploads ||--o{ jobs : procesa
 
   courses { uuid id PK; uuid owner_id; text name; text subject_area; text language; timestamptz created_at }
-  uploads { uuid id PK; uuid owner_id; uuid course_id FK; text file_name; text object_key; text mime; bigint bytes; text sha256; text kind; jsonb rights_declaration; text status; text error_code; int pages; int ocr_pages; timestamptz created_at; timestamptz processed_at }
+  uploads { uuid id PK; uuid owner_id; uuid course_id FK; text file_name; text object_key; text mime; bigint bytes; text sha256; text kind; jsonb rights_declaration; text status; text error_code; int pages; int ocr_pages; int[] ocr_todo; timestamptz created_at; timestamptz processed_at }
   upload_texts { uuid upload_id PK; int page PK; uuid owner_id; text content; text source }
   chunks { uuid id PK; uuid owner_id; uuid course_id FK; uuid upload_id FK; uuid topic_id FK; int chunk_index; int page_start; int page_end; text content; tsvector fts }
   topics { uuid id PK; uuid owner_id; uuid course_id FK; text name; int position }

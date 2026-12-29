@@ -21,8 +21,9 @@ begin
   insert into public.courses (owner_id, name) values (v_o, 'Vacío');
   insert into public.courses (owner_id, name) values (v_o, 'Lleno') returning id into v_c;
   perform set_config('v.c', v_c::text, false);
-  insert into public.uploads (owner_id, course_id, file_name, object_key, bytes, kind, status) values
-    (v_o, v_c, 'a.pdf', 'k-vel-1', 10, 'apuntes', 'listo'), (v_o, v_c, 'b.pdf', 'k-vel-2', 10, 'apuntes', 'procesando');
+  insert into public.uploads (owner_id, course_id, file_name, object_key, bytes, kind, status, text_chars) values
+    (v_o, v_c, 'a.pdf', 'k-vel-1', 10, 'apuntes', 'listo', 900), (v_o, v_c, 'b.pdf', 'k-vel-2', 10, 'apuntes', 'procesando', 0),
+    (v_o, v_c, 'foto-sin-leer.pdf', 'k-vel-3', 10, 'apuntes', 'listo', 0);
   for k in 1..3 loop
     insert into public.study_items (owner_id, course_id, type, origin, body)
     values (v_o, v_c, 'flashcard', 'propio', '{"front":"q","back":"a"}') returning id into v_i;

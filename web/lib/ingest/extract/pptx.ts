@@ -1,37 +1,28 @@
 import type { ExtractLimits, ExtractResult, PageText } from "../types";
-import { listZipNames, readZip } from "../zip";
-import { finish, normalizeSpaces } from "./pages";
-import { hasDoctypeOrEntity, tokenize } from "./xml";
+import { readSlides } from "./office";
+import { equationsToText } from "./omml";
+import { finish, MIN_CHARS_FOR_TEXT, nonBlank, normalizeSpaces } from "./pages";
+import { pagesText, tokenize } from "./xml";
 
 const MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation" as const;
-const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/;
+
+const textOf = (xml: string) => normalizeSpaces(pagesText(tokenize(equationsToText(xml, "a"), "a")).join("\n"));
+
+/** Notas del orador, sin los campos automáticos (número de diapositiva, fecha). */
+const notesOf = (xml: string) => textOf(xml.replace(/<a:fld[\s>][\s\S]*?<\/a:fld>/g, ""));
 
 export function extractPptx(bytes: Uint8Array, limits: ExtractLimits): ExtractResult {
-  const names = listZipNames(bytes, limits.maxZipEntries + 1);
-  if (!names) return { ok: false, errorCode: "corrupt" };
-  const slides = names
-    .map((n) => ({ n, idx: SLIDE.exec(n) }))
-    .filter((x) => x.idx)
-    .map((x) => ({ name: x.n, num: Number(x.idx![1]) }))
-    .sort((a, b) => a.num - b.num);
-  if (slides.length > limits.maxPages) return { ok: false, errorCode: "too_many_pages" };
-  const set = new Set(slides.map((s) => s.name));
-  const zip = readZip(bytes, (n) => set.has(n), limits);
-  if (!zip.ok) return zip;
-
-  const pages: PageText[] = [];
-  for (const [i, s] of slides.entries()) {
-    const raw = zip.files[s.name];
-    if (!raw) return { ok: false, errorCode: "corrupt" };
-    const xml = new TextDecoder("utf-8").decode(raw);
-    if (hasDoctypeOrEntity(xml)) return { ok: false, errorCode: "corrupt" };
-    let text = "";
-    for (const t of tokenize(xml, "a")) {
-      if (t.kind === "text") text += t.text;
-      else if (t.kind === "pEnd") text += "\n";
-    }
-    pages.push({ page: i + 1, text: normalizeSpaces(text), needsOcr: false });
-  }
-  if (pages.length === 0) return { ok: false, errorCode: "no_text" };
+  const deck = readSlides(bytes, limits);
+  if (!deck.ok) return deck;
+  if (deck.slides.length === 0) return { ok: false, errorCode: "no_text" };
+  const pages: PageText[] = deck.slides.map((s, i) => {
+    const text = textOf(s.xml);
+    const notes = notesOf(s.notes);
+    return {
+      page: i + 1,
+      text: [text, notes && `Notas: ${notes}`].filter(Boolean).join("\n\n"),
+      needsOcr: nonBlank(text) < MIN_CHARS_FOR_TEXT && s.images.length > 0,
+    };
+  });
   return finish(MIME, pages);
 }

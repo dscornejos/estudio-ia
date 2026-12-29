@@ -48,7 +48,14 @@ export class AnthropicLlm implements LlmClient {
       model,
       max_tokens: req.maxTokens ?? 16000,
       system: req.system,
-      messages: [{ role: "user" as const, content: wellFormed(req.user) }],
+      messages: [
+        {
+          role: "user" as const,
+          content: req.images?.length
+            ? [...req.images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.mime, data: i.base64 } })), { type: "text" as const, text: wellFormed(req.user) }]
+            : wellFormed(req.user),
+        },
+      ],
       output_config: {
         ...(supportsEffort(model) ? { effort: req.effort } : {}),
         format: { type: "json_schema" as const, schema: req.schema },
