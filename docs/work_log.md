@@ -281,3 +281,11 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: tests unitarios y SQL, reversión y reaplicación, lint, tipos y build; recorrido en Chromium contra Supabase local (computadora y celular simulado, claro y oscuro).
 - Revisión independiente: 8 hallazgos (2 mayores: nota perdida al cambiar de página y enlaces que reabrían otra página). Corregidos; comprobados en navegador los de nota, enlaces, selección, tutor, PDF y teclado.
 - No verificado: Safari, teléfono físico, lector de pantalla, trozos de PDF contra Supabase en la nube.
+
+## 2026-12-29 — Interfaz, tercera ronda
+
+- Curso sin material: cada sección explica qué hace, con una muestra, y lleva a subir material; mientras se procesa, la página se actualiza sola. Antes ofrecían «Generar» y fallaba.
+- Técnicas: sesión sin menús con salida y avance, botón para seguir a la vista en el celular y cierre con aurora. Lo que falta para usarlas se agrupa por requisito.
+- Material: primero los archivos y la subida plegada cuando ya hay alguno. «Cómo aprendes» separa lo que ya sabe de lo que falta. Menú del curso en tres grupos y títulos iguales en todas las secciones.
+- Verificado: lint, tipos, pruebas y build; recorrido en navegador (390 y 1280 px, claro y oscuro) con datos simulados: curso vacío, con material en proceso, con material y en uso; siete técnicas (audio solo hasta el reproductor).
+- No verificado: ficha del tema en curso, voces, Supabase real, teléfono físico ni lector de pantalla.

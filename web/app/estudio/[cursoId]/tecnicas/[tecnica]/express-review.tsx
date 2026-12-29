@@ -3,7 +3,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { RichText } from "@/components/practice/rich-text";
-import { SessionEnd, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
+import { SessionBar, SessionEnd, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
 import { btnPrimary, btnSecondary, card, EmptyState, muted } from "@/components/study-ui";
 import { planExpress } from "@/lib/study/session-plan";
 import { isCard, type TechniqueItem } from "@/lib/study/technique-material";
@@ -100,7 +100,7 @@ export function ExpressReview({ courseId, topicId, items }: TechniqueProps) {
     return (
       <>
         <UnsavedNote answers={answers} />
-        <SessionEnd title={results.length ? `Sabías ${knew} de ${results.length}` : "Repaso terminado"} courseId={courseId} failed={failed} onRetry={retry} onAgain={() => { setEnd(null); setPlan([]); }} again="Otra ronda">
+        <SessionEnd title={results.length ? `Sabías ${knew} de ${results.length}` : "Repaso terminado"} values={results.map((r) => r.score)} courseId={courseId} failed={failed} onRetry={retry} onAgain={() => { setEnd(null); setPlan([]); }} again="Otra ronda">
           {results.length === 0 ? (
             <p>No respondiste ninguna esta vez.</p>
           ) : look.length === 0 ? (
@@ -128,10 +128,14 @@ export function ExpressReview({ courseId, topicId, items }: TechniqueProps) {
   return (
     <div className="flex flex-col gap-4">
       <UnsavedNote answers={answers} />
-      <div className="flex items-baseline justify-between gap-3">
-        <p className={`text-sm font-semibold ${muted}`}>{second ? "Segunda vuelta" : `Pregunta ${index + 1}`}</p>
-        <span role="timer" aria-label="Tiempo restante" className="text-2xl font-bold tabular-nums">{clock(left)}</span>
-      </div>
+      <SessionBar
+        at={second ? index + 1 - plan.length : index + 1}
+        what={second ? "Segunda vuelta," : "Pregunta"}
+        courseId={courseId}
+        onExit={() => { setOver(true); finish({ results }); }}
+        exitLabel="Terminar"
+        extra={<span role="timer" aria-label="Tiempo restante" className="text-2xl font-bold tabular-nums">{clock(left)}</span>}
+      />
       {/* Aviso único al acabarse el tiempo; el reloj en sí no se anuncia cada segundo. */}
       <p role="status" className="font-medium empty:hidden">{left === 0 ? "Se acabó el tiempo. Termina esta y cerramos." : ""}</p>
       {isCard(item) ? (
@@ -149,7 +153,6 @@ export function ExpressReview({ courseId, topicId, items }: TechniqueProps) {
           nextLabel="Siguiente"
         />
       )}
-      <button type="button" className={`${btnSecondary} self-start text-sm`} onClick={() => { setOver(true); finish({ results }); }}>Terminar ahora</button>
     </div>
   );
 }

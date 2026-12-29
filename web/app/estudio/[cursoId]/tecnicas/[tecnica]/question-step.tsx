@@ -5,7 +5,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { letter, ReviewedOptions, SelfGrade, SolutionSteps } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
-import { btnPrimary, btnSecondary, card, field, linkBtn, warning } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, field, footAction, linkBtn, warning } from "@/components/study-ui";
 import { focusOnMount } from "@/components/techniques/session";
 import { postJson, type SelfScore } from "@/lib/generation/client";
 import type { TechniqueItem } from "@/lib/study/technique-material";
@@ -137,7 +137,7 @@ export function QuestionStep({ item, courseId, title, before, after, record = tr
           {after}
           <Correction item={item} courseId={courseId} chosen={choice} />
           {!mcq && <SelfGrade value={self} busy={self !== null} about="esta pregunta" onGrade={grade} />}
-          {(mcq || self !== null) && <button type="button" className={`${btnPrimary} self-start`} onClick={onNext}>{nextLabel}</button>}
+          {(mcq || self !== null) && <div className={footAction}><button type="button" className={btnPrimary} onClick={onNext}>{nextLabel}</button></div>}
         </div>
       )}
     </div>

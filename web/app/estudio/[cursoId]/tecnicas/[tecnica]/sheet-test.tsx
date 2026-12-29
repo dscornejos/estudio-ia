@@ -5,7 +5,7 @@ import { SourceNote } from "@/components/generation/source-note";
 import { SelfGrade } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
 import { btnPrimary, btnSecondary, card, field, muted } from "@/components/study-ui";
-import { SessionEnd, StepCount, useTechniqueSession } from "@/components/techniques/session";
+import { SessionEnd, SessionBar, useTechniqueSession } from "@/components/techniques/session";
 import type { ApiSource } from "@/lib/generation/client";
 import type { SheetBody } from "@/lib/study/core/sheet";
 import { cellKey, SheetTable, TableSources } from "./sheet-table";
@@ -41,7 +41,7 @@ export function SheetTest({ body, sources, courseId, session, onRestart, onExit 
     const weak = body.cornell.filter((_, i) => scores[i] < 1);
     const solid = body.cornell.length - weak.length;
     return (
-      <SessionEnd title={weak.length === 0 ? "Te sabes toda la ficha" : `Recordaste ${solid} de ${body.cornell.length} apuntes`} courseId={courseId} failed={session.failed} onRetry={session.retry} onAgain={onRestart} again="Repetir la prueba">
+      <SessionEnd title={weak.length === 0 ? "Te sabes toda la ficha" : `Recordaste ${solid} de ${body.cornell.length} apuntes`} values={scores} courseId={courseId} failed={session.failed} onRetry={session.retry} onAgain={onRestart} again="Repetir la prueba">
         {weak.length > 0 && (
           <div className="flex flex-col gap-2">
             <p className="font-semibold">Para repasar:</p>
@@ -54,10 +54,7 @@ export function SheetTest({ body, sources, courseId, session, onRestart, onExit 
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <StepCount at={scores.length + 1} total={steps.length} what="Paso" />
-        <button type="button" className={btnSecondary} onClick={onExit}>Salir</button>
-      </div>
+      <SessionBar at={scores.length + 1} total={steps.length} what="Paso" courseId={courseId} onExit={onExit} />
       <section key={scores.length} aria-labelledby="paso" className={`${card} flex animate-fade-up flex-col gap-5 p-5 sm:p-7`}>
         {step.kind === "note" ? (
           <NoteStep note={body.cornell[step.at]} source={sources[body.cornell[step.at].cite] ?? null} courseId={courseId} first={scores.length === 0} onDone={next} />
