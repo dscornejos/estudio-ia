@@ -267,7 +267,7 @@ okf_version: "0.2"
 * [Arquitectura — Estudio IA](/design_docs/architecture.md) - Componentes, flujos de ingesta y generación, integraciones y superficie agéntica de la app de estudio.
 * [Camino al examen — Estudiora](/design_docs/camino_examen.md) - Cómo se reparte el tiempo que queda hasta un examen, qué pasa si hay atraso y qué se registra al terminar.
 * [Modelo de datos — Estudio IA](/design_docs/data_model.md) - Entidades, relaciones, índices y aislamiento por fila de la app de estudio (Postgres + pgvector).
-* [Ingesta de material — Estudio IA](/design_docs/ingesta.md) - Flujo de subida en tres pasos, pipeline del worker, límites, búsqueda y plan de OCR para escaneos e imágenes.
+* [Ingesta de material — Estudio IA](/design_docs/ingesta.md) - Flujo de subida en tres pasos, pipeline del worker, límites, búsqueda y lectura de escaneos y fotos.
 * [Lector del material](/design_docs/lector.md) - Leer, subrayar y anotar el material; flashcards y tutor desde un subrayado; citas que abren en su frase.
 * [Velocidad y repaso sin conexión — Estudio IA](/design_docs/rendimiento_offline.md) - Cómo se agrupan las consultas, cómo se repasa sin internet y qué queda guardado en el dispositivo.
 * [Guía de estilo — Estudiora](/design_docs/style_guide.md) - Design system, tokens, tipografía y componentes base de la app de estudio.

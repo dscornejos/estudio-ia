@@ -47,11 +47,24 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/**": [
       "./dist/sandbox-child.mjs",
+      "./dist/ocr-child.mjs",
       "./node_modules/pdfjs-dist/package.json",
       "./node_modules/pdfjs-dist/legacy/build/pdf.mjs",
       "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/pdfjs-dist/wasm/**",
+      "./node_modules/pdfjs-dist/standard_fonts/**",
       "./node_modules/@napi-rs/canvas/**",
       "./node_modules/@napi-rs/canvas-linux-x64-gnu/**",
+      // Lectura de fotos y escaneos (lib/ocr): Tesseract, sus dependencias y el modelo de español.
+      "./node_modules/tesseract.js/package.json",
+      "./node_modules/tesseract.js/src/**",
+      "./node_modules/tesseract.js/node_modules/**",
+      "./node_modules/tesseract.js-core/package.json",
+      // En Node, tesseract.js 7 pide el núcleo completo aunque se le indique solo LSTM; el navegador usa los .wasm.js.
+      "./node_modules/tesseract.js-core/tesseract-core{,-simd,-relaxedsimd}.{js,wasm}",
+      "./node_modules/{bmp-js,idb-keyval,is-url,node-fetch,regenerator-runtime,wasm-feature-detect,whatwg-url,tr46,webidl-conversions,zlibjs}/**",
+      "./node_modules/@tesseract.js-data/spa/package.json",
+      "./node_modules/@tesseract.js-data/spa/4.0.0_best_int/**",
     ],
   },
   turbopack: {

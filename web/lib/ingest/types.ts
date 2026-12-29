@@ -26,6 +26,8 @@ export type PageText = {
 /** Códigos estables; se guardan en uploads.error_code y nunca llevan contenido. */
 export type ExtractErrorCode =
   | "unsupported_type"
+  /** .doc o .ppt de antes de 2007. */
+  | "old_office"
   | "encrypted"
   | "too_many_pages"
   | "decompression_limit"

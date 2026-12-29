@@ -178,6 +178,8 @@ async function ingest(port: IngestPort, upload: UploadRow, job: JobRow, opts: In
     mime: result.mime,
     pages: pages.length,
     ocr_pages: ocrPages,
+    // Con páginas por leer, la base encola su lectura al pasar a "listo" (lib/ocr/run.ts).
+    ocr_todo: pages.filter((p) => p.needsOcr).map((p) => p.page),
     text_chars: textChars,
     error_code: null,
     processed_at: new Date().toISOString(),

@@ -48,6 +48,13 @@ describe("AnthropicLlm", () => {
     );
   });
 
+  it("las imágenes van delante del texto", async () => {
+    const { client, beta } = fakeClient(ok("{}"));
+    await new AnthropicLlm({ client, roles }).completeJson({ ...req, images: [{ mime: "image/jpeg", base64: "AA" }] });
+    const [{ messages }] = beta.mock.calls[0] as unknown as [{ messages: { content: unknown }[] }];
+    expect(messages[0].content).toEqual([{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: "AA" } }, { type: "text", text: "usr" }]);
+  });
+
   it("Haiku va por la API estable, sin fallback", async () => {
     const { client, plain, beta } = fakeClient(ok("{}"));
     await new AnthropicLlm({ client, roles: { ...roles, generation: "claude-haiku-5-5" } }).completeJson(req);

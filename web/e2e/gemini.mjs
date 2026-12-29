@@ -30,6 +30,10 @@ const cite = (s) => ({ doc: s.doc, page: s.page, quote: s.text.split(" ").slice(
 
 function answer(request) {
   const props = request.generationConfig.responseJsonSchema.properties;
+  if (props.paginas) {
+    const images = request.contents.flatMap((c) => c.parts).filter((p) => p.inlineData);
+    return { paginas: images.map((_, i) => ({ n: i + 1, estado: "leida", texto: "La adenosina bloquea el nodo auriculoventricular durante pocos segundos." })) };
+  }
   const contents = Array.isArray(request.contents) ? request.contents : [request.contents];
   const text = contents.flatMap((c) => c.parts?.map((p) => p.text ?? "") ?? [String(c)]).join("\n");
   const pages = pagesOf(text);

@@ -383,3 +383,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Cambios: en una cuenta vacía va primero el formulario, con fecha de examen opcional; el inicio dice «Estamos leyendo tu material» (o que el archivo falló) en vez de pedir que subas material otra vez; al subir se cierra el formulario y se ve el archivo, con aviso si tarda más de 10 minutos; con la IA apagada la generación lo dice al momento y, si no sale, ofrece escribir o importar tarjetas; «Borrar materia» queda como un enlace. Sin migraciones.
 - Verificado: lint, tipos, 640 tests, build, los 15 recorridos y `./abm check`; capturas a 390 y 1280 px con base local y Gemini falso.
 - No verificado: teléfono físico, lector de pantalla, Gemini real, cuota agotada vista en pantalla.
+
+## 2026-12-29 · Subir apuntes en cualquier formato (OCR-2912)
+
+- Antes: las fotos y los escaneos nunca se leían; en Word y PowerPoint se perdían ecuaciones, orden de diapositivas y notas; un TXT que no fuera UTF-8 se rechazaba; solo se podía subir un archivo a la vez.
+- Producido: lector local de imágenes y lectura con IA a pedido (`web/lib/ocr/`), varias fotos en un solo documento, HEIC, texto pegado, varios archivos a la vez y mensajes que dicen qué hacer. Migración `20261229190000_lectura_de_imagenes.sql` (+ reversión y tests). Diseño en `design_docs/ingesta.md`.
+- Dependencias nuevas: `tesseract.js`, `@tesseract.js-data/spa`, `libheif-js` (LGPL, servida sin modificar); `@napi-rs/canvas` pasa a directa.
+- Verificado: lint, tipos, tests, build, tests SQL con reversión y reaplicación, recorridos de `npm run e2e` (3 nuevos), axe a 390 y 1280 px, y el lector con solo los archivos que se publicarían en la nube (así se encontró que faltaba uno).
+- Corregido de paso: el recorrido del mazo enorme fallaba a veces por no esperar a que se guardara la última respuesta.
+- No verificado: Gemini real con letra a mano, teléfono físico, Safari, la app publicada.
+- La migración debe aplicarse antes de usar este código: sin ella no se termina de procesar material nuevo ni se ve bien el estado de los cursos.

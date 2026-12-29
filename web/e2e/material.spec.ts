@@ -19,7 +19,7 @@ test("subir un PDF, generar, subrayar, preguntar al tutor y borrar el archivo", 
   const base = `/estudio/${page.url().match(/[0-9a-f-]{36}/)![0]}`;
 
   await page.goto(`${base}/material`);
-  await main(page).locator("input[type=file]").setInputFiles({ name: "Apuntes.pdf", mimeType: "application/pdf", buffer: await pdf(browser) });
+  await main(page).locator("#file").setInputFiles({ name: "Apuntes.pdf", mimeType: "application/pdf", buffer: await pdf(browser) });
   await main(page).getByRole("button", { name: "Subir material" }).click();
   await expect(main(page).getByText("Listo", { exact: true })).toBeVisible({ timeout: 30_000 });
 

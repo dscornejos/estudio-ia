@@ -35,24 +35,30 @@ export function dropHiddenRuns(xml: string): string {
 
 /**
  * Recorre los tokens relevantes de un documento: `<prefix:p ...>` (párrafo), `<prefix:t>texto</prefix:t>`,
- * `<w:tab/>`, `<w:br .../>` y `<w:lastRenderedPageBreak/>`.
+ * `<w:tab/>`, `<w:br .../>`, `<w:lastRenderedPageBreak/>` y las filas y celdas de una tabla.
  */
 export type Token =
   | { kind: "pEnd" }
   | { kind: "text"; text: string }
   | { kind: "tab" }
-  | { kind: "pageBreak" };
+  | { kind: "pageBreak" }
+  | { kind: "cellStart" }
+  | { kind: "cellEnd" }
+  | { kind: "rowEnd" };
 
 export function tokenize(xml: string, ns: "w" | "a"): Token[] {
   const out: Token[] = [];
   const re = new RegExp(
-    `<${ns}:t(?:\\s[^>]*)?>([^<]*)</${ns}:t>|</${ns}:p>|<${ns}:tab\\s*/>|<${ns}:br(\\s[^>]*)?/>|<${ns}:lastRenderedPageBreak\\s*/>`,
+    `<${ns}:t(?:\\s[^>]*)?>([^<]*)</${ns}:t>|</${ns}:p>|<${ns}:tab\\s*/>|<${ns}:br(\\s[^>]*)?/>|<${ns}:lastRenderedPageBreak\\s*/>|<${ns}:tc[\\s>]|</${ns}:t[cr]>`,
     "g",
   );
   let m: RegExpExecArray | null;
   while ((m = re.exec(xml))) {
     const t = m[0];
     if (t.startsWith(`</${ns}:p>`)) out.push({ kind: "pEnd" });
+    else if (t.startsWith(`<${ns}:tc`)) out.push({ kind: "cellStart" });
+    else if (t.startsWith(`</${ns}:tc`)) out.push({ kind: "cellEnd" });
+    else if (t.startsWith(`</${ns}:tr`)) out.push({ kind: "rowEnd" });
     else if (t.startsWith(`<${ns}:tab`)) out.push({ kind: "tab" });
     else if (t.startsWith(`<${ns}:lastRendered`)) out.push({ kind: "pageBreak" });
     else if (t.startsWith(`<${ns}:br`)) {
@@ -61,4 +67,33 @@ export function tokenize(xml: string, ns: "w" | "a"): Token[] {
     } else out.push({ kind: "text", text: decodeEntities(m[1] ?? "") });
   }
   return out;
+}
+
+/**
+ * Texto corrido por página. Cada fila de una tabla queda en una línea con sus celdas separadas por «|»: en
+ * líneas sueltas se pierde qué dosis es de qué fármaco.
+ */
+export function pagesText(tokens: Token[]): string[] {
+  const pages: string[] = [];
+  /** El primero es la página; encima, una celda abierta por nivel de tabla. */
+  const open: { text: string; row: string[] }[] = [{ text: "", row: [] }];
+  for (const t of tokens) {
+    const top = open[open.length - 1];
+    if (t.kind === "text") top.text += t.text;
+    else if (t.kind === "tab") top.text += "\t";
+    else if (t.kind === "pEnd") top.text += "\n";
+    else if (t.kind === "cellStart") open.push({ text: "", row: [] });
+    else if (t.kind === "cellEnd") {
+      if (open.length > 1) open.pop();
+      open[open.length - 1].row.push(top.text.replace(/\s+/g, " ").trim());
+    } else if (t.kind === "rowEnd") {
+      if (top.row.some(Boolean)) top.text += `${top.row.join(" | ")}\n`;
+      top.row = [];
+    } else {
+      pages.push(open[0].text);
+      open[0].text = "";
+    }
+  }
+  pages.push(open.map((o) => o.text).join("\n"));
+  return pages;
 }

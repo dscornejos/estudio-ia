@@ -1,7 +1,7 @@
 ---
 type: Design Doc
 title: Ingesta de material — Estudio IA
-description: Flujo de subida en tres pasos, pipeline del worker, límites, búsqueda y plan de OCR para escaneos e imágenes.
+description: Flujo de subida en tres pasos, pipeline del worker, límites, búsqueda y lectura de escaneos y fotos.
 tags: [diseño, ingesta, ocr, almacenamiento]
 status: draft
 generated: { by: claude-code/opus-5.5, at: 2026-12-14T04:00:00Z }
@@ -12,9 +12,6 @@ sources:
   - id: supabase-upload-faq
     resource: https://supabase.com/docs/guides/storage/uploads/faq
     title: Supabase Storage — Upload FAQ
-  - id: claude-pdf-support
-    resource: https://platform.claude.com/docs/en/build-with-claude/pdf-support
-    title: Claude Platform Docs — PDF support
 stale_after: 2027-03-14T00:00:00Z
 ---
 
@@ -37,7 +34,7 @@ Un archivo grande (hoy hasta 50 MB; 100 MB en Pro) no cabe en el cuerpo de una f
 1. Descarga de staging y comprueba el tamaño real: más del límite → `too_large`; más que lo declarado → `size_mismatch` (evita saltarse la cuota).
 2. SHA-256 y duplicados solo dentro de la misma cuenta (REQ-015) → `duplicate`.
 3. Antimalware (REQ-014): EICAR siempre; ClamAV por INSTREAM con `CLAMAV_HOST`. Positivo → `cuarentena`, se borra a los 7 días. Con `CLAMAV_REQUIRED=true` y antivirus caído, se reintenta sin procesar. clamd necesita `StreamMaxLength` igual o mayor que el límite por archivo. En la nube, `ANTIVIRUS=vercel-sandbox` ([antivirus.md](antivirus.md)).
-4. Extracción en un proceso hijo (REQ-018): tipo por contenido, no por extensión (REQ-010); heap limitado, tiempo con `SIGKILL`, tope de páginas, tope de descompresión y de entradas en DOCX/PPTX, XML con DTD o entidades rechazado, entorno sin secretos. Errores estables: `unsupported_type`, `encrypted`, `too_many_pages`, `decompression_limit`, `corrupt`, `timeout`, `out_of_memory`, `no_text`. Después, topes de texto: `too_much_text` (archivo) y `text_quota` (cuenta).
+4. Extracción en un proceso hijo (REQ-018): tipo por contenido, no por extensión (REQ-010); heap limitado, tiempo con `SIGKILL`, tope de páginas, tope de descompresión y de entradas en DOCX/PPTX, ecuaciones de Office a LaTeX, tablas por filas, notas de las diapositivas, XML con DTD o entidades rechazado, entorno sin secretos. Errores estables: `unsupported_type`, `old_office`, `encrypted`, `too_many_pages`, `decompression_limit`, `corrupt`, `timeout`, `out_of_memory`, `no_text`. Después, topes de texto: `too_much_text` (archivo) y `text_quota` (cuenta).
 5. Texto por página en `upload_texts` (PDF: página; PPTX: diapositiva; DOCX: salto de página; TXT/MD: tramos de unos 3000 caracteres) y trozos de unos 3600 caracteres con 400 de solape en `chunks`, cada uno con `page_start` y `page_end` para citar.
 6. Promoción del objeto al bucket `material` y estado `listo`. Si la persona borró el archivo mientras tanto, se borra el objeto.
 
@@ -47,23 +44,27 @@ Fallos transitorios: reintento con espera de 1, 2, 4 y 8 min; al quinto, `retry_
 
 `chunks.fts` es `to_tsvector('spanish', content)` con índice GIN; `search_chunks(course, query)` usa `websearch_to_tsquery` y devuelve trozo, archivo, páginas y un fragmento resaltado. Normaliza plurales y tildes del español; no une singular y plural en todos los casos (por ejemplo "cavidad" no encuentra "cavidades"). La búsqueda semántica llega con la columna `embedding` cuando se elija proveedor (P-014).
 
-## Plan de OCR (escaneos, apuntes a mano, fotos)
+## Lectura de fotos y escaneos
 
-Hoy una página sin capa de texto (menos de 20 caracteres) o una imagen PNG/JPG se marca `needsOcr`, no genera texto ni trozos y suma en `uploads.ocr_pages`; la interfaz avisa cuántas páginas quedan pendientes. Si todo el archivo es así, queda `listo` con `ocr_pages = pages`.
+Código: `web/lib/ocr/`. Migración `20261229190000_lectura_de_imagenes.sql`. Decide P-017.
 
-Siguiente paso, cuando la pasarela LLM (FU-04) esté fusionada:
+La ingesta marca `needsOcr` en una página con menos de 20 caracteres, con poco texto sobre una imagen que la cubre (el sello de una app de escaneo) o cuyo texto se copia como basura. Esas páginas quedan en `uploads.ocr_todo`; al pasar el archivo a `listo`, un trigger encola un trabajo `ocr`.
 
-1. Nuevo `jobs.kind = 'ocr'` encolado al terminar la ingesta si `ocr_pages > 0`.
-2. El worker envía solo las páginas sin texto al modelo con visión a través de la pasarela (sin retención, REQ-035), en lotes por debajo de los límites de PDF de Claude: 128 MB por petición y 600 páginas (100 si el contexto es menor de 1M tokens)[^pdf]. Las páginas se mandan como PDF recortado o imagen; el prompt pide transcripción literal en Markdown, con fórmulas en LaTeX, y trata el contenido como dato (REQ-036).
-3. Guarda el resultado en `upload_texts` con `source = 'ocr'`, rehace los trozos del archivo, registra tokens en `llm_usage` y aplica el tope de gasto (429 si se supera).
-4. Riesgo RK-03: apuntes a mano y fórmulas deben probarse con material real de Diego antes de activar el OCR por defecto; si el costo por página es alto, OCR a pedido por archivo.
+1. **Lector local, siempre y sin gastar IA.** Tesseract con el modelo de español, en un proceso aislado. Corrige el giro, separa columnas y aguanta sombras. Solo guarda páginas de cuyo texto se puede fiar; las demás siguen en `ocr_todo`.
+2. **IA, solo si la persona la pide.** El botón «Leer con IA» (`POST /api/uploads/{id}/ocr`) manda esas páginas al modelo con visión, 8 por llamada. Lo que no se entiende se marca `[ilegible]`: de ese texto salen tarjetas. Sin cuota, el trabajo se pausa y sigue cuando se renueva.
+3. **Por tramos.** `save_ocr` guarda cada 8 páginas y el trabajo vuelve a la cola a los 45 s, así un libro escaneado no retiene a los demás.
 
-Alternativa sin LLM, si el costo pesa: Tesseract en el mismo proceso aislado (bueno con impreso, flojo con manuscrito y fórmulas). Queda como pendiente para decidir con números reales.
+Un archivo está `listo` antes de leerse: para estudiar cuenta cuando `text_chars > 0` (`course_counts`, `materialStatuses`).
+
+En el navegador, las fotos se pasan a JPEG y se juntan en un PDF, una página por foto. HEIC usa libheif sin WebAssembly (la CSP lo prohíbe) cuando el navegador no lo abre.
+
+En la nube los archivos del lector se incluyen a mano en `next.config.ts` (`outputFileTracingIncludes`): si cambia la versión de `tesseract.js`, hay que comprobar que `dist/ocr-child.mjs` lea una página usando solo los archivos de `.next/server/app/api/jobs/run/route.js.nft.json`.
+
+Medido con archivos hechos para la prueba: 1 a 5 s por página impresa. Sin verificar: letra a mano real con el modelo.
 
 ## Límite del plan de almacenamiento
 
 En el plan gratuito de Supabase el tamaño máximo por archivo no puede pasar de 50 MB; en Pro llega a 500 GB[^limits]. Diego decidió (2026-12-14) usar **50 MB por archivo mientras el proyecto esté en el plan gratuito**; los 100 MB de REQ-011 vuelven al pasar a Pro. El valor está en la migración (buckets, `uploads.bytes`, `create_upload`) y en `MAX_UPLOAD_BYTES` / `MAX_BYTES` de `web/lib` y `web/components/material`.
 
 [^faq]: Supabase, "Upload FAQ", tabla de caducidad: URL firmadas de subida, 2 horas. Consultado 2026-12-14.
-[^pdf]: Claude Platform Docs, "PDF support", tabla de requisitos. Consultado 2026-12-14.
 [^limits]: Supabase, "File limits": "For Free projects, the limit can't exceed 50 MB"; Pro hasta 500 GB. Consultado 2026-12-14.

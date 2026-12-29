@@ -8,6 +8,7 @@ import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
 import { RefreshWhile } from "@/components/study/refresh-while";
+import { materialStatuses } from "@/lib/study/material-status";
 import { stageOf } from "@/lib/study/course-stage";
 import { bucketOf } from "@/lib/study/learner/profile";
 import { examAside, examToday } from "@/lib/study/exam/activity";
@@ -87,9 +88,9 @@ async function Courses() {
   // Los conteos solo ven archivos listos: a un curso sin ninguno hay que preguntarle si ya subió algo.
   const bare = list?.filter((c) => c.materials === 0 && c.cards === 0) ?? [];
   if (bare.length > 0) {
-    const { data } = await sb.from("uploads").select("course_id, status").in("course_id", bare.map((c) => c.id));
+    const data = await materialStatuses(sb, bare.map((c) => c.id));
     for (const c of bare) {
-      const stage = stageOf((data ?? []).filter((u) => u.course_id === c.id).map((u) => u.status as string), 0);
+      const stage = stageOf((data ?? []).filter((u) => u.course_id === c.id).map((u) => u.status), 0);
       if (stage === "leyendo" || stage === "fallido") c.upload = stage;
     }
   }

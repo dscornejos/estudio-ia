@@ -53,6 +53,15 @@ describe("GeminiLlm", () => {
     });
   });
 
+  it("las imágenes van delante del texto, en orden", async () => {
+    const { client, generateContent } = fakeClient(ok("{}"));
+    await new GeminiLlm({ client, roles, sleep: noWait }).completeJson({ ...req, images: [{ mime: "image/jpeg", base64: "AA" }, { mime: "image/jpeg", base64: "BB" }] });
+    const sent = JSON.stringify((generateContent.mock.calls[0] as unknown as [{ contents: unknown }])[0].contents);
+    expect(sent.indexOf('"AA"')).toBeGreaterThan(0);
+    expect(sent.indexOf('"BB"')).toBeGreaterThan(sent.indexOf('"AA"'));
+    expect(sent.indexOf('"usr"')).toBeGreaterThan(sent.indexOf('"BB"'));
+  });
+
   it("no envía thinkingLevel a los modelos 2.x", async () => {
     const { client, generateContent } = fakeClient(ok("{}"));
     await new GeminiLlm({ client, roles: { generation: "gemini-2.5-flash", planning: "gemini-2.5-flash" }, sleep: noWait }).completeJson(req);

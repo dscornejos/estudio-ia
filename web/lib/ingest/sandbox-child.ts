@@ -4,14 +4,14 @@
  */
 import { readFile } from "node:fs/promises";
 import { extract } from "./extract/index";
-import { sniffMime } from "./sniff";
+import { sniffMime, whyUnsupported } from "./sniff";
 import type { ExtractLimits, ExtractResult } from "./types";
 
 async function run(filePath: string, fileName: string | undefined, limits: ExtractLimits): Promise<ExtractResult> {
   try {
     const bytes = new Uint8Array(await readFile(filePath));
     const mime = sniffMime(bytes, fileName);
-    if (!mime) return { ok: false, errorCode: "unsupported_type" };
+    if (!mime) return { ok: false, errorCode: whyUnsupported(bytes) };
     return await extract(bytes, mime, limits);
   } catch {
     return { ok: false, errorCode: "corrupt" };

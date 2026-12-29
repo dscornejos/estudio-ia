@@ -349,12 +349,12 @@ export function Reader({
       ) : text === null ? (
         <ListSkeleton label="Cargando el texto…" />
       ) : original ? (
-        empty && <p className={muted}>Esta página no tiene texto reconocido, así que ves la original y no se puede subrayar.</p>
+        empty && <p className={muted}>Todavía no hay texto de esta página, así que ves la original y no se puede subrayar. En Material verás si falta leerla.</p>
       ) : empty ? (
         <p className={`${card} p-8 text-center ${muted}`}>Esta página no tiene texto.</p>
       ) : (
         <article aria-label={`Texto de la página ${page}`} className={`${card} px-5 py-6 sm:px-9 sm:py-9`}>
-          {data?.source === "ocr" && <p className="mb-4 text-sm text-amber-800 dark:text-amber-300">Este texto se reconoció desde una imagen y puede tener errores.</p>}
+          {data?.source === "ocr" && <p className="mb-4 text-sm text-amber-800 dark:text-amber-300">Este texto se leyó de una imagen y puede tener errores.{isPdf && " Compáralo en Original."}</p>}
           <PageText
             ref={textRef}
             text={text}

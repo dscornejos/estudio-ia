@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T18:54:47Z }
+generated: { by: process:abm-tokens, at: 2026-12-29T19:22:20Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,609,136 tokens (entrada 1,956,852 · salida 652,284) en 25 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 25 eventos.
+- **Total:** 2,677,568 tokens (entrada 2,008,176 · salida 669,392) en 26 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 26 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 25 | 1,956,852 | 652,284 | n/d |
+| build | 26 | 2,008,176 | 669,392 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -40,6 +40,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T18:54:47Z }
 | FU-04 | 2 | 69,957 | 23,319 | n/d |
 | DU-07 | 1 | 63,393 | 21,131 | n/d |
 | MAT-2912 | 1 | 60,894 | 20,298 | n/d |
+| OCR-2912 | 1 | 51,324 | 17,108 | n/d |
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
 | E2E-2912 | 1 | 32,832 | 10,944 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
@@ -52,13 +53,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T18:54:47Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 25 | 1,956,852 | 652,284 | n/d |
+| — | 26 | 2,008,176 | 669,392 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,609,136 | 3000000 | 6000000 | ok |
+| total | 2,677,568 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -82,3 +83,4 @@ generated: { by: process:abm-tokens, at: 2026-12-29T18:54:47Z }
 | unit:E2E-2912 | 43,776 | 200000 | 800000 | ok |
 | unit:SEG-3 | 15,548 | 200000 | 800000 | ok |
 | unit:MAT-2912 | 81,192 | 200000 | 800000 | ok |
+| unit:OCR-2912 | 68,432 | 200000 | 800000 | ok |

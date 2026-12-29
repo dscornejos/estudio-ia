@@ -43,6 +43,7 @@ export async function drainJobs(): Promise<void> {
           extract: (file, limits, o) =>
             extractInSandbox(file, limits, { ...o, childPath: join(process.cwd(), "dist", "sandbox-child.mjs"), useTsx: false }),
         },
+        ocrChild: join(process.cwd(), "dist", "ocr-child.mjs"),
         slice: { startBefore: t0 + RUN_MS.startBefore, stopAt: t0 + RUN_MS.stopAt },
       }).finally(() => clearInterval(beat));
       if (result === "tramo") break;

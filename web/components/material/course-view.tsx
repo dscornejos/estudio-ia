@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/form";
 import { Icon } from "@/components/icons";
-import { api, errorMessage, formatBytes, isActive, KIND_LABELS, STATUS_LABELS, type Course, type Upload } from "@/components/material/api";
+import { api, errorMessage, formatBytes, isActive, KIND_LABELS, readingStatus, STATUS_LABELS, type Course, type Upload } from "@/components/material/api";
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { SectionTitle } from "@/components/study/section-title";
 import { SearchPanel } from "@/components/material/search-panel";
@@ -21,6 +21,9 @@ const STATUS_TONE: Partial<Record<Upload["status"], string>> = {
 
 /** Pasado este tiempo se dice que va lento, para que nadie suba lo mismo otra vez. */
 const SLOW_MS = 10 * 60_000;
+
+/** El modelo lee varias páginas por llamada (PAGES_PER_CALL en lib/ocr/vision.ts). */
+const aiCalls = (pages: number) => (pages <= 8 ? "1 llamada" : `unas ${Math.ceil(pages / 8)} llamadas`);
 
 type Storage = { used_bytes: number; quota_bytes: number };
 
@@ -38,6 +41,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [delError, setDelError] = useState<string | null>(null);
   /** Formulario abierto cuando ya hay archivos. */
   const [adding, setAdding] = useState(false);
+  /** Archivo para el que se está pidiendo la lectura con IA. */
+  const [asking, setAsking] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   /** Archivos que llevan demasiado esperando: se calcula al consultar, no al pintar. */
   const [slow, setSlow] = useState<string[]>([]);
@@ -68,7 +73,8 @@ export function CourseView({ courseId }: { courseId: string }) {
     };
   }, [courseId, loadUploads]);
 
-  const polling = uploads?.some((u) => isActive(u.status)) ?? false;
+  const processing = uploads?.some((u) => isActive(u.status)) ?? false;
+  const polling = processing || (uploads?.some((u) => u.ocr?.active && !u.ocr.resume_at) ?? false);
   useEffect(() => {
     if (!polling) return;
     timer.current = setTimeout(() => void loadUploads(), 3000);
@@ -78,7 +84,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   }, [polling, uploads, loadUploads]);
 
   const any = (uploads?.length ?? 0) > 0;
-  const ready = uploads?.some((u) => u.status === "listo") ?? false;
+  // Una foto o un escaneo está listo antes de leerse: sirve para estudiar cuando ya tiene texto.
+  const ready = uploads?.some((u) => u.status === "listo" && u.text_chars > 0) ?? false;
   // Al quedar listo el primer archivo, el menú del curso deja de pedir material.
   const hadReady = useRef<boolean | null>(null);
   useEffect(() => {
@@ -94,6 +101,20 @@ export function CourseView({ courseId }: { courseId: string }) {
       window.open(r.url, "_blank", "noopener,noreferrer");
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "No pudimos preparar la descarga.");
+    }
+  }
+
+  /** Lee con IA las páginas que el lector local no entendió. */
+  async function readWithAi(u: Upload) {
+    setActionError(null);
+    setAsking(u.id);
+    try {
+      await api(`/api/uploads/${u.id}/ocr`, { method: "POST" });
+      await loadUploads();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "No pudimos pedir la lectura.");
+    } finally {
+      setAsking(null);
     }
   }
 
@@ -150,12 +171,12 @@ export function CourseView({ courseId }: { courseId: string }) {
             )}
             <div id="subir" hidden={any && !adding}>
               {/* Si salió bien, se cierra para que se vea el archivo; si no, queda abierto con el motivo. */}
-              <UploadForm courseId={courseId} onUploaded={(name) => { setAdding(!name); setSent(name ?? null); void loadUploads(); }} />
+              <UploadForm courseId={courseId} onUploaded={(done) => { setAdding(!done); setSent(done ?? null); void loadUploads(); }} />
             </div>
           </div>
         )}
-        <div role="status" className="empty:hidden">{sent && <Notice ok>«{sent}» se subió.</Notice>}</div>
-        {polling && (
+        <div role="status" className="empty:hidden">{sent && <Notice ok>{sent}</Notice>}</div>
+        {processing && (
           <p className="max-w-prose">
             Estamos leyendo tu material. Suele tardar unos minutos y puedes salir de esta página.
             {course && !course.exam_date && <>{" "}Mientras tanto, <Link href={`/estudio/${courseId}/plan`} className={linkBtn}>pon la fecha de tu examen</Link>.</>}
@@ -171,7 +192,9 @@ export function CourseView({ courseId }: { courseId: string }) {
           <ListSkeleton label="Cargando archivos…" />
         ) : uploads.length === 0 ? null : (
           <ul className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700`}>
-            {uploads.map((u) => (
+            {uploads.map((u) => {
+              const reading = readingStatus(u);
+              return (
               <li key={u.id} className="flex flex-col gap-1.5 p-4 sm:px-5">
                 <p className="font-serif text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{u.status === "listo" ? <a href={`/estudio/${courseId}/archivos/${u.id}`} className="rounded-sm hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-500">{u.file_name}</a> : u.file_name}</p>
                 <p className={`text-[0.95rem] ${muted}`}>
@@ -180,12 +203,16 @@ export function CourseView({ courseId }: { courseId: string }) {
                 <p role="status" aria-live="polite" className={`text-[0.95rem] ${u.status === "listo" && !u.ocr_pages ? "sr-only" : ""}`}>
                   <span className={`font-semibold ${STATUS_TONE[u.status] ?? ""}`}>{STATUS_LABELS[u.status]}</span>
                   {(u.status === "error" || u.status === "cuarentena" || u.status === "bloqueado") && `: ${errorMessage(u.error_code)}`}
-                  {u.status === "listo" && (u.ocr_pages ?? 0) > 0 && (
-                    <span className="block text-amber-800 dark:text-amber-300">
-                      {u.ocr_pages} páginas sin texto (escaneadas) quedan pendientes de reconocimiento de texto
-                    </span>
-                  )}
+                  {reading && <span className={`block ${reading.busy ? "" : "text-amber-800 dark:text-amber-300"}`}>{reading.text}</span>}
                 </p>
+                {reading?.askAi && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
+                    <button type="button" disabled={asking !== null} onClick={() => void readWithAi(u)} className={btnSecondary}>
+                      {asking === u.id ? "Pidiendo…" : "Leer con IA"}<span className="sr-only"> {u.file_name}</span>
+                    </button>
+                    <span className={`text-[0.95rem] ${muted}`}>Gasta {aiCalls(u.ocr_pages ?? 0)} de tu cuota de IA.</span>
+                  </div>
+                )}
                 {slow.includes(u.id) && <p className="text-[0.95rem] text-amber-800 dark:text-amber-300">Está tardando más de lo normal. No hace falta subirlo otra vez: queda guardado.</p>}
                 <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
                   {u.status === "listo" && (
@@ -203,7 +230,8 @@ export function CourseView({ courseId }: { courseId: string }) {
                   </button>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {ready && (

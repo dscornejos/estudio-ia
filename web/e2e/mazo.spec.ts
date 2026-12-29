@@ -1,4 +1,4 @@
-import { expect, main, newCourse, review, test } from "./support";
+import { db, expect, main, newCourse, review, test } from "./support";
 
 test("un mazo enorme entra al ritmo de la meta y todas las pantallas dicen lo mismo", async ({ page, ana }) => {
   await newCourse(ana); // otro curso, con 9 tarjetas: la meta es de la cuenta
@@ -28,11 +28,15 @@ test("un mazo enorme entra al ritmo de la meta y todas las pantallas dicen lo mi
     await expect(main(page).getByText(`1/${n || 30}`)).toBeVisible();
     await expect(main(page).getByText("Ya terminaste lo de hoy.")).toHaveCount(n > 0 ? 0 : 1);
   };
+  // Irse justo después de calificar deja la última respuesta en camino: se espera a que llegue.
+  const saved = (n: number) => expect.poll(async () => (await db.from("reviews").select("id", { count: "exact", head: true }).eq("owner_id", ana.id)).count).toBe(n);
   await says(30, 1120);
   await review(page, 12);
   await expect(main(page).getByText("13/30")).toBeVisible();
+  await saved(12);
   await says(18, 1120);
   await review(page, 18);
   await expect(main(page).getByText("¡Repaso de hoy terminado!")).toBeVisible();
+  await saved(30);
   await says(0, 1120);
 });

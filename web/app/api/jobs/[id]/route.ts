@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** Dónde leer el resultado de un trabajo terminado. */
 function resultRef(d: { kind: string; upload_id: string | null; course_id: string | null; result_ref: string | null; params: unknown }): string | null {
-  if (d.kind === "ingest") return d.upload_id ? `/api/uploads/${d.upload_id}` : null;
+  if (d.kind === "ingest" || d.kind === "ocr") return d.upload_id ? `/api/uploads/${d.upload_id}` : null;
   if (!d.course_id) return null;
   if (d.kind === "plan") return `/api/courses/${d.course_id}/plan`;
   if (d.kind === "sheet") return `/api/courses/${d.course_id}/sheets?topic_id=${(d.params as { focus_topic_id?: string } | null)?.focus_topic_id ?? ""}`;

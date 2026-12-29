@@ -12,3 +12,8 @@ for (const f of readdirSync(join(from, "wasm"))) {
   if (f.endsWith("_nowasm_fallback.js") || f.startsWith("LICENSE")) cpSync(join(from, "wasm", f), join(to, "wasm", f));
 }
 cpSync(join(from, "standard_fonts"), join(to, "standard_fonts"), { recursive: true });
+
+// Fotos HEIC de iPhone en navegadores que no las abren: libheif sin WebAssembly (LGPL, se sirve sin modificar).
+const heif = join(web, "node_modules", "libheif-js", "libheif");
+mkdirSync(join(web, "public", "heif"), { recursive: true });
+for (const f of ["libheif.js", "LICENSE"]) cpSync(join(heif, f), join(web, "public", "heif", f));
