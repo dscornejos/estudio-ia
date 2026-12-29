@@ -206,6 +206,23 @@ describe("weekPlan", () => {
   });
 });
 
+describe("material por tema", () => {
+  const p = profile(many(12, () => ({ cause: "confundi", score: 0, topic_id: "t1" })), [st("t1", 0.3)]);
+  const none = { cards: 0, questions: 0, stepped: 0, cases: 0, gaps: 0, topics: 0 };
+  it("sin material en el tema flojo no manda a una técnica vacía", () => {
+    const recs = recommendTechniques({ profile: p, domain: "medicina_salud", counts, byTopic: new Map([["t1", none]]), limit: 9 });
+    expect(recs.length).toBeGreaterThan(0);
+    expect(recs.every((r) => r.topicId === null)).toBe(true);
+    expect(recs.filter((r) => !["sesion-mixta", "repaso-expres"].includes(r.techniqueId)).every((r) => !r.why.includes("«t1»"))).toBe(true);
+    expect(recommendTechniques({ profile: p, domain: "medicina_salud", counts, byTopic: new Map([["t1", counts]]) }).some((r) => r.topicId === "t1")).toBe(true);
+  });
+  it("la semana deja ejercicios si la técnica no tiene con qué en ese tema", () => {
+    const rec = { techniqueId: "caso-por-etapas" as const, topicId: "t1", topicName: "t1", why: "" };
+    const [d] = weekPlan({ topics: p.topics, upcoming: [], recommendations: [rec], examDays: null, byTopic: new Map([["t1", none]]) });
+    expect(d).toMatchObject({ topic: { id: "t1" }, technique: null });
+  });
+});
+
 describe("personalizeToday", () => {
   const action: TodayAction = { courseId: "c", title: "Repasa 5 tarjetas de Uno", why: "general", href: "/x", cta: "Empezar repaso" };
   const p = profile([], [st("t1", 0.4)], [{ topic_id: "t1", reviews: 12, recalled: 5, factor: 0.6 }]);

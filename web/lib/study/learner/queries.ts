@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ITEM_COLUMNS, itemJson, type ItemDb } from "@/lib/generation/items";
 import { log } from "@/lib/log";
+import { countMaterial, type TechniqueItem } from "../technique-material";
 import type { TechniqueCounts } from "../techniques";
 import { buildProfile, type Bucket, type LearnerEvent, type MemoryRow, type Profile, type StrengthRow } from "./profile";
 import { recommendTechniques, techniqueGains, type Recommendation, type TechniqueSession } from "./recommend";
@@ -70,39 +72,37 @@ export async function courseProfile(sb: SupabaseClient, courseId: string): Promi
   return { profile, settings, events };
 }
 
-/** Lo ya generado en el curso que sirve para las técnicas. null si falla. */
-async function techniqueCounts(sb: SupabaseClient, courseId: string): Promise<TechniqueCounts | null> {
-  const head = { count: "exact", head: true } as const;
-  const items = () => sb.from("study_items").select("id", head).eq("course_id", courseId).eq("blocked", false);
-  const practice = () => items().eq("in_mock", false).neq("type", "flashcard");
-  const [cards, questions, stepped, cases, gaps, topics] = await Promise.all([
-    items().eq("type", "flashcard"),
-    practice(),
-    practice().not("body->solution_steps->1", "is", null),
-    practice().eq("format", "caso_clinico"),
-    items().eq("type", "flashcard").not("source_quote", "is", null),
-    sb.from("topics").select("id", head).eq("course_id", courseId),
-  ]);
-  const all = [cards, questions, stepped, cases, gaps, topics];
-  if (all.some((r) => r.error)) return null;
-  const [c, q, s, k, g, t] = all.map((r) => r.count ?? 0);
-  return { cards: c, questions: q, stepped: s, cases: k, gaps: g, topics: t };
+export type CourseMaterial = { all: TechniqueCounts; byTopic: Map<string, TechniqueCounts> };
+const MATERIAL_ITEMS = 300;
+
+/**
+ * Lo ya generado en el curso que sirve para las técnicas, en total y por tema, contado igual que en la
+ * página de cada técnica: así no se recomienda una que luego sale vacía. null si falla.
+ */
+export async function courseMaterial(sb: SupabaseClient, courseId: string): Promise<CourseMaterial | null> {
+  const items = () => sb.from("study_items").select(ITEM_COLUMNS).eq("course_id", courseId).eq("blocked", false).eq("in_mock", false).order("created_at", { ascending: false }).order("id").limit(MATERIAL_ITEMS);
+  const res = await Promise.all([items().eq("type", "flashcard"), items().neq("type", "flashcard")]);
+  if (res.some((r) => r.error)) return null;
+  const all = res.flatMap((r) => (r.data ?? []) as unknown as ItemDb[]).map((r) => ({ ...itemJson(r, new Map()), topic: null, schedule: null, answered: false, error_due: false }) as TechniqueItem);
+  const topics = [...new Set(all.map((i) => i.topic_id).filter((t): t is string => !!t))];
+  return { all: countMaterial(all), byTopic: new Map(topics.map((t) => [t, countMaterial(all.filter((i) => i.topic_id === t))])) };
 }
 
 /** Recomendaciones a partir de un perfil ya cargado. [] si lo apagó o faltan datos. */
-export async function recommendationsFor(sb: SupabaseClient, courseId: string, p: CourseProfile): Promise<Recommendation[]> {
+export async function recommendationsFor(sb: SupabaseClient, courseId: string, p: CourseProfile, material?: CourseMaterial | null): Promise<Recommendation[]> {
   if (!p.settings.adapt_practice) return [];
-  const [counts, plan, course, sessions] = await Promise.all([
-    techniqueCounts(sb, courseId),
+  const [found, plan, course, sessions] = await Promise.all([
+    material === undefined ? courseMaterial(sb, courseId) : material,
     sb.from("study_plans").select("domain").eq("course_id", courseId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     sb.from("courses").select("subject_area").eq("id", courseId).maybeSingle(),
     sb.from("technique_sessions").select("technique, topic_id, created_at").order("created_at", { ascending: false }).limit(300),
   ]);
-  if (!counts) return [];
+  if (!found) return [];
   return recommendTechniques({
     profile: p.profile,
     domain: plan.data?.domain ?? course.data?.subject_area,
-    counts,
+    counts: found.all,
+    byTopic: found.byTopic,
     gains: techniqueGains((sessions.data ?? []) as TechniqueSession[], p.events),
   });
 }

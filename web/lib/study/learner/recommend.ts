@@ -63,10 +63,19 @@ function needs(p: Profile, weak: TopicView | null): Partial<Record<Trains, Need>
   return out;
 }
 
+/** Si la técnica tiene con qué trabajar en ese tema. Sin el dato por tema, se da por bueno. */
+function hasMaterial(id: TechniqueId, topicId: string, byTopic: Map<string, TechniqueCounts> | undefined): boolean {
+  if (!byTopic) return true;
+  const c = byTopic.get(topicId);
+  return !!c && isAvailable(TECHNIQUES[id], c);
+}
+
 export function recommendTechniques(input: {
   profile: Profile;
   domain: string | null | undefined;
   counts: TechniqueCounts;
+  /** Material de cada tema: sin lo necesario en el tema flojo, la técnica se propone para toda la materia. */
+  byTopic?: Map<string, TechniqueCounts>;
   gains?: Map<string, number>;
   limit?: number;
 }): Recommendation[] {
@@ -83,14 +92,17 @@ export function recommendTechniques(input: {
   return Object.values(TECHNIQUES)
     .filter((t) => t.fit[d] > 0 && isAvailable(t, counts))
     .flatMap((t) => {
-      const hits = t.trains.map((k) => need[k]).filter((n): n is Need => !!n).sort((a, b) => b.weight - a.weight);
+      const mixed = t.id === "sesion-mixta" || t.id === "repaso-expres";
+      const topic = !mixed && weak && hasMaterial(t.id, weak.id, input.byTopic) ? weak : null;
+      const elsewhere = !mixed && weak !== null && topic === null;
+      // Si no se puede hacer en el tema flojo, tampoco se justifica con él.
+      const hits = t.trains.map((k) => need[k]).filter((n): n is Need => !!n && !(elsewhere && n.why.includes(`«${weak.name}»`))).sort((a, b) => b.weight - a.weight);
       if (hits.length === 0) return [];
       const gain = gains.get(t.id);
       const worked = gain !== undefined ? Math.max(-0.3, Math.min(0.3, gain - avgGain)) : 0;
       // El encaje con la materia pesa, pero la necesidad manda; gastar IA o pasarse de su aguante resta.
-      const score = hits.reduce((n, h) => n + h.weight, 0) + t.fit[d] * 0.4 + worked * 4 - (t.usesAi ? 0.5 : 0) - (maxMinutes !== null && t.minutes > maxMinutes ? 1 : 0);
-      const mixed = t.id === "sesion-mixta" || t.id === "repaso-expres";
-      return [{ score, rec: { techniqueId: t.id, topicId: mixed ? null : (weak?.id ?? null), topicName: mixed ? null : (weak?.name ?? null), why: `${hits[0].why}${worked >= 0.05 ? " Y es de las que mejor te han funcionado." : ""}` } }];
+      const score = hits.reduce((n, h) => n + h.weight, 0) + t.fit[d] * 0.4 + worked * 4 - (t.usesAi ? 0.5 : 0) - (maxMinutes !== null && t.minutes > maxMinutes ? 1 : 0) - (elsewhere ? 0.5 : 0);
+      return [{ score, rec: { techniqueId: t.id, topicId: topic?.id ?? null, topicName: topic?.name ?? null, why: `${hits[0].why}${worked >= 0.05 ? " Y es de las que mejor te han funcionado." : ""}` } }];
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, input.limit ?? 3)
@@ -104,7 +116,7 @@ export type WeekDay = { inDays: number; reviews: number; topic: { id: string; na
  * flojos que están y nunca dos días seguidos el mismo, si hay otro. Con el examen a la vista, el día
  * anterior queda para repaso general.
  */
-export function weekPlan(input: { topics: TopicView[]; upcoming: { in_days: number; count: number }[]; recommendations: Recommendation[]; examDays: number | null }): WeekDay[] {
+export function weekPlan(input: { topics: TopicView[]; upcoming: { in_days: number; count: number }[]; recommendations: Recommendation[]; examDays: number | null; byTopic?: Map<string, TechniqueCounts> }): WeekDay[] {
   const pool = input.topics.filter((t) => t.strength !== null && t.state !== "dominado").map((t) => ({ t, weight: 1.05 - t.strength!, used: 0 }));
   const days: WeekDay[] = [];
   let last = "";
@@ -120,7 +132,7 @@ export function weekPlan(input: { topics: TopicView[]; upcoming: { in_days: numb
       last = pick.t.id;
       topic = { id: pick.t.id, name: pick.t.name };
       // Las técnicas de un solo tema, rotando para no repetir siempre la misma.
-      const single = input.recommendations.filter((r) => r.topicId !== null);
+      const single = input.recommendations.filter((r) => r.topicId !== null && hasMaterial(r.techniqueId, pick.t.id, input.byTopic));
       technique = single.length ? single[d % single.length].techniqueId : null;
     }
     days.push({ inDays: d, reviews: input.upcoming.find((u) => u.in_days === d)?.count ?? 0, topic, technique, exam });

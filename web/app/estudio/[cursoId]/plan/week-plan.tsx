@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { card, linkBtn, muted } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
-import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
+import { courseMaterial, courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
 import { weekPlan } from "@/lib/study/learner/recommend";
 import { courseProgress } from "@/lib/study/queries";
 import { daysUntil } from "@/lib/study/suggestions";
@@ -17,16 +17,18 @@ const dayName = (n: number) => {
 export async function WeekPlan({ courseId }: { courseId: string }) {
   if (!isUuid(courseId)) return null;
   const sb = await sessionOrRedirect();
-  const [p, progress, course] = await Promise.all([
+  const [p, progress, course, material] = await Promise.all([
     courseProfile(sb, courseId),
     courseProgress(sb, courseId),
     sb.from("courses").select("exam_date").eq("id", courseId).maybeSingle(),
+    courseMaterial(sb, courseId),
   ]);
   if (!p || !p.settings.adapt_session || "error" in progress || course.error || progress.totals.cards === 0) return null;
   const days = weekPlan({
     topics: p.profile.topics,
     upcoming: progress.upcoming,
-    recommendations: await recommendationsFor(sb, courseId, p),
+    recommendations: await recommendationsFor(sb, courseId, p, material),
+    byTopic: material?.byTopic,
     examDays: daysUntil(course.data?.exam_date as string | null | undefined),
   });
   const focused = days.some((d) => d.topic);
