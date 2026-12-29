@@ -118,7 +118,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   const finish = useCallback((correction: ApiCorrection, timedOut: boolean) => setView({ kind: "done", correction, timedOut }), []);
 
   if (view.kind === "loading") return <ListSkeleton label="Cargando simulacro…" rows={1} />;
-  if (view.kind === "running" && mock) return <MockRunner mock={mock} attemptId={view.attemptId} leftMs={view.leftMs} onDone={finish} />;
+  if (view.kind === "running" && mock) return <MockRunner mock={mock} attemptId={view.attemptId} leftMs={view.leftMs} onDone={finish} onExit={() => { setView({ kind: "intro" }); void load(mock.id); }} />;
   if (view.kind === "done") {
     return (
       <MockResults
@@ -135,7 +135,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   }
 
   const errorLine = error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>;
-  const generator = (label: string) => <PracticeGenerator cursoId={cursoId} kind="mock" label={label} practice={practice} onDone={() => void load()} />;
+  const generator = (label: string) => <PracticeGenerator cursoId={cursoId} kind="mock" label={label} quiet={!!mock} practice={practice} onDone={() => void load()} />;
   const past = history?.attempts.filter((a) => a.submitted_at) ?? [];
   const pending = mock && history ? openAttempt(history.attempts, mock.time_limit_min, history.now) : null;
 
@@ -169,6 +169,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
               <button type="button" className={pending ? btnSecondary : btnPrimary} onClick={() => void start(mock)} disabled={busy || mock.questions.length === 0}>
                 {busy ? "Preparando…" : pending || past.length > 0 ? "Empezar de nuevo" : "Empezar"}
               </button>
+              {pending && <p className={`text-sm ${muted}`}>Tus respuestas están guardadas, pero el reloj sigue corriendo.</p>}
             </div>
             {past.length > 0 && (
               <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">

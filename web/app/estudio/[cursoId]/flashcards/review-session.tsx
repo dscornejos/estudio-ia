@@ -4,7 +4,8 @@ import { MathText } from "@/components/math-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { btnPrimary, btnSecondary, EmptyState, linkBtn, ProgressBar } from "@/components/study-ui";
+import { NightPanel } from "@/components/night-panel";
+import { btnPrimary, btnSecondary, linkBtn, ProgressBar } from "@/components/study-ui";
 import { setHidden } from "@/lib/generation/client";
 import { intervalLabel } from "@/lib/study/scheduler";
 import { swipeResult } from "@/lib/study/swipe";
@@ -27,6 +28,11 @@ const GRADES: { grade: Grade; value: 1 | 2 | 3 | 4; key: string; label: string; 
   { grade: "easy", value: 4, key: "4", label: "Fácil", tone: "bg-sky-100 text-sky-950 hover:bg-sky-200 dark:bg-sky-900/70 dark:text-sky-50 dark:hover:bg-sky-800" },
 ];
 
+/** Cuánta luz enciende cada tarjeta en el cierre del repaso. */
+const LIGHT: Record<Grade, number> = { again: 0.12, hard: 0.45, good: 0.8, easy: 1 };
+const panelTitle = "text-[1.75rem] leading-[1.12] font-extrabold sm:text-4xl";
+const panelText = "max-w-prose text-[#c4dbe2]";
+
 type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
 
 /**
@@ -42,6 +48,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
   const [log, setLog] = useState<{ grade: Grade; days: number | null }[]>([]);
+  const [lights, setLights] = useState<number[]>([]);
   const [inFlight, setInFlight] = useState(0);
   const [failed, setFailed] = useState<Pending[]>([]);
   const [authLost, setAuthLost] = useState(false);
@@ -83,6 +90,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
     (g: (typeof GRADES)[number]) => {
       if (done) return;
       if (g.grade === "again") setRetryCards((r) => [...r, current]);
+      if (index < cards.length) setLights((l) => [...l, LIGHT[g.grade]]);
       if (practice) {
         setShown(false);
         setIndex((i) => i + 1);
@@ -94,7 +102,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
       setIndex((i) => i + 1);
       void send({ cardId: current.id, value: g.value, grade: g.grade }, slot);
     },
-    [current, done, practice, log.length, send],
+    [current, done, practice, index, cards.length, log.length, send],
   );
 
   // Atajos: espacio o Enter muestran la respuesta; 1-4 califican; Retroceso/← vuelve a ocultarla.
@@ -193,7 +201,9 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
   if (done && practiceOnly) {
     return (
       <div role="status" className="flex flex-col gap-4">
-        <EmptyState title="¡Práctica terminada!">Tu calendario de repasos sigue igual.</EmptyState>
+        <NightPanel id="cielo-practica" values={lights} title={<h3 className={panelTitle}>¡Práctica terminada!</h3>}>
+          <p className={panelText}>Tu calendario de repasos sigue igual.</p>
+        </NightPanel>
         {alerts}
         <Link href={`/estudio/${courseId}/progreso`} className={`${btnSecondary} self-start`}>Ver qué sigue</Link>
       </div>
@@ -205,11 +215,13 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
     const good = log.length - again;
     return (
       <div role="status" className="flex flex-col gap-4">
-        <EmptyState title="¡Repaso de hoy terminado!">
+        <NightPanel id="cielo-repaso" values={lights} title={<h3 className={panelTitle}>¡Repaso de hoy terminado!</h3>}>
+          <p className={panelText}>
           Repasaste {log.length} {log.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
           {total > cards.length ? ` Te quedan ${total - cards.length} por repasar; puedes seguir o dejarlas para luego.` : " Vuelve mañana."}
           {inFlight > 0 && " Guardando tus últimas respuestas…"}
-        </EmptyState>
+          </p>
+        </NightPanel>
         <div className="flex flex-wrap gap-3">
           {total > cards.length && (
             <button type="button" className={btnPrimary} disabled={inFlight > 0 || failed.length > 0} onClick={() => router.refresh()}>Seguir con más</button>
@@ -223,7 +235,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
 
   const swipe = swipeResult(drag, 0);
   return (
-    <div className="isolate flex flex-col gap-5">
+    <div className="isolate flex flex-col gap-4 sm:gap-5">
       <div className="flex items-center gap-3">
         <div className="flex-1"><ProgressBar value={index} max={queue.length} label="Progreso del repaso" /></div>
         <p className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{index + 1}/{queue.length}</p>
@@ -237,7 +249,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         style={drag ? { translate: `${drag / 2}px 0`, rotate: `${drag / 60}deg` } : undefined}
-        className={`relative flex min-h-80 touch-pan-y flex-col rounded-md border border-zinc-200 bg-surface shadow-[0_10px_28px_rgb(10_31_45/0.1)] dark:border-zinc-600 ${queue.length - index > 1 ? "before:absolute before:inset-x-2 before:-bottom-2 before:-z-10 before:h-8 before:rounded-md before:border before:border-zinc-300 before:bg-zinc-50 dark:before:border-zinc-600 dark:before:bg-zinc-900" : ""} ${shown ? "" : "cursor-pointer"} ${swipe === "good" ? "bg-blue-100! dark:bg-blue-900!" : swipe === "again" ? "bg-rose-100! dark:bg-rose-950!" : ""}`}
+        className={`relative flex min-h-[min(20rem,42svh)] touch-pan-y flex-col rounded-md border border-zinc-200 bg-surface shadow-[0_10px_28px_rgb(10_31_45/0.1)] dark:border-zinc-600 ${queue.length - index > 1 ? "before:absolute before:inset-x-2 before:-bottom-2 before:-z-10 before:h-8 before:rounded-md before:border before:border-zinc-300 before:bg-zinc-50 dark:before:border-zinc-600 dark:before:bg-zinc-900" : ""} ${shown ? "" : "cursor-pointer"} ${swipe === "good" ? "bg-blue-100! dark:bg-blue-900!" : swipe === "again" ? "bg-rose-100! dark:bg-rose-950!" : ""}`}
       >
         <p className="border-b-2 border-franja px-5 py-3 text-[0.95rem] font-semibold sm:px-8">{index < cards.length && practiceOnly ? "Práctica extra (no cambia tu calendario)" : practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
         <div className="flex flex-1 flex-col justify-center gap-6 px-5 py-7 font-serif sm:px-8">
@@ -259,8 +271,9 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
       </article>
       {alerts}
       {last && failed.length === 0 && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
+      <div className="sticky bottom-(--barra) z-10 -mx-2 -my-2 bg-background p-2 lg:static">
       {!shown ? (
-        <button ref={showRef} type="button" className={`${btnPrimary} min-h-14 text-lg`} onClick={reveal}>
+        <button ref={showRef} type="button" className={`${btnPrimary} min-h-14 w-full text-lg`} onClick={reveal}>
           Mostrar respuesta <span className="hidden text-sm font-medium opacity-80 pointer-fine:inline">(espacio)</span>
         </button>
       ) : (
@@ -280,9 +293,12 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
           </button>
         </div>
       )}
-      <p className="hidden text-sm text-zinc-600 pointer-coarse:block dark:text-zinc-400">
-        Toca la tarjeta para ver la respuesta. Luego desliza a la derecha si la sabías o a la izquierda para repetirla.
-      </p>
+      </div>
+      {index === 0 && (
+        <p className="hidden text-sm text-zinc-600 pointer-coarse:block dark:text-zinc-400">
+          {shown ? "Desliza a la derecha si la sabías o a la izquierda para repetirla." : "Toca la tarjeta para ver la respuesta."}
+        </p>
+      )}
       <details className="hidden text-sm text-zinc-600 pointer-fine:block dark:text-zinc-400">
         <summary className="w-fit py-1 underline underline-offset-4">Atajos de teclado</summary>
         <p className="mt-1">Espacio o Enter: mostrar respuesta. 1 a 4: calificar. Flecha izquierda: volver a ocultarla.</p>

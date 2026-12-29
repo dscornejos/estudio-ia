@@ -23,6 +23,12 @@ describe("casos", () => {
     expect(r).toHaveLength(2);
     expect(r[0]).toBe(failed);
   });
+  it("lo nunca respondido va antes que lo ya respondido, y después de los errores", () => {
+    const done = item({ ...mcq, answered: true });
+    const fresh = item(mcq);
+    const failed = item({ ...mcq, answered: true, error_due: true });
+    for (const seed of [1, 7, 42]) expect(orderCases([done, fresh, failed], seeded(seed))).toEqual([failed, fresh, done]);
+  });
   it("solo reconoce coincidencias claras", () => {
     expect(matchesAnswer("neumonía", "Neumonía adquirida en la comunidad")).toBe(true);
     expect(matchesAnswer("Infarto agudo de miocardio", "infarto de miocardio")).toBe(true);

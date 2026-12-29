@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Icon } from "@/components/icons";
 import { MathText } from "@/components/math-text";
-import { btnPrimary, btnSecondary, card as cardBox, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { btnSecondary, card as cardBox, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { api, ApiError } from "@/components/material/api";
 import { tutorErrorMessage, type ApiTutorItem, type ApiTutorMessage, type ApiTutorSummary, type ApiTutorThread } from "@/lib/tutor/client";
 import { MAX_MESSAGE_CHARS, type TutorMode } from "@/lib/tutor/types";
@@ -14,7 +15,7 @@ export type FocusItem = ApiTutorItem & { chosen: { text: string; right: boolean 
 const MODES: { mode: TutorMode; label: string; hint: string; placeholder: string }[] = [
   { mode: "explicar", label: "Explícame", hint: "Te responde con lo que dice tu material y la página.", placeholder: "Escribe tu pregunta" },
   { mode: "guiar", label: "Guíame", hint: "Te da pistas y preguntas para que llegues tú a la respuesta.", placeholder: "Escribe qué quieres resolver o responde a la pregunta" },
-  { mode: "feynman", label: "Lo explico yo", hint: "Explica el tema con tus palabras y te señala qué falta o está mal.", placeholder: "Explícalo como si se lo contaras a alguien que no sabe del tema" },
+  { mode: "feynman", label: "Lo explico yo", hint: "Explica el tema con tus palabras y te señala qué falta o está mal.", placeholder: "Explícalo con tus palabras" },
 ];
 
 type Starter = { mode: TutorMode; text: string; label: string };
@@ -173,7 +174,8 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
 
   const lastId = last?.id;
   useEffect(() => {
-    if (lastId) lastRef.current?.scrollIntoView({ block: "nearest" });
+    // Con la respuesta lista se va a su comienzo, para leerla desde arriba; mientras se espera, al final.
+    if (lastId) lastRef.current?.scrollIntoView({ block: waiting ? "end" : "start" });
   }, [lastId, waiting]);
 
   async function send(sendMode: TutorMode, value: string) {
@@ -278,7 +280,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
   const followups = !waiting && last?.status === "hecho" ? (last.reply?.followups ?? []) : [];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {(threads.length > 0 || threadId) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <label className="flex max-w-full min-w-0 items-center gap-3 font-semibold">
@@ -334,7 +336,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
       ) : (
         <ol className="flex flex-col gap-4">
           {messages.map((m, i) => (
-            <li key={m.id} ref={i === messages.length - 1 ? lastRef : undefined} className="scroll-my-4">
+            <li key={m.id} ref={i === messages.length - 1 ? lastRef : undefined} className="scroll-mt-24 scroll-mb-64">
               <p className="sr-only">{m.role === "estudiante" ? "Tú" : "Tutor"}</p>
               {m.role === "estudiante" ? (
                 <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-br-sm bg-noche px-4 py-3 text-white dark:bg-blue-900">{m.text}</p>
@@ -373,36 +375,43 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+      <form onSubmit={onSubmit} className="sticky bottom-(--barra) z-10 -mx-4 flex flex-col gap-2 border-t border-zinc-300 bg-background px-4 pt-3 pb-3 sm:mx-0 sm:px-0 dark:border-zinc-700">
         <fieldset>
           <legend className="sr-only">Cómo quieres que te ayude</legend>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-200 p-1 dark:bg-zinc-800">
             {MODES.map((m) => (
-              <label key={m.mode} className="flex cursor-pointer items-center justify-center min-h-11 rounded-[0.625rem] px-2 py-2 text-center font-semibold transition-colors has-[:checked]:bg-surface has-[:checked]:text-blue-700 has-[:checked]:shadow-sm dark:has-[:checked]:bg-blue-400 dark:has-[:checked]:text-zinc-950 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500">
+              <label key={m.mode} className="flex cursor-pointer items-center justify-center min-h-10 rounded-[0.625rem] px-1 py-1.5 text-[0.95rem] sm:text-base text-center font-semibold transition-colors has-[:checked]:bg-surface has-[:checked]:text-blue-700 has-[:checked]:shadow-sm dark:has-[:checked]:bg-blue-400 dark:has-[:checked]:text-zinc-950 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500">
                 <input type="radio" name="modo" className="sr-only" checked={mode === m.mode} onChange={() => setMode(m.mode)} />
                 {m.label}
               </label>
             ))}
           </div>
         </fieldset>
-        <p id="modo-ayuda" className={`text-sm ${muted}`}>{current.hint}</p>
+        <p id="modo-ayuda" className={messages.length > 0 ? "sr-only" : `text-sm ${muted}`}>{current.hint}</p>
+        <div className="flex items-end gap-2">
         <textarea
           ref={inputRef}
           aria-label="Tu mensaje para el tutor"
           aria-describedby="modo-ayuda"
-          rows={mode === "feynman" ? 6 : 3}
+          rows={mode === "feynman" ? 3 : 1}
           maxLength={MAX_MESSAGE_CHARS}
           placeholder={current.placeholder}
-          className={`${field} p-4 text-lg`}
+          className={`${field} field-sizing-content max-h-[35svh] min-h-12 flex-1 resize-none px-4 py-2.5 text-lg`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
         />
-        {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={btnPrimary} disabled={!canAsk || sending || waiting || loading || loadFailed || !text.trim()}>{sending ? "Enviando…" : waiting ? "Respondiendo…" : "Enviar"}</button>
-          <p className={`text-sm ${muted}`}>{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>
+          <button
+            type="submit"
+            aria-label={sending ? "Enviando" : waiting ? "El tutor está respondiendo" : "Enviar"}
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-700 text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 active:translate-y-px disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600 dark:bg-blue-400 dark:text-zinc-950 dark:hover:bg-blue-300 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-300"
+            disabled={!canAsk || sending || waiting || loading || loadFailed || !text.trim()}
+          >
+            <Icon name="enviar" />
+          </button>
         </div>
+        {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
+        {(!canAsk || messages.length === 0) && <p className={`text-sm ${muted}`}>{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>}
       </form>
     </div>
   );
