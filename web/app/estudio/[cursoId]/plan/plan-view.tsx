@@ -7,7 +7,7 @@ import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
 import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, useGeneration } from "@/components/study/generation";
-import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, EmptyState, field, ListSkeleton, muted } from "@/components/study-ui";
 import { DOMAIN_LABELS, domainLabel } from "@/lib/study/domains";
 import { studyRoutine } from "@/lib/study/routine";
 
@@ -130,9 +130,7 @@ export function PlanView({ courseId }: { courseId: string }) {
     return (
       <div className="flex flex-col gap-4">
         <EmptyState title="Aún no hay plan de estudio" action={generateButton("Generar plan con IA")}>
-          La IA lee tu material, reconoce la materia y recomienda una metodología: por ejemplo, casos clínicos y repaso
-          espaciado en medicina, o problemas resueltos paso a paso en matemática. Antes sube material en la pestaña{" "}
-          <Link href={`/estudio/${courseId}/material`} className={linkBtn}>Material</Link>.
+          La IA lee tu material, reconoce la materia y elige cómo te conviene estudiarla. Si se equivoca, la corriges.
         </EmptyState>
         {status}
       </div>
@@ -146,14 +144,14 @@ export function PlanView({ courseId }: { courseId: string }) {
   return (
     <div className="flex flex-col gap-10">
       <section aria-labelledby="metodo" className={`${card} flex flex-col gap-3 p-5 sm:p-8`}>
-        <h2 id="metodo" className="text-3xl font-extrabold">{plan.methods.name ?? "Metodología general"}</h2>
+        <h3 id="metodo" className="text-2xl font-extrabold sm:text-3xl">{plan.methods.name ?? "Metodología general"}</h3>
         <p className={muted}>
           Para {plan.subject}, {domainLabel(plan.domain).toLowerCase()}{plan.level ? `, nivel ${plan.level}` : ""}.
         </p>
         {plan.methods.why && <p className="max-w-prose text-lg">{plan.methods.why}</p>}
         {techniques.length > 0 && (
           <>
-            <h3 className="mt-4 text-lg font-bold">Cómo vas a estudiar</h3>
+            <h4 className="mt-4 text-lg font-bold">Cómo vas a estudiar</h4>
             <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-franja">
               {techniques.map((t) => <li key={t}>{t}</li>)}
             </ul>
@@ -167,7 +165,7 @@ export function PlanView({ courseId }: { courseId: string }) {
       </section>
 
       <section aria-labelledby="rutina" className="flex flex-col gap-3">
-        <h2 id="rutina" className="text-xl font-bold">Tu rutina para esta materia</h2>
+        <h3 id="rutina" className="text-xl font-bold">Tu rutina para esta materia</h3>
         <ol className={`${card} divide-y divide-zinc-200 overflow-hidden dark:divide-zinc-700/70`}>
           {studyRoutine(plan.domain).map((s, i) => (
             <li key={s.title}>
@@ -186,10 +184,10 @@ export function PlanView({ courseId }: { courseId: string }) {
 
       {(topics.length > 0 || focus.length > 0) && (
         <section aria-labelledby="temas" className="flex flex-col gap-3">
-          <h2 id="temas" className="text-xl font-bold">Lo que encontramos en tu material</h2>
+          <h3 id="temas" className="text-xl font-bold">Lo que encontramos en tu material</h3>
           {topics.length > 0 && (
             <div>
-              <h3 className="font-semibold">Temas, en el orden en que conviene verlos</h3>
+              <h4 className="font-semibold">Temas, en el orden en que conviene verlos</h4>
               <ol className="mt-2 flex list-decimal flex-col gap-1 pl-6 marker:font-semibold marker:text-zinc-500">
                 {topics.map((t) => <li key={t}>{t}</li>)}
               </ol>
@@ -202,7 +200,7 @@ export function PlanView({ courseId }: { courseId: string }) {
       )}
 
       <section aria-labelledby="porque" className="flex flex-col gap-2">
-        <h2 id="porque" className="text-xl font-bold">Por qué este método</h2>
+        <h3 id="porque" className="text-xl font-bold">Por qué este método</h3>
         <p className="max-w-prose">{plan.rationale || "Lo elegimos según el tipo de materia."}</p>
         {plan.fallback_used && !plan.edited_at && (
           <Notice>
@@ -214,7 +212,7 @@ export function PlanView({ courseId }: { courseId: string }) {
       </section>
 
       <section aria-labelledby="corregir" className="flex flex-col gap-3">
-        <h2 id="corregir" className="text-xl font-bold">¿No es tu materia?</h2>
+        <h3 id="corregir" className="text-xl font-bold">¿No es tu materia?</h3>
         {editing ? (
           <form onSubmit={onSave} className="flex flex-col gap-3" noValidate>
             <div className="flex flex-col gap-1">

@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { btnPrimary, btnSecondary, card, linkBtn, muted } from "@/components/study-ui";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { NightPanel } from "@/components/night-panel";
+import { useFocusChrome } from "@/components/use-focus-chrome";
+import { btnPrimary, btnSecondary, card, linkBtn, muted, ProgressBar } from "@/components/study-ui";
 import { postJson } from "@/lib/generation/client";
 import type { TechniqueItem, TechniqueTopic } from "@/lib/study/technique-material";
 import type { TechniqueId } from "@/lib/study/techniques";
@@ -54,9 +56,10 @@ export function useTechniqueSession(technique: TechniqueId, courseId: string, to
 /** Estable a propósito: una función nueva en cada render volvería a robar el foco. */
 export const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
-/** Cierre común: resultado, qué hacer con él y volver. */
-export function SessionEnd({ title, children, courseId, failed, onRetry, onAgain, again = "Hacer otra" }: {
+/** Cierre común: resultado (values enciende la aurora, de 0 a 1 por respuesta), qué hacer con él y volver. */
+export function SessionEnd({ title, values = [], children, courseId, failed, onRetry, onAgain, again = "Hacer otra" }: {
   title: string;
+  values?: number[];
   children?: ReactNode;
   courseId: string;
   failed: boolean;
@@ -64,17 +67,22 @@ export function SessionEnd({ title, children, courseId, failed, onRetry, onAgain
   onAgain?: () => void;
   again?: string;
 }) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.result = "on";
+    return () => void delete root.dataset.result;
+  }, []);
   return (
-    <section aria-labelledby="fin" className={`${card} flex animate-fade-up flex-col gap-4 p-5 sm:p-7`}>
+    <section aria-labelledby="fin" className="flex animate-fade-up flex-col gap-5">
       {/* El foco pasa al resultado: quien usa lector de pantalla se entera de que terminó. */}
-      <h3 id="fin" tabIndex={-1} ref={focusOnMount} className="text-2xl font-bold focus:outline-none">{title}</h3>
-      {children}
+      <NightPanel id="fin-tecnica" values={values} title={<h3 id="fin" tabIndex={-1} ref={focusOnMount} className="text-3xl leading-tight font-extrabold focus:outline-none sm:text-4xl">{title}</h3>} />
+      {children && <div className={`${card} flex flex-col gap-4 p-5 sm:p-7`}>{children}</div>}
       {failed && (
         <p role="alert" className="text-red-800 dark:text-red-300">
           No pudimos guardar esta sesión. <button type="button" className={linkBtn} onClick={onRetry}>Reintentar</button>
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {onAgain && <button type="button" className={btnPrimary} onClick={onAgain}>{again}</button>}
         <Link href={`/estudio/${courseId}/tecnicas`} className={btnSecondary}>Ver otras técnicas</Link>
       </div>
@@ -82,7 +90,34 @@ export function SessionEnd({ title, children, courseId, failed, onRetry, onAgain
   );
 }
 
-/** Avance de la sesión: "3 de 10" con barra. */
-export function StepCount({ at, total, what = "Pregunta" }: { at: number; total: number; what?: string }) {
-  return <p className={`text-sm font-semibold tabular-nums ${muted}`}>{what} {at} de {total}</p>;
+const quit = "-ml-2 inline-flex min-h-11 items-center rounded-lg px-2 font-semibold underline decoration-zinc-400 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-blue-500";
+
+/**
+ * Barra de una sesión en curso: salir, por dónde vas y (extra) el reloj. Mientras está en pantalla se ocultan
+ * la cabecera y el menú, igual que en el simulacro. Sin total no hay barra: la sesión se mide por tiempo.
+ */
+export function SessionBar({ at, total, what = "Pregunta", courseId, onExit, exitLabel = "Salir", extra }: {
+  at: number;
+  total?: number;
+  what?: string;
+  courseId: string;
+  /** Qué hacer al salir; por defecto, volver a la lista de técnicas. */
+  onExit?: () => void;
+  exitLabel?: string;
+  extra?: ReactNode;
+}) {
+  useFocusChrome(true);
+  const where = `${what} ${at}${total ? ` de ${total}` : ""}`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        {onExit ? <button type="button" className={quit} onClick={onExit}>{exitLabel}</button> : <Link href={`/estudio/${courseId}/tecnicas`} className={quit}>Salir</Link>}
+        <span className="flex items-baseline gap-4">
+          <span className={`text-sm font-semibold tabular-nums ${muted}`}>{where}</span>
+          {extra}
+        </span>
+      </div>
+      {total !== undefined && <ProgressBar value={at - 1} max={total} label="Avance de la sesión" />}
+    </div>
+  );
 }

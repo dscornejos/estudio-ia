@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
+import { ListSkeleton } from "@/components/study-ui";
+import { FirstMaterial } from "@/components/study/first-material";
 import { isUuid } from "@/lib/material/api";
+import { courseStage } from "@/lib/study/course-stage-query";
 import { sessionOrRedirect } from "../../session";
 import { TutorChat, type FocusItem } from "./tutor-chat";
 
@@ -26,11 +27,8 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
   ]);
   const noMaterial = !ready.error && !ready.count;
   if (noMaterial && !threads.count) {
-    return (
-      <EmptyState title="El tutor necesita tu material" action={<Link href={`/estudio/${cursoId}/material`} className={btnSecondary}>Subir material</Link>}>
-        Responde solo con lo que subas a este curso y te dice en qué página está.
-      </EmptyState>
-    );
+    const stage = await courseStage(cursoId);
+    return <FirstMaterial section="tutor" courseId={cursoId} stage={stage === "listo" ? "vacio" : stage} />;
   }
   let focus: FocusItem | null = null;
   if (item?.data) {
