@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { RichText } from "@/components/practice/rich-text";
-import { btnPrimary, btnSecondary, card, EmptyState, muted } from "@/components/study-ui";
-import { SessionEnd, StepCount, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
+import { btnPrimary, btnSecondary, card, EmptyState, footAction, muted } from "@/components/study-ui";
+import { SessionBar, SessionEnd, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
 import { checkGap, vocabulary, type GapVerdict } from "@/lib/study/gap-answer";
 import { makeGap, shuffle, type Gap, type TechniqueItem } from "@/lib/study/technique-material";
 
@@ -64,7 +64,7 @@ export function GapFill({ courseId, topicId, items }: TechniqueProps) {
     const right = results.filter((r) => r.score === 1).length;
     const hinted = results.filter((r) => r.score === 0.5).length;
     return (
-      <SessionEnd title={`Completaste ${right} de ${results.length} sin ayuda`} courseId={courseId} failed={failed} onRetry={retry} onAgain={start} again="Hacer otras">
+      <SessionEnd title={`Completaste ${right} de ${results.length} sin ayuda`} values={results.map((r) => r.score)} courseId={courseId} failed={failed} onRetry={retry} onAgain={start} again="Hacer otras">
         {right === results.length
           ? <p>Todas a la primera.</p>
           : <p className="max-w-prose">{hinted > 0 && `${hinted === 1 ? "1 más salió" : `${hinted} más salieron`} con pista. `}Las que fallaste volvieron al final como práctica y no cambian el resultado.</p>}
@@ -110,11 +110,10 @@ function Sentence({ step, at, total, known, courseId, onNext }: { step: Step; at
   const source = item.source && !("deleted" in item.source) ? { ...item.source, quote: null } : item.source;
 
   return (
+    <div className="flex flex-col gap-4">
+    <SessionBar at={at} total={total} what="Frase" courseId={courseId} />
     <form onSubmit={check} className={`${card} flex flex-col gap-5 p-5 sm:p-7`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <StepCount at={at} total={total} what="Frase" />
-        {step.again && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Segunda vuelta, no cuenta para el resultado</p>}
-      </div>
+      {step.again && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Segunda vuelta, no cuenta para el resultado</p>}
       <p className="font-serif text-xl leading-[2.4] break-words">
         {gap.before}
         {result ? (
@@ -157,7 +156,7 @@ function Sentence({ step, at, total, known, courseId, onNext }: { step: Step; at
       {result && <SourceNote source={source} courseId={courseId} />}
 
       {result ? (
-        <button ref={nextBtn} type="button" className={`${btnPrimary} self-start`} onClick={() => onNext(score)}>{at === total && (result.ok || step.again) ? "Ver resultado" : "Siguiente"}</button>
+        <div className={footAction}><button ref={nextBtn} type="button" className={btnPrimary} onClick={() => onNext(score)}>{at === total && (result.ok || step.again) ? "Ver resultado" : "Siguiente"}</button></div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className={btnPrimary}>Comprobar</button>
@@ -168,5 +167,6 @@ function Sentence({ step, at, total, known, courseId, onNext }: { step: Step; at
         </div>
       )}
     </form>
+    </div>
   );
 }

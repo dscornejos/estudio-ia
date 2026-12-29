@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { RichText } from "@/components/practice/rich-text";
-import { btnPrimary, btnSecondary, card, EmptyState, field, muted, ProgressBar, warning } from "@/components/study-ui";
-import { SessionEnd, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
+import { btnPrimary, btnSecondary, card, EmptyState, field, muted, warning } from "@/components/study-ui";
+import { SessionBar, SessionEnd, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
 import { audioQueue, chunkSpeech, pickVoice, type Lang } from "@/lib/study/speech";
 
 const PAUSES = [3, 5, 8, 12];
@@ -262,7 +262,7 @@ export function AudioReview({ courseId, topicId, items }: TechniqueProps) {
 
   if (stage === "fin") {
     return (
-      <SessionEnd title={heard === 0 ? "No escuchaste ninguna completa" : heard === 1 ? "Escuchaste 1 tarjeta" : `Escuchaste ${heard} tarjetas`} courseId={courseId} failed={failed} onRetry={retry} onAgain={start} again="Escuchar otra vez">
+      <SessionEnd title={heard === 0 ? "No escuchaste ninguna completa" : heard === 1 ? "Escuchaste 1 tarjeta" : `Escuchaste ${heard} tarjetas`} values={Array.from({ length: heard }, () => 1)} courseId={courseId} failed={failed} onRetry={retry} onAgain={start} again="Escuchar otra vez">
         <p className="max-w-prose">El audio no cambia tu calendario. Las que te costaron, repásalas en Flashcards para que vuelvan cuando toque.</p>
       </SessionEnd>
     );
@@ -271,11 +271,9 @@ export function AudioReview({ courseId, topicId, items }: TechniqueProps) {
   const c = cards[at];
   const big = "min-h-16 px-4";
   return (
+    <div className="flex flex-col gap-4">
+    <SessionBar at={at + 1} total={cards.length} what="Tarjeta" courseId={courseId} onExit={close} exitLabel="Terminar" />
     <section aria-label="Reproductor" className={`${card} flex flex-col gap-6 p-5 sm:p-7`}>
-      <div className="flex flex-col gap-2">
-        <p className={`text-sm font-semibold tabular-nums ${muted}`}>Tarjeta {at + 1} de {cards.length}</p>
-        <ProgressBar value={at + 1} max={cards.length} label="Tarjetas escuchadas" />
-      </div>
       <div className="flex min-h-56 flex-col gap-4">
         <h3 className="font-serif text-2xl leading-snug font-semibold"><RichText text={c.item.front} /></h3>
         {phase === "pausa" && (
@@ -301,7 +299,7 @@ export function AudioReview({ courseId, topicId, items }: TechniqueProps) {
         </div>
       </div>
       {adjust}
-      {at + 1 < cards.length && <button type="button" className={`${btnSecondary} self-start`} onClick={close}>Terminar aquí</button>}
     </section>
+    </div>
   );
 }

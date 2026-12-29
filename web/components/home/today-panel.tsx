@@ -11,7 +11,7 @@ export function TodayPanel({ action, activity, goal }: { action: TodayAction; ac
   const top = Math.max(20, ...week.map((d) => d.count));
   const days = week.filter((d) => d.active).length;
   return (
-    <section aria-labelledby="hoy" className="relative isolate -mx-4 overflow-hidden bg-linear-to-b from-noche to-noche-alta text-white sm:mx-0 sm:rounded-2xl lg:grid lg:min-h-80 lg:grid-cols-2">
+    <section aria-labelledby="hoy" className={`relative isolate -mx-4 overflow-hidden bg-linear-to-b from-noche to-noche-alta text-white sm:mx-0 sm:rounded-2xl lg:grid lg:grid-cols-2 ${days > 0 ? "lg:min-h-80" : ""}`}>
       <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-8 lg:pb-8">
         <h2 id="hoy" className="text-[1.75rem] leading-[1.12] font-extrabold sm:text-4xl">{action.title}</h2>
         <p className="mt-3 max-w-sm text-[#c4dbe2]">{action.why}</p>
@@ -39,7 +39,7 @@ export function TodayPanel({ action, activity, goal }: { action: TodayAction; ac
         </p>
       </div>
       <div aria-hidden="true" className="flex flex-col justify-end">
-        <Aurora id="cielo-hoy" values={week.map((d) => d.count / top)} className="h-36 w-full sm:h-44 lg:h-[15.5rem]" />
+        <Aurora id="cielo-hoy" values={week.map((d) => d.count / top)} className={`w-full ${days > 0 ? "h-36 sm:h-44 lg:h-[15.5rem]" : "h-10 lg:h-full"}`} />
         <ul className="grid grid-cols-7 bg-[#081f2e] py-2.5 text-center text-sm font-semibold">
           {week.map((d, i) => (
             <li key={d.key} className={i === 6 ? "text-boreal" : d.active ? "text-white" : "text-[#7f9ba8]"}>{i === 6 ? "Hoy" : d.initial}</li>

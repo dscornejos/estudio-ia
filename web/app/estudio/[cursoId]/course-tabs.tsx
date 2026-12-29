@@ -5,38 +5,44 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { Icon, type IconName } from "@/components/icons";
 
+type Group = "material" | "practica" | "avance";
+
 /** Secciones del curso, en el orden del menú. bar: va directo en la barra del celular; las demás, en «Más». */
-const TABS: { slug: string; label: string; icon: IconName; bar?: true }[] = [
-  { slug: "material", label: "Material", icon: "material" },
-  { slug: "plan", label: "Plan", icon: "plan" },
-  { slug: "flashcards", label: "Flashcards", icon: "flashcards", bar: true },
-  { slug: "ejercicios", label: "Ejercicios", icon: "ejercicios", bar: true },
-  { slug: "tecnicas", label: "Técnicas", icon: "tecnicas" },
-  { slug: "simulacro", label: "Simulacros", icon: "simulacro", bar: true },
-  { slug: "tutor", label: "Tutor", icon: "tutor", bar: true },
-  { slug: "progreso", label: "Progreso", icon: "progreso" },
-  { slug: "perfil", label: "Cómo aprendes", icon: "perfil" },
+const TABS: { slug: string; group: Group; label: string; icon: IconName; bar?: true }[] = [
+  { slug: "material", group: "material", label: "Material", icon: "material" },
+  { slug: "plan", group: "material", label: "Plan", icon: "plan" },
+  { slug: "flashcards", group: "practica", label: "Flashcards", icon: "flashcards", bar: true },
+  { slug: "ejercicios", group: "practica", label: "Ejercicios", icon: "ejercicios", bar: true },
+  { slug: "tecnicas", group: "practica", label: "Técnicas", icon: "tecnicas" },
+  { slug: "simulacro", group: "practica", label: "Simulacros", icon: "simulacro", bar: true },
+  { slug: "tutor", group: "practica", label: "Tutor", icon: "tutor", bar: true },
+  { slug: "progreso", group: "avance", label: "Progreso", icon: "progreso" },
+  { slug: "perfil", group: "avance", label: "Cómo aprendes", icon: "perfil" },
 ];
+
+/** Separa los grupos del menú con una línea, sin rótulos. */
+const split = "border-t border-zinc-300/70 mt-2 pt-2 dark:border-zinc-700";
 
 const barItem = "flex w-full flex-col items-center gap-0.5 rounded-lg px-1 pt-2 pb-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500";
 const on = "text-blue-700 dark:text-blue-300";
 const off = "text-zinc-600 dark:text-zinc-300";
 
 /** Navegación del curso: menú al costado en pantallas anchas y barra fija abajo en el celular. */
-export function CourseTabs({ cursoId }: { cursoId: string }) {
+export function CourseTabs({ cursoId, empty = false }: { cursoId: string; /** Curso sin material: subirlo va primero en la barra del celular. */ empty?: boolean }) {
   const pathname = usePathname();
   const more = useRef<HTMLDivElement>(null);
   const tabs = TABS.map((t) => {
     const href = `/estudio/${cursoId}/${t.slug}`;
-    return { ...t, href, current: pathname === href || ((t.slug === "tecnicas" || t.slug === "flashcards") && pathname.startsWith(`${href}/`)) || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
+    const bar = empty ? t.slug === "material" || (t.bar && t.slug !== "simulacro") : t.bar;
+    return { ...t, bar, href, current: pathname === href || ((t.slug === "tecnicas" || t.slug === "flashcards") && pathname.startsWith(`${href}/`)) || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
   });
   const rest = tabs.filter((t) => !t.bar);
   return (
     <>
       <nav aria-label="Secciones del curso" className="hidden lg:block">
         <ul className="flex flex-col gap-0.5">
-          {tabs.map((t) => (
-            <li key={t.slug}>
+          {tabs.map((t, i) => (
+            <li key={t.slug} className={i > 0 && t.group !== tabs[i - 1].group ? split : undefined}>
               <Link
                 href={t.href}
                 aria-current={t.current ? "page" : undefined}
@@ -69,8 +75,8 @@ export function CourseTabs({ cursoId }: { cursoId: string }) {
         </ul>
         <div ref={more} id="mas-secciones" popover="auto" className="inset-auto right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] m-0 w-56 rounded-xl border border-zinc-300 bg-surface p-1.5 text-foreground shadow-[0_12px_32px_rgb(10_31_45/0.28)] dark:border-zinc-600">
           <ul>
-            {rest.map((t) => (
-              <li key={t.slug}>
+            {rest.map((t, i) => (
+              <li key={t.slug} className={i > 0 && t.group !== rest[i - 1].group ? split : undefined}>
                 <Link
                   href={t.href}
                   aria-current={t.current ? "page" : undefined}

@@ -274,3 +274,11 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Cambia de verdad: fecha de cada repaso (con el motivo en pantalla), orden y tamaño de la sesión, «qué toca hoy», «Tu semana» en el plan, dificultad, técnica recomendada y pista para tutor y generación. Sin gastar IA.
 - Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; revisión independiente con diez hallazgos corregidos; recorrido en navegador con Supabase local completo (repasar, responder, corregir, apagar, borrar; 390 y 1200 px, claro y oscuro).
 - No verificado: Gemini real con la pista, teléfono físico, ni semanas de uso real.
+
+## 2026-12-29 — Interfaz, tercera ronda
+
+- Curso sin material: cada sección explica qué hace, con una muestra, y lleva a subir material; mientras se procesa, la página se actualiza sola. Antes ofrecían «Generar» y fallaba.
+- Técnicas: sesión sin menús con salida y avance, botón para seguir a la vista en el celular y cierre con aurora. Lo que falta para usarlas se agrupa por requisito.
+- Material: primero los archivos y la subida plegada cuando ya hay alguno. «Cómo aprendes» separa lo que ya sabe de lo que falta. Menú del curso en tres grupos y títulos iguales en todas las secciones.
+- Verificado: lint, tipos, pruebas y build; recorrido en navegador (390 y 1280 px, claro y oscuro) con datos simulados: curso vacío, con material en proceso, con material y en uso; siete técnicas (audio solo hasta el reproductor).
+- No verificado: ficha del tema en curso, voces, Supabase real, teléfono físico ni lector de pantalla.

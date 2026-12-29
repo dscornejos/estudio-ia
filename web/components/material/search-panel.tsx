@@ -51,7 +51,7 @@ export function SearchPanel({ courseId }: { courseId: string }) {
     <div className="flex flex-col gap-3">
       <form onSubmit={onSubmit} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex flex-1 flex-col gap-1">
-          <label htmlFor="q" className="font-semibold">Buscar en el material</label>
+          <label htmlFor="q" className="sr-only">Buscar en el material</label>
           <input
             id="q"
             type="search"

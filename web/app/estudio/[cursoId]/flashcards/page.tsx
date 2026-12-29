@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { btnSecondary, EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
+import { FirstMaterial } from "@/components/study/first-material";
 import { isUuid } from "@/lib/material/api";
 import { sessionCards, sessionLength } from "@/lib/study/learner/profile";
 import { learnerEvents, learnerSettings } from "@/lib/study/learner/queries";
+import { courseStage } from "@/lib/study/course-stage-query";
 import { dueCards, studyPreferences } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 import { FocusMode } from "./focus-mode";
@@ -42,6 +44,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
     );
   }
   const { count: owned } = await sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).eq("course_id", cursoId);
+  const stage = owned ? "listo" : await courseStage(cursoId);
   const cards: ReviewCard[] = r.cards.map((c) => ({
     id: c.id,
     front: c.front,
@@ -60,24 +63,26 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
           >
             Volverán a salir cuando toque. Si tienes el examen cerca, puedes practicar las menos afianzadas sin cambiar tu calendario.
           </EmptyState>
+        ) : stage !== "listo" ? (
+          <FirstMaterial section="flashcards" courseId={cursoId} stage={stage} />
         ) : (
-          <EmptyState title="Aún no tienes tarjetas">Genera tarjetas a partir de tu material y empieza a repasar.</EmptyState>
+          <EmptyState title="Tu material está listo" action={<GenerateButton courseId={cursoId} />}>Crea tus primeras tarjetas y empieza a repasar. Cada una cita la página de donde sale.</EmptyState>
         )
       ) : (
         <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} />
       )}
-      <div data-chrome className="mt-2 flex flex-col gap-4">
-      <p className="flex flex-wrap gap-x-6 gap-y-1">
+      <p data-chrome className="flex flex-wrap gap-x-6 gap-y-1">
         <Link href={`/estudio/${cursoId}/flashcards/mazo`} className={`${linkBtn} py-1`}>Mis tarjetas: buscar, crear y editar</Link>
         <Link href={`/estudio/${cursoId}/flashcards/importar`} className={`${linkBtn} py-1`}>Importar de Anki o CSV</Link>
       </p>
-      <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
+      {(owned || cards.length > 0) && <div data-chrome className="mt-2 flex flex-col gap-4">
+      <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label="Generar más flashcards" />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         {size.reason ?? `Repasas hasta ${prefs.daily_cards} por sesión.`}{adapt && " Primero salen las que más riesgo tienes de olvidar."}{" "}
         <Link href={`/estudio/${cursoId}/perfil`} className={linkBtn}>Ver cómo aprendo</Link>{" · "}
         <Link href="/cuenta#preferencias" className={linkBtn}>Cambiar mis preferencias</Link>
       </p>
-      </div>
+      </div>}
     </>
   );
 }

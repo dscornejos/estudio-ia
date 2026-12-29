@@ -8,7 +8,7 @@ import { MathText } from "@/components/math-text";
 import { activeJob, apiJson, type ApiItem } from "@/lib/generation/client";
 import { cardsMessage, type CardsResult } from "@/lib/generation/messages";
 import { isRetrying, jobErrorMessage } from "@/components/study/generation";
-import { btnPrimary, btnSecondary, card } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, linkBtn, muted } from "@/components/study-ui";
 
 const POLL_MS = 2000;
 /** En pausa por cuota no hace falta preguntar cada dos segundos. */
@@ -31,6 +31,7 @@ export function GenerateButton({ courseId, label = "Generar flashcards", reviewi
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [count, setCount] = useState(20);
+  const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [cards, setCards] = useState<LiveCard[]>([]);
@@ -143,8 +144,16 @@ export function GenerateButton({ courseId, label = "Generar flashcards", reviewi
         <button type="button" className={reviewing ? btnSecondary : btnPrimary} onClick={start} disabled={busy}>
           {busy ? "Generando…" : label}
         </button>
+        {!busy && (
+          <button type="button" className={`${linkBtn} min-h-11 px-1`} aria-expanded={open} aria-controls="opciones-tarjetas" onClick={() => setOpen((v) => !v)}>
+            {open ? "Ocultar" : "Opciones"}
+          </button>
+        )}
+      </div>
+      <div id="opciones-tarjetas" hidden={!open || busy} className={`${card} animate-fade-up self-start p-4`}>
         <CountSelect value={count} options={COUNTS} disabled={busy} onChange={setCount} />
       </div>
+      {!busy && <p className={`text-sm ${muted}`}>{count} tarjetas de todo el material.</p>}
       {busy && <GenerationProgress progress={progress} what="tus flashcards" retrying={retrying} job={job} onChange={() => setWake((n) => n + 1)} />}
       <p role={message?.ok === false ? "alert" : "status"} className="text-sm">
         {busy ? "" : (message?.text ?? "")}

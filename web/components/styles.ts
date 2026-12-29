@@ -22,3 +22,6 @@ export const muted = "text-zinc-600 dark:text-zinc-300";
 
 /** Aviso que no es error: tiempo, límites, cosas por confirmar. */
 export const warning = "rounded-[0.625rem] bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100";
+
+/** Acción principal al pie de una card larga: en el celular queda siempre a la vista. Va dentro de una card con p-5. */
+export const footAction = "sticky bottom-(--barra) z-10 -mx-5 -mb-5 rounded-b-xl border-t border-zinc-200 bg-surface px-5 py-3 *:w-full sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:p-0 sm:*:w-auto dark:border-zinc-700";
