@@ -411,4 +411,5 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Producido: `E2E_MOVIL=1 npm run e2e` (ver `web/README.md`) y un recorrido nuevo de letra grande. Sin migraciones.
 - Verificado: lint, tipos, 863 tests, 21 recorridos de computadora y los de teléfono; en WebKit, repaso sin conexión apagando el servidor; en Android, deslizar tarjetas y tocar frases con eventos táctiles.
 - No verificado: iPhone o Android reales, VoiceOver/TalkBack, seleccionar texto manteniendo el dedo, instalar en la pantalla de inicio, cámara, muesca en horizontal.
-- Riesgos residuales: el recorrido de fotos en iPhone falló una vez con la máquina cargada y no se repitió en 8 corridas; causa no identificada.
+- Riesgos residuales: el recorrido de fotos en iPhone falló una vez (ver abajo).
+- Después: se reprodujo 1 vez en 30. Era de la prueba: el clic llegaba mientras la página aún se desplazaba con suavidad y no se enviaba nada. Las pruebas piden ahora movimiento reducido; 150 repeticiones limpias, 50 de ellas con la máquina cargada.
