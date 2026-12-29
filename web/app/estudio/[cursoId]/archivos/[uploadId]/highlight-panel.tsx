@@ -108,10 +108,10 @@ export function HighlightPanel({
         />
       ) : (
         <>
-          <fieldset className="flex flex-wrap gap-2">
+          <fieldset className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
             <legend className="sr-only">Tipo de subrayado</legend>
             {HIGHLIGHT_KINDS.map((k) => (
-              <label key={k} className="flex min-h-11 cursor-pointer items-center rounded-[0.625rem] border border-zinc-300 px-3 text-[0.95rem] has-[:checked]:border-blue-700 has-[:checked]:font-bold has-[:checked]:ring-1 has-[:checked]:ring-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:border-zinc-600 dark:has-[:checked]:border-blue-300 dark:has-[:checked]:ring-blue-300">
+              <label key={k} className="flex min-h-11 cursor-pointer items-center justify-center rounded-[0.625rem] border border-zinc-300 px-1 text-[0.9rem] sm:px-3 sm:text-[0.95rem] has-[:checked]:border-blue-700 has-[:checked]:font-bold has-[:checked]:ring-1 has-[:checked]:ring-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:border-zinc-600 dark:has-[:checked]:border-blue-300 dark:has-[:checked]:ring-blue-300">
                 <input type="radio" name="tipo" className="sr-only" checked={h.kind === k} onChange={() => void patch({ kind: k }, "Tipo cambiado.")} />
                 <span className={SWATCH[k]}>{KIND_LABEL[k]}</span>
               </label>
@@ -131,7 +131,7 @@ export function HighlightPanel({
               className={`${field} field-sizing-content max-h-40 text-base font-normal`}
             />
           </label>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 max-sm:[&_button]:px-3.5 sm:gap-x-4">
             {dirty && <button type="button" className={btnSecondary} onClick={() => void saveNote()}>Guardar nota</button>}
             <button type="button" className={btnSecondary} onClick={() => { setStatus(""); setView("tarjeta"); }}>{h.card_item_id ? "Crear otra flashcard" : "Crear flashcard"}</button>
             <button
@@ -151,7 +151,7 @@ export function HighlightPanel({
                 <button type="button" className={`${linkBtn} py-2`} onClick={() => setConfirming(false)}>No</button>
               </span>
             ) : (
-              <button type="button" className={`${linkBtn} py-2 text-[0.95rem]`} onClick={() => setConfirming(true)}>Quitar subrayado</button>
+              <button type="button" className={`${linkBtn} py-2 text-[0.95rem] max-sm:px-0!`} onClick={() => setConfirming(true)}>Quitar subrayado</button>
             )}
           </div>
         </>

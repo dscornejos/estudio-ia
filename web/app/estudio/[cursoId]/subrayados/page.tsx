@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { btnSecondary, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { SectionTitle } from "@/components/study/section-title";
 import { isUuid } from "@/lib/material/api";
 import { readable } from "@/lib/reader/anchor";
 import { highlightHref } from "@/lib/reader/link";
@@ -50,9 +51,9 @@ async function Body({ params, searchParams }: Props) {
   const files = [...Map.groupBy(rows, (r) => r.upload_id)].sort((a, b) => (a[1][0].uploads?.file_name ?? "").localeCompare(b[1][0].uploads?.file_name ?? "", "es"));
   return (
     <>
-      <nav aria-label="Filtrar subrayados" className="flex flex-wrap gap-2">
+      <nav aria-label="Filtrar subrayados" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
         {[null, ...HIGHLIGHT_KINDS].map((k) => (
-          <Link key={k ?? "todos"} href={k ? `?tipo=${k}` : "?"} replace aria-current={k === kind ? "true" : undefined} className={`${btnSecondary} px-4! aria-[current]:border-blue-700 aria-[current]:text-blue-700 aria-[current]:ring-1 aria-[current]:ring-blue-700 dark:aria-[current]:border-blue-300 dark:aria-[current]:text-blue-300 dark:aria-[current]:ring-blue-300`}>
+          <Link key={k ?? "todos"} href={k ? `?tipo=${k}` : "?"} replace aria-current={k === kind ? "true" : undefined} className={`${btnSecondary} shrink-0 px-3.5! sm:px-4! aria-[current]:border-blue-700 aria-[current]:text-blue-700 aria-[current]:ring-1 aria-[current]:ring-blue-700 dark:aria-[current]:border-blue-300 dark:aria-[current]:text-blue-300 dark:aria-[current]:ring-blue-300`}>
             {k ? FILTER_LABEL[k] : "Todos"}
           </Link>
         ))}
@@ -87,11 +88,15 @@ async function Body({ params, searchParams }: Props) {
   );
 }
 
+async function Title({ params }: Pick<Props, "params">) {
+  return <SectionTitle courseId={(await params).cursoId} pair="material" at="subrayados" />;
+}
+
 export default function Page(props: Props) {
   return (
     <section aria-labelledby="t" className="flex flex-col gap-6">
-      <h2 id="t" className="text-2xl font-bold">Subrayados</h2>
       <Suspense fallback={<ListSkeleton label="Cargando tus subrayados…" />}>
+        <Title params={props.params} />
         <Body params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </section>
