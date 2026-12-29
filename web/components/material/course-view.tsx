@@ -9,7 +9,7 @@ import { api, errorMessage, formatBytes, isActive, KIND_LABELS, STATUS_LABELS, t
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { SectionTitle } from "@/components/study/section-title";
 import { SearchPanel } from "@/components/material/search-panel";
-import { btnDanger, btnPrimary, btnSecondary, card, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { UploadForm } from "@/components/material/upload-form";
 
 const STATUS_TONE: Partial<Record<Upload["status"], string>> = {
@@ -18,6 +18,9 @@ const STATUS_TONE: Partial<Record<Upload["status"], string>> = {
   cuarentena: "text-red-700 dark:text-red-300",
   bloqueado: "text-red-700 dark:text-red-300",
 };
+
+/** Pasado este tiempo se dice que va lento, para que nadie suba lo mismo otra vez. */
+const SLOW_MS = 10 * 60_000;
 
 type Storage = { used_bytes: number; quota_bytes: number };
 
@@ -35,6 +38,9 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [delError, setDelError] = useState<string | null>(null);
   /** Formulario abierto cuando ya hay archivos. */
   const [adding, setAdding] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  /** Archivos que llevan demasiado esperando: se calcula al consultar, no al pintar. */
+  const [slow, setSlow] = useState<string[]>([]);
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -42,6 +48,7 @@ export function CourseView({ courseId }: { courseId: string }) {
     try {
       const r = await api<{ uploads: Upload[]; storage: Storage }>(`/api/courses/${courseId}/uploads`);
       setUploads(r.uploads);
+      setSlow(r.uploads.filter((u) => isActive(u.status) && Date.now() - Date.parse(u.created_at) > SLOW_MS).map((u) => u.id));
       setStorage(r.storage);
       setListError(null);
     } catch (e) {
@@ -135,16 +142,24 @@ export function CourseView({ courseId }: { courseId: string }) {
         {uploads !== null && !listError && (
           <div className="flex flex-col gap-3">
             {any ? (
-              <button type="button" className={`${btnSecondary} w-full sm:w-auto sm:self-start`} aria-expanded={adding} aria-controls="subir" onClick={() => setAdding((v) => !v)}>
+              <button type="button" className={`${btnSecondary} w-full sm:w-auto sm:self-start`} aria-expanded={adding} aria-controls="subir" onClick={() => { setAdding((v) => !v); setSent(null); }}>
                 {adding ? "Cerrar" : <><Icon name="subir" size={20} />Subir más material</>}
               </button>
             ) : (
               <p className={`max-w-prose text-lg ${muted}`}>De aquí salen tus flashcards, ejercicios y simulacros. Empieza con lo que tengas a mano.</p>
             )}
             <div id="subir" hidden={any && !adding}>
-              <UploadForm courseId={courseId} onUploaded={() => { setAdding(true); void loadUploads(); }} />
+              {/* Si salió bien, se cierra para que se vea el archivo; si no, queda abierto con el motivo. */}
+              <UploadForm courseId={courseId} onUploaded={(name) => { setAdding(!name); setSent(name ?? null); void loadUploads(); }} />
             </div>
           </div>
+        )}
+        <div role="status" className="empty:hidden">{sent && <Notice ok>«{sent}» se subió.</Notice>}</div>
+        {polling && (
+          <p className="max-w-prose">
+            Estamos leyendo tu material. Suele tardar unos minutos y puedes salir de esta página.
+            {course && !course.exam_date && <>{" "}Mientras tanto, <Link href={`/estudio/${courseId}/plan`} className={linkBtn}>pon la fecha de tu examen</Link>.</>}
+          </p>
         )}
         {actionError && <Notice>{actionError}</Notice>}
         {listError ? (
@@ -171,6 +186,7 @@ export function CourseView({ courseId }: { courseId: string }) {
                     </span>
                   )}
                 </p>
+                {slow.includes(u.id) && <p className="text-[0.95rem] text-amber-800 dark:text-amber-300">Está tardando más de lo normal. No hace falta subirlo otra vez: queda guardado.</p>}
                 <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
                   {u.status === "listo" && (
                     <>
@@ -210,15 +226,9 @@ export function CourseView({ courseId }: { courseId: string }) {
         </section>
       )}
 
-      <section aria-labelledby="peligro" className="flex flex-col gap-4 pt-6">
-        <h2 id="peligro" className="text-xl font-bold">Borrar materia</h2>
-        <p className="text-zinc-700 dark:text-zinc-300">Se borrarán la materia y todo su material.</p>
-        <div>
-          <button type="button" onClick={() => setDelCourse(true)} className={btnDanger}>
-            Borrar esta materia
-          </button>
-        </div>
-      </section>
+      <button type="button" onClick={() => setDelCourse(true)} className={`${linkBtn} mt-6 self-start py-2 text-red-700! decoration-red-700/35! dark:text-red-300!`}>
+        Borrar esta materia
+      </button>
 
       <ConfirmDialog
         open={delUpload !== null || delCourse}

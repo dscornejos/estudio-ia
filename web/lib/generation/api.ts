@@ -3,6 +3,7 @@ import { z } from "zod";
 import { problem } from "@/lib/http/problem";
 import { kickJobs } from "@/lib/jobs/inline";
 import { monthlyTokenCap } from "@/lib/llm/metered";
+import { llmProvider, PROVIDER_KEY } from "@/lib/llm/models";
 import { SupabaseUsageSink } from "@/lib/llm/usage-store";
 import { fromDbError, isUuid, notFound, readJson, requireSession, type Session } from "@/lib/material/api";
 import type { GenerationKind } from "./run";
@@ -52,6 +53,10 @@ export async function enqueueSheet(request: Request, courseId: string, route: st
 
 /** Aplica el tope mensual, encola con la función dada y responde 202 {job_id}. */
 async function launch(s: Session, fn: string, args: Record<string, unknown>, route: string): Promise<Response> {
+  // Sin credencial no hay quien genere: decirlo ahora, no después de esperar en la cola.
+  if (!process.env[PROVIDER_KEY[llmProvider(process.env)]]) {
+    return problem(503, "La generación con IA está apagada", "Lo que ya tienes sigue funcionando.");
+  }
   const cap = monthlyTokenCap();
   if (cap > 0) {
     const used = await new SupabaseUsageSink(s.supabase).tokensThisMonth().catch(() => 0);

@@ -7,6 +7,8 @@ import { CourseCover } from "@/components/home/course-cover";
 import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
+import { RefreshWhile } from "@/components/study/refresh-while";
+import { stageOf } from "@/lib/study/course-stage";
 import { bucketOf } from "@/lib/study/learner/profile";
 import { examAside, examToday } from "@/lib/study/exam/activity";
 import { examResults, loadExamPath } from "@/lib/study/exam/queries";
@@ -70,8 +72,8 @@ async function Courses() {
   if (!courses.data?.length) {
     return (
       <>
-        <FirstSteps done={{ course: false, material: false, cards: false, review: false }} />
         <NewCourseForm />
+        <FirstSteps done={{ course: false, material: false, cards: false, review: false }} />
       </>
     );
   }
@@ -82,6 +84,15 @@ async function Courses() {
     const entering = newToday({ daily: prefs.daily_cards, done: act?.today ?? 0, reviews: n.reviews, fresh: n.fresh });
     return { id: c.id, name: c.name, examDays: daysUntil(c.exam_date), cards: n.cards, materials: n.materials, due: n.reviews + entering, waiting: n.fresh - entering };
   });
+  // Los conteos solo ven archivos listos: a un curso sin ninguno hay que preguntarle si ya subió algo.
+  const bare = list?.filter((c) => c.materials === 0 && c.cards === 0) ?? [];
+  if (bare.length > 0) {
+    const { data } = await sb.from("uploads").select("course_id, status").in("course_id", bare.map((c) => c.id));
+    for (const c of bare) {
+      const stage = stageOf((data ?? []).filter((u) => u.course_id === c.id).map((u) => u.status as string), 0);
+      if (stage === "leyendo" || stage === "fallido") c.upload = stage;
+    }
+  }
   const general = list && pickToday(list);
   const action = general && (await withExam(sb, general, list, prefs.daily_cards));
   const over = courses.data.filter((c) => c.exam_date && daysUntil(c.exam_date) === null);
@@ -93,6 +104,7 @@ async function Courses() {
   const totalDue = list?.reduce((n, c) => n + c.due, 0) ?? 0;
   return (
     <>
+    {bare.some((c) => c.upload === "leyendo") && <RefreshWhile />}
     {action && act && <TodayPanel action={action} activity={act} goal={dailyGoal(prefs.daily_cards, act.today, totalDue)} />}
     {toClose.map((c) => (
       <p key={c.id} className="flex flex-wrap items-baseline gap-x-3">

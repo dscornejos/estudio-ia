@@ -7,6 +7,7 @@ export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 // 50 MB en plan gratuito de Su
 export const createCourseSchema = z.object({
   name: z.string().trim().min(1).max(120),
   language: z.string().regex(/^[a-z]{2}$/).optional(),
+  exam_date: z.iso.date().optional(),
 });
 
 export const updateCourseSchema = z

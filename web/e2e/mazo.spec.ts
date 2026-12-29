@@ -4,7 +4,7 @@ test("un mazo enorme entra al ritmo de la meta y todas las pantallas dicen lo mi
   await newCourse(ana); // otro curso, con 9 tarjetas: la meta es de la cuenta
   await page.goto("/estudio");
   await page.getByText("Crear otro curso").click();
-  await main(page).getByRole("textbox").last().fill("Huesos");
+  await main(page).getByLabel("Nombre del curso").fill("Huesos");
   await main(page).getByRole("button", { name: /^Crear/ }).last().click();
   await page.waitForURL(/\/estudio\/[0-9a-f-]{36}/);
   const id = page.url().match(/[0-9a-f-]{36}/)![0];
