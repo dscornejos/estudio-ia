@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T19:22:20Z }
+generated: { by: process:abm-tokens, at: 2026-12-29T19:40:32Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,677,568 tokens (entrada 2,008,176 · salida 669,392) en 26 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 26 eventos.
+- **Total:** 2,720,388 tokens (entrada 2,040,291 · salida 680,097) en 27 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 27 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 26 | 2,008,176 | 669,392 | n/d |
+| build | 27 | 2,040,291 | 680,097 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -44,6 +44,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T19:22:20Z }
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
 | E2E-2912 | 1 | 32,832 | 10,944 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
+| ENC-2912 | 1 | 32,115 | 10,705 | n/d |
 | FU-01 | 1 | 16,437 | 5,479 | n/d |
 | init-project | 1 | 13,560 | 4,520 | n/d |
 | SEG-3 | 1 | 11,661 | 3,887 | n/d |
@@ -53,13 +54,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T19:22:20Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 26 | 2,008,176 | 669,392 | n/d |
+| — | 27 | 2,040,291 | 680,097 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,677,568 | 3000000 | 6000000 | ok |
+| total | 2,720,388 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -84,3 +85,4 @@ generated: { by: process:abm-tokens, at: 2026-12-29T19:22:20Z }
 | unit:SEG-3 | 15,548 | 200000 | 800000 | ok |
 | unit:MAT-2912 | 81,192 | 200000 | 800000 | ok |
 | unit:OCR-2912 | 68,432 | 200000 | 800000 | ok |
+| unit:ENC-2912 | 42,820 | 200000 | 800000 | ok |

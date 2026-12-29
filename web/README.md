@@ -22,7 +22,7 @@ Next.js 16 (App Router, TypeScript, Tailwind 4) + Supabase. Diseño en `../desig
 
 La app privada de Diego corre en <https://estudiora-kappa.vercel.app> (Vercel Hobby + Supabase gratis, registro cerrado). Cada cambio en `main` se publica solo; las ramas no.
 
-- Primera vez, o para volver a copiar lo local: `npm run nube` en la laptop (Docker Desktop abierto y base local en marcha). Aplica migraciones, copia cuentas, material y avances, y guarda las claves en Vercel sin mostrarlas. Lo que ya está en la nube no se toca.
+- Primera vez, o para volver a copiar lo local: `npm run nube` en la laptop (Docker Desktop abierto y base local en marcha). Aplica migraciones, copia cuentas, material y avances, y guarda las claves en Vercel sin mostrarlas. Lo que ya está en la nube no se toca. Si a la base local le faltan migraciones se detiene antes de cambiar nada: `npm run db -- migration up` y otra vez.
 - **Migraciones nuevas:** no se aplican al publicar. Tras fusionar una, `npm run db -- db push --remote=ubfdtgijykjqeldgpqfq` (o `npm run nube`).
 - Sin worker aparte (`JOBS_RUNNER=inline`): los trabajos corren dentro de la app después de responder. Una función dura como mucho 300 s, así que la generación va por tramos y guarda cada respuesta del modelo hasta terminar (`lib/jobs/`, `lib/llm/resumable.ts`). Una tarea diaria limpia y retoma lo pendiente.
 - `SIGNUPS=closed` oculta el registro; la base además rechaza cualquier correo fuera de `signup_allowlist`.

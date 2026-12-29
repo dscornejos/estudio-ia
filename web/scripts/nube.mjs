@@ -9,7 +9,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -196,8 +196,9 @@ function copyRows(ids) {
       continue;
     }
     const use = cols.filter((c) => there.get(table).includes(c)).map(ident).join(", ");
-    // Los trabajos a medias no se copian: volverían a gastar cuota de IA en la nube.
-    const where = `${owner} in (${list(ids)})${table === "jobs" ? " and status in ('hecho', 'error')" : ""}`;
+    // Los trabajos a medias no se copian: volverían a gastar cuota de IA en la nube. Leer escaneos sin IA sí:
+    // con los disparadores apagados nadie lo volvería a encolar allí.
+    const where = `${owner} in (${list(ids)})${table === "jobs" ? " and (status in ('hecho', 'error') or (kind = 'ocr' and params ->> 'engine' = 'local'))" : ""}`;
     const rows = json(`select ${use} from public.${ident(table)} where ${where}`);
     for (let i = 0; i < rows.length; ) {
       const batch = [];
@@ -273,10 +274,18 @@ function vercelSecrets(env, key) {
   put("ANTIVIRUS", "vercel-sandbox"); // ClamAV en una máquina aislada del plan gratuito (design_docs/antivirus.md)
 }
 
+/** Lo que falta en la base local se perdería al copiar: la nube lo dejaría vacío (material sin texto, por ejemplo). */
+function requireLocalMigrations() {
+  const done = new Set(json("select version from supabase_migrations.schema_migrations").map((m) => m.version));
+  const missing = readdirSync(join(web, "supabase", "migrations")).filter((f) => f.endsWith(".sql") && !done.has(f.split("_")[0]));
+  if (missing.length) throw new Stop(`A la base de esta computadora le faltan ${missing.length} migraciones. Ejecuta: npm run db -- migration up   y vuelve a intentarlo. No se cambió nada.`);
+}
+
 async function main() {
   const env = localEnv();
   const opts = { auth: { persistSession: false, autoRefreshToken: false } };
   if (!json("select 1 as uno").length) throw new Stop("La base local no responde. Abre Docker Desktop y ejecuta: npm run db -- start");
+  requireLocalMigrations();
   login();
   const key = cloudKey();
   say("Aplicando migraciones en la nube…");
