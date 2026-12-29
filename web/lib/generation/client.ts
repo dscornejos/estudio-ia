@@ -52,7 +52,7 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** Trabajo de generación activo de ese tipo, o null. Es una comodidad: si falla, se sigue sin retomar. */
-export async function activeJob(courseId: string, kind: "plan" | "flashcards" | "exercises" | "mock"): Promise<string | null> {
+export async function activeJob(courseId: string, kind: "plan" | "flashcards" | "exercises" | "mock" | "sheet"): Promise<string | null> {
   return apiJson<{ job_id: string | null }>(`/api/courses/${courseId}/jobs?kind=${kind}`)
     .then((r) => r.job_id)
     .catch(() => null);

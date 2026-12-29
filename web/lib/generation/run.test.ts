@@ -3,6 +3,7 @@ import { FakeLlm } from "@/lib/llm/fake";
 import { JobPaused } from "@/lib/llm/resumable";
 import { LlmError, type JsonRequest } from "@/lib/llm/types";
 import { FARMACO } from "@/lib/study/core/__fixtures__/material";
+import type { SheetBody, SheetSource } from "@/lib/study/core/sheet";
 import { DEFAULT_PREFERENCES, type StudyPreferences } from "@/lib/study/preferences";
 import {
   planFromSaved,
@@ -107,6 +108,15 @@ class MemoryPort implements GenerationPort {
     const id = `mock-${this.mocks.length + 1}`;
     this.mocks.push({ id, title: mock.title, itemIds, time_limit_min: mock.time_limit_min, warnings: mock.warnings });
     return id;
+  }
+  topic: { topic: string; cited: { sourceId: string; page: number }[] } | null = { topic: "IECA", cited: [] };
+  sheets: { job: string; body: SheetBody; sources: SheetSource[] }[] = [];
+  async sheetTopic() {
+    return this.topic;
+  }
+  async saveSheet(job: GenerationJob, sheet: { body: SheetBody; sources: SheetSource[] }) {
+    this.sheets = [...this.sheets.filter((x) => x.job !== job.id), { job: job.id, ...sheet }];
+    return `sheet-${job.id}`;
   }
   async countMocks() {
     return this.mocks.length;
@@ -372,6 +382,47 @@ describe("flashcards que se pausan y se retoman", () => {
     const fake = llm();
     await runGenerationJob(port, fake, job("flashcards", { count: 5 }), "m");
     expect(fake.calls.filter((c) => c.purpose === "generate")).toHaveLength(0);
+  });
+});
+
+describe("ficha de tema", () => {
+  const cite = (page: number, quote: string) => ({ doc: "d1", page, quote });
+  const good = {
+    cornell: [
+      { cue: "¿Qué reducen?", note: "La frecuencia.", ...cite(1, "Los betabloqueantes reducen la frecuencia cardiaca y la contractilidad") },
+      { cue: "¿Cuándo no?", note: "En el asma grave.", ...cite(1, "Están contraindicados en el asma grave porque el bloqueo") },
+      { cue: "¿Por qué hay tos?", note: "Por la bradicinina.", ...cite(3, "tos seca persistente por acumulación de bradicinina") },
+    ],
+    summary: { text: "Resumen.", uses: [1] },
+    table: { title: "", columns: [], rows: [] },
+    timeline: [],
+  };
+  const sheetJob = (attempts = 1) => ({ ...job("sheet", {}, attempts), params: { focus_topic_id: "t1" } });
+
+  it("la guarda con sus fuentes, y un reintento del mismo trabajo no la duplica", async () => {
+    const port = new MemoryPort();
+    const res = await runGenerationJob(port, llm({ generate: () => good }), sheetJob(), "m");
+    expect(res).toMatchObject({ status: "hecho", resultRef: "sheet-job-1", result: { created: 1 } });
+    await runGenerationJob(port, llm({ generate: () => good }), sheetJob(2), "m");
+    expect(port.sheets).toHaveLength(1);
+    expect(port.sheets[0].sources[2]).toEqual({ upload_id: "up-farmaco", page: 3, quote: "tos seca persistente por acumulación de bradicinina" });
+  });
+
+  it("sin apuntes comprobables o sin tema termina con su código y no guarda nada", async () => {
+    const port = new MemoryPort();
+    expect(await runGenerationJob(port, llm({ generate: () => ({ ...good, cornell: [] }) }), sheetJob(), "m")).toMatchObject({ errorCode: "sin_items", retry: false });
+    port.topic = null;
+    expect(await runGenerationJob(port, llm(), sheetJob(), "m")).toMatchObject({ errorCode: "sin_tema", retry: false });
+    expect(port.sheets).toHaveLength(0);
+  });
+
+  it("se pausa por cuota y por tramo como las demás", async () => {
+    const port = new MemoryPort();
+    const boom = (e: Error) => () => {
+      throw e;
+    };
+    expect((await runGenerationJob(port, llm({ generate: boom(new LlmError("llm_quota_day", "x")) }), sheetJob(), "m")).status).toBe("pausado");
+    expect((await runGenerationJob(port, llm({ generate: boom(new JobPaused()) }), sheetJob(), "m")).status).toBe("tramo");
   });
 });
 

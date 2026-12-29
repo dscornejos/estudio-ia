@@ -51,6 +51,9 @@ export function useTechniqueSession(technique: TechniqueId, courseId: string, to
   return { begin, finish, failed: failed !== null, retry: () => (failed ? void send(failed) : undefined) };
 }
 
+/** Estable a propósito: una función nueva en cada render volvería a robar el foco. */
+export const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 /** Cierre común: resultado, qué hacer con él y volver. */
 export function SessionEnd({ title, children, courseId, failed, onRetry, onAgain, again = "Hacer otra" }: {
   title: string;
@@ -64,7 +67,7 @@ export function SessionEnd({ title, children, courseId, failed, onRetry, onAgain
   return (
     <section aria-labelledby="fin" className={`${card} flex animate-fade-up flex-col gap-4 p-5 sm:p-7`}>
       {/* El foco pasa al resultado: quien usa lector de pantalla se entera de que terminó. */}
-      <h3 id="fin" tabIndex={-1} ref={(el) => el?.focus()} className="text-2xl font-bold focus:outline-none">{title}</h3>
+      <h3 id="fin" tabIndex={-1} ref={focusOnMount} className="text-2xl font-bold focus:outline-none">{title}</h3>
       {children}
       {failed && (
         <p role="alert" className="text-red-800 dark:text-red-300">

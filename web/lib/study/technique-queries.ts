@@ -18,9 +18,14 @@ export type TechniqueMaterial = {
  * preguntas de simulacro solo entran si ya se respondieron: antes, se arruinaría el simulacro.
  */
 export async function techniqueMaterial(sb: SupabaseClient, courseId: string, topicId?: string | null): Promise<TechniqueMaterial | { error: { code?: string } }> {
-  const base = () => {
-    const q = sb.from("study_items").select(ITEM_COLUMNS).eq("course_id", courseId).eq("blocked", false).order("created_at", { ascending: false }).order("id");
-    return topicId ? q.eq("topic_id", topicId) : q;
+  const cardsOf = () => {
+    const q = sb.from("study_items").select(ITEM_COLUMNS).eq("course_id", courseId).eq("blocked", false).eq("in_mock", false).eq("type", "flashcard");
+    return (topicId ? q.eq("topic_id", topicId) : q).order("created_at", { ascending: false }).order("id").limit(MAX_ITEMS);
+  };
+  // Con una respuesta por pregunta basta para saber si ya la vio.
+  const questionsOf = () => {
+    const q = sb.from("study_items").select(`${ITEM_COLUMNS}, practice_answers(id)`).eq("course_id", courseId).eq("blocked", false).eq("in_mock", false).neq("type", "flashcard");
+    return (topicId ? q.eq("topic_id", topicId) : q).order("created_at", { ascending: false }).order("id").limit(1, { referencedTable: "practice_answers" }).limit(MAX_ITEMS);
   };
   const answered = () => {
     const q = sb.from("study_items").select(`${ITEM_COLUMNS}, practice_answers!inner(id)`).eq("course_id", courseId).eq("blocked", false).eq("in_mock", true);
@@ -28,8 +33,8 @@ export async function techniqueMaterial(sb: SupabaseClient, courseId: string, to
   };
   // Tarjetas y preguntas por separado: muchas tarjetas nuevas no deben dejar fuera a las preguntas.
   const [cards, questions, mock, topics, strength, sched, errors, plan, course] = await Promise.all([
-    base().eq("in_mock", false).eq("type", "flashcard").limit(MAX_ITEMS),
-    base().eq("in_mock", false).neq("type", "flashcard").limit(MAX_ITEMS),
+    cardsOf(),
+    questionsOf(),
     answered(),
     sb.from("topics").select("id, name").eq("course_id", courseId).order("position").limit(100),
     sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId),
@@ -40,7 +45,7 @@ export async function techniqueMaterial(sb: SupabaseClient, courseId: string, to
   ]);
   const error = [cards, questions, mock, topics, strength, sched, errors, plan, course].find((r) => r.error)?.error;
   if (error) return { error };
-  const rows = [...(cards.data ?? []), ...(questions.data ?? []), ...(mock.data ?? [])] as unknown as ItemDb[];
+  const rows = [...(cards.data ?? []), ...(questions.data ?? []), ...(mock.data ?? [])] as unknown as (ItemDb & { practice_answers?: unknown[] })[];
   // Los archivos y temas de un curso son pocos: itemNames consulta solo los distintos.
   const names = await itemNames(sb, rows);
   const schedule = new Map((sched.data ?? []).map((s) => [s.study_item_id as string, s]));
@@ -56,6 +61,7 @@ export async function techniqueMaterial(sb: SupabaseClient, courseId: string, to
         ...itemJson(r, names.files),
         topic: r.topic_id ? (names.topics.get(r.topic_id) ?? null) : null,
         schedule: s ? { due: Date.parse(s.due_at) <= now, interval_days: s.interval_days, ease: Number(s.ease), last_grade: s.last_grade } : null,
+        answered: !!r.practice_answers?.length,
         error_due: due.has(r.id),
       };
     }),

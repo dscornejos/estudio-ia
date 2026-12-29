@@ -9,6 +9,8 @@ export type TechniqueItem = ApiItem & {
   topic: string | null;
   /** Solo flashcards: estado en el calendario. */
   schedule: { due: boolean; interval_days: number; ease: number; last_grade: number | null } | null;
+  /** Solo preguntas: ya la respondió alguna vez. */
+  answered: boolean;
   /** Está en el cuaderno de errores y toca repetirla. */
   error_due: boolean;
 };
@@ -52,7 +54,9 @@ export function splitCase(it: ApiItem): CaseStages | null {
   // Punto seguido de mayúscula: no corta decimales, "mm Hg" ni abreviaturas en minúscula.
   const sentences = vignette
     .replace(/\s+/g, " ")
-    .split(/(?<=[.;])(?<!\b(?:Dr|Dra|Sr|Sra|aprox|mg|ml)\.)\s+(?=[\p{Lu}¿])/u)
+    // Sin mirar hacia atrás en la expresión: Safari anterior a 16.4 no lo admite y no cargaría la página.
+    .replace(/(\S+[.;]) (?=[\p{Lu}¿])/gu, (m, word: string) => (/(?:^|\P{L})(?:Dr|Dra|Sr|Sra|aprox|mg|ml)\.$/u.test(word) ? m : `${word}\n`))
+    .split("\n")
     .map((s) => s.trim())
     .filter(Boolean);
   if (sentences.length < 2) return null;

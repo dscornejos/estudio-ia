@@ -5,7 +5,7 @@ import { fromDbError, isUuid, notFound, requireSession } from "@/lib/material/ap
 const ROUTE = "/api/courses/[id]/jobs";
 type Ctx = { params: Promise<{ id: string }> };
 
-const kindSchema = z.enum(["plan", "flashcards", "exercises", "mock"]);
+const kindSchema = z.enum(["plan", "flashcards", "exercises", "mock", "sheet"]);
 
 /** Generación activa de un tipo, si la hay: permite retomar el progreso al volver a la página. */
 export async function GET(request: Request, { params }: Ctx) {
@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: Ctx) {
   if (s instanceof Response) return s;
   if (!isUuid(id)) return notFound();
   const kind = kindSchema.safeParse(new URL(request.url).searchParams.get("kind"));
-  if (!kind.success) return problem(422, "Datos inválidos", "kind debe ser plan, flashcards, exercises o mock.");
+  if (!kind.success) return problem(422, "Datos inválidos", "kind debe ser plan, flashcards, exercises, mock o sheet.");
   // RLS: de una materia ajena no se ve ningún trabajo.
   const { data, error } = await s.supabase
     .from("jobs")

@@ -12,18 +12,19 @@ import { generateExercises, generateMock, type Difficulty } from "../study/core/
 import type { TopicWeight } from "../study/core/select";
 import type { StudyPlan } from "../study/core/pipeline";
 import { generateCards, type KnownCard } from "../study/core/cards";
+import { generateSheet, type SheetBody, type SheetInput, type SheetSource } from "../study/core/sheet";
 import type { SourcePage, StudyItem } from "../study/core/types";
 import type { StudyPreferences } from "../study/preferences";
 import { chooseMethodology } from "../study/core/methodology";
 import { newTopics } from "../study/core/topics";
 
-export type GenerationKind = "plan" | "flashcards" | "exercises" | "mock";
+export type GenerationKind = "plan" | "flashcards" | "exercises" | "mock" | "sheet";
 
 /** Opciones de ejercicios y simulacros (enqueue_practice). */
 export type PracticeParams = {
   /** flojos: más peso a los temas donde peor va. */
   focus?: "flojos";
-  /** Practicar un solo tema. */
+  /** Practicar un solo tema, o el tema de la ficha. */
   focus_topic_id?: string;
   difficulty?: Difficulty;
   /** Tantas preguntas como el examen pasado. */
@@ -109,6 +110,10 @@ export interface GenerationPort {
     mock: { title: string; blueprint: unknown; time_limit_min: number; warnings: string[] },
     itemIds: string[],
   ): Promise<string>;
+  /** Tema de la ficha y las páginas que ya citan sus ítems; null si el tema ya no existe. */
+  sheetTopic(job: GenerationJob): Promise<SheetInput | null>;
+  /** Guarda la ficha; un reintento del mismo trabajo reemplaza la suya. */
+  saveSheet(job: GenerationJob, sheet: { body: SheetBody; sources: SheetSource[] }, model: string): Promise<string>;
   countMocks(ownerId: string, courseId: string): Promise<number>;
   /** Anverso y reverso de lo ya guardado de ese tipo, del más antiguo al más nuevo, para no repetirlo. */
   existingItems(ownerId: string, courseId: string, kind: "flashcards" | "exercises" | "mock"): Promise<{ front: string; back: string }[]>;
@@ -310,6 +315,20 @@ export async function runGenerationJob(
     const names = await port.topicNames(job.owner_id, job.course_id).catch(() => []);
     plan.topics = [...names, ...newTopics(plan.topics ?? [], names)];
     await progress(PROGRESS.planned);
+    if (job.kind === "sheet") {
+      const input = await port.sheetTopic(job);
+      const sheet = input && (await generateSheet(llm, pages, plan, input));
+      if (!sheet) {
+        const code = input ? "sin_items" : "sin_tema";
+        await port.fail(job.id, code, null);
+        return { status: "error", errorCode: code, retry: false };
+      }
+      await progress(PROGRESS.saving);
+      const sheetId = await port.saveSheet(job, { body: sheet.body, sources: sheet.sources }, model);
+      const result = { created: 1, discarded: sheet.discarded, warnings: [], pages_without_text: pages.length - withText.length };
+      await port.finish(job.id, sheetId, result);
+      return { status: "hecho", resultRef: sheetId, result };
+    }
     const topicId = job.params.topic_id ?? null;
     if (job.kind === "mock") {
       const practice = await practiceOptions(port, job, "mock");

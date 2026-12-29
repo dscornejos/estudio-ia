@@ -7,10 +7,11 @@ const ROUTE = "/api/jobs/[id]";
 type Ctx = { params: Promise<{ id: string }> };
 
 /** Dónde leer el resultado de un trabajo terminado. */
-function resultRef(d: { kind: string; upload_id: string | null; course_id: string | null; result_ref: string | null }): string | null {
+function resultRef(d: { kind: string; upload_id: string | null; course_id: string | null; result_ref: string | null; params: unknown }): string | null {
   if (d.kind === "ingest") return d.upload_id ? `/api/uploads/${d.upload_id}` : null;
   if (!d.course_id) return null;
   if (d.kind === "plan") return `/api/courses/${d.course_id}/plan`;
+  if (d.kind === "sheet") return `/api/courses/${d.course_id}/sheets?topic_id=${(d.params as { focus_topic_id?: string } | null)?.focus_topic_id ?? ""}`;
   if (d.kind === "mock") return d.result_ref ? `/api/mocks/${d.result_ref}` : null;
   return `/api/courses/${d.course_id}/items?type=${d.kind === "flashcards" ? "flashcard" : "practice"}`;
 }
@@ -23,7 +24,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return notFound();
   const { data, error } = await s.supabase
     .from("jobs")
-    .select("id, kind, status, progress, upload_id, course_id, result_ref, result, last_error_code, run_after, updated_at")
+    .select("id, kind, status, progress, upload_id, course_id, params, result_ref, result, last_error_code, run_after, updated_at")
     .eq("id", id)
     .maybeSingle();
   if (error) return fromDbError(error, ROUTE, s.userId);

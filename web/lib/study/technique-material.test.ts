@@ -18,6 +18,10 @@ describe("splitCase", () => {
     expect(r.stages.length).toBe(4);
     expect(r.stages.join(" ")).toBe(vignette);
   });
+  it("no corta en una abreviatura", () => {
+    const r = splitCase(item({ ...mcq, front: "Lo refiere el Dr. Pérez por disnea. Toma 5 mg. Tiene asma.\n\n¿Qué harías?" }))!;
+    expect(r.stages).toEqual(["Lo refiere el Dr. Pérez por disnea.", "Toma 5 mg. Tiene asma."]);
+  });
   it("reconoce la pregunta aunque no haya línea en blanco", () => {
     const r = splitCase(item({ ...mcq, front: "Varón de 60 años con dolor torácico. Tiene diabetes. ¿Qué harías primero?" }))!;
     expect(r.stages).toEqual(["Varón de 60 años con dolor torácico.", "Tiene diabetes."]);
