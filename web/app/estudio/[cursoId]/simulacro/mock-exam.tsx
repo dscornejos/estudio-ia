@@ -149,13 +149,27 @@ export function MockExam({ cursoId }: { cursoId: string }) {
 
   const unsent = mock && history && !pending ? expiredAttempt(history.attempts, mock.time_limit_min, history.now) : null;
 
+  const bank = (
+    <section aria-labelledby="sin-ia" className="flex flex-col gap-3">
+      <h3 id="sin-ia" className="text-xl font-bold">Practicar con preguntas que ya tienes</h3>
+      <p className={muted}>Se arma al momento y no usa la IA.</p>
+      <div className="flex flex-wrap gap-3">
+        {BANK.map((b) => <button key={b.source} type="button" className={btnSecondary} disabled={busy} onClick={() => void fromBank(b.source)}>{b.label}</button>)}
+      </div>
+    </section>
+  );
+
   return (
     <div className="flex flex-col gap-10">
       {errorLine}
       {!mock ? (
+        <>
+        {/* Sin ninguno hecho, ya hay preguntas para uno: no hace falta esperar a la IA. */}
+        {(practice?.questions ?? 0) >= 3 && bank}
         <EmptyState title="Aún no hay simulacros" action={generator("Generar simulacro")}>
           Sube un examen pasado para imitar su formato; si no hay, usaremos tu material y la metodología de la materia.
         </EmptyState>
+        </>
       ) : (
         <>
           <section aria-label="Simulacro elegido" className={`${card} flex flex-col gap-5 p-5 sm:p-8`}>
@@ -205,13 +219,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
             )}
           </section>
 
-          <section aria-labelledby="sin-ia" className="flex flex-col gap-3">
-            <h3 id="sin-ia" className="text-xl font-bold">Practicar con preguntas que ya tienes</h3>
-            <p className={muted}>Se arma al momento y no usa la IA.</p>
-            <div className="flex flex-wrap gap-3">
-              {BANK.map((b) => <button key={b.source} type="button" className={btnSecondary} disabled={busy} onClick={() => void fromBank(b.source)}>{b.label}</button>)}
-            </div>
-          </section>
+          {bank}
 
           <section aria-labelledby="otro" className="flex flex-col gap-3">
             <h3 id="otro" className="text-xl font-bold">Crear uno nuevo con IA</h3>

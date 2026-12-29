@@ -4,18 +4,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ReviewSession } from "@/app/estudio/[cursoId]/flashcards/review-session";
 import { OfflineAgent } from "@/components/offline/agent";
 import { btnPrimary, btnSecondary, card, EmptyState, ListSkeleton, muted } from "@/components/study-ui";
-import { dueDecks, type OfflineDeck } from "@/lib/offline/decks";
+import { dueDecks, type DueDeck } from "@/lib/offline/decks";
 import { pending } from "@/lib/offline/outbox";
 import { onSync } from "@/lib/offline/sync";
 
-type Data = { userId: string; decks: OfflineDeck[] } | null;
-/** Tarjetas por sesión sin conexión: no se conoce la preferencia de la cuenta. */
+type Data = Awaited<ReturnType<typeof dueDecks>>;
+/** Tarjetas por sesión si la copia es anterior a que se guardara la meta diaria. */
 const SESSION = 30;
 
-/** Repasos y nuevas por separado: las nuevas pueden esperar. */
-function amount(d: OfflineDeck): string {
-  const fresh = d.cards.filter((c) => c.fresh).length;
-  const due = d.cards.length - fresh;
+/** Lo de hoy, con repasos y nuevas por separado; o cuántas nuevas hay para adelantar. */
+function amount(d: DueDeck): string {
+  const all = d.cards.filter((c) => c.fresh).length;
+  if (d.today === 0) return `Nada pendiente hoy. ${all === 1 ? "Queda 1 nueva" : `Quedan ${all} nuevas`} por si quieres adelantar`;
+  const due = d.cards.length - all;
+  const fresh = d.today - due;
   return [due > 0 && `${due} por repasar`, fresh > 0 && `${fresh} ${fresh === 1 ? "nueva" : "nuevas"}`].filter(Boolean).join(" y ");
 }
 
@@ -33,7 +35,7 @@ export function OfflineHome() {
   const [data, setData] = useState<Data | undefined>(undefined);
   const [left, setLeft] = useState(0);
   const [online, setOnline] = useState(false);
-  const [deck, setDeck] = useState<OfflineDeck | null>(null);
+  const [deck, setDeck] = useState<DueDeck | null>(null);
 
   const title = useRef<HTMLHeadingElement>(null);
   const back = useRef(false);
@@ -68,7 +70,8 @@ export function OfflineHome() {
   }, [deck]);
 
   if (deck && data) {
-    const now = deck.cards.slice(0, SESSION);
+    const size = data.daily ?? SESSION;
+    const now = deck.cards.slice(0, deck.today > 0 ? Math.min(size, deck.today) : size);
     return (
       <section aria-labelledby="t" className="flex flex-col gap-4 sm:gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -81,7 +84,7 @@ export function OfflineHome() {
           userId={data.userId}
           courseId={deck.id}
           total={deck.cards.length}
-          freshLeft={deck.cards.slice(SESSION).filter((c) => c.fresh).length}
+          freshLeft={deck.cards.slice(now.length).filter((c) => c.fresh).length}
           cards={now.map((c) => ({ id: c.id, front: c.front, back: c.back, topic: c.topic, source: c.file ? { fileName: c.file, page: c.page ?? 0 } : null }))}
           onExit={() => { setDeck(null); void load(); }}
         />
@@ -91,13 +94,16 @@ export function OfflineHome() {
   }
 
   const some = !!data?.decks.some((d) => d.cards.length > 0);
+  const pendingToday = !!data?.decks.some((d) => d.today > 0);
   return (
     <>
       <div className="flex flex-col gap-2">
         <h1 ref={title} tabIndex={-1} className="text-3xl font-extrabold outline-none">{online ? "Ya hay conexión" : "Sin conexión"}</h1>
         {data !== undefined && (
           <p className={`max-w-prose ${muted}`}>
-            {some
+            {some && !pendingToday
+              ? "Ya hiciste lo de hoy. Si quieres, adelanta tarjetas nuevas: tus respuestas se enviarán solas cuando vuelva internet."
+              : some
               ? "Puedes repasar las tarjetas guardadas en este dispositivo. Tus respuestas se enviarán solas cuando vuelva internet."
               : data
                 ? "No te quedan tarjetas por repasar hoy en este dispositivo."
@@ -116,7 +122,7 @@ export function OfflineHome() {
                 <h2 className="font-serif text-xl font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
                 <p className={muted}>{amount(d)}</p>
               </div>
-              <button type="button" className={btnPrimary} aria-label={`Repasar ${d.name}`} onClick={() => setDeck(d)}>Repasar</button>
+              <button type="button" className={d.today > 0 ? btnPrimary : btnSecondary} aria-label={`${d.today > 0 ? "Repasar" : "Adelantar"} ${d.name}`} onClick={() => setDeck(d)}>{d.today > 0 ? "Repasar" : "Adelantar"}</button>
             </li>
           ))}
         </ul>

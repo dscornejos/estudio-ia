@@ -24,7 +24,7 @@ export async function studyPreferences(sb: SupabaseClient): Promise<StudyPrefere
 }
 
 /** Siguientes pasos sugeridos para un curso, a partir de su progreso. */
-export async function courseSuggestions(sb: SupabaseClient, courseId: string, p: Progress & { mocks: MockSummary[] }): Promise<Suggestion[]> {
+export async function courseSuggestions(sb: SupabaseClient, courseId: string, p: Progress & { mocks: MockSummary[] }, path: Omit<Suggestion, "id">[] | null = null): Promise<Suggestion[]> {
   const [uploads, plan, course, strength] = await Promise.all([
     sb.from("uploads").select("kind").eq("course_id", courseId).eq("status", "listo").limit(500),
     sb.from("study_plans").select("id").eq("course_id", courseId).limit(1),
@@ -43,6 +43,7 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
     // La misma medida que «Cómo aprendes»: así las dos páginas señalan el mismo tema.
     weakest: weakestTopic((strength.data ?? []).map((t) => ({ ...t, measured: t.measured === null ? null : Number(t.measured) })) as TopicStrength[]),
     daysToExam: daysUntil(course.data?.exam_date as string | null | undefined),
+    path,
   });
 }
 
@@ -52,7 +53,7 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
  * corren más riesgo de olvidarse y los temas salen alternados (orderDue). Con daily, la tanda es lo de hoy
  * (los repasos y las nuevas que caben en esa meta); ya cumplida, trae otra completa para quien quiera adelantar.
  */
-export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false, daily?: number): Promise<{ cards: DueCard[]; total: number; /** Nunca vistas que no entran en esta tanda. */ freshLeft: number } | { error: { code?: string } }> {
+export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false, daily?: number): Promise<{ cards: DueCard[]; total: number; /** Nunca vistas que no entran en esta tanda. */ freshLeft: number; /** Lo de hoy ya está hecho: la tanda es para adelantar. */ ahead?: boolean } | { error: { code?: string } }> {
   const nowIso = new Date().toISOString();
   const base = () => sb.from("card_schedule").select("study_item_id, topic_id, due_at, interval_days, ease, reps, last_reviewed_at", { count: "exact" }).eq("course_id", courseId);
   const doneToday = daily === undefined || practice ? null : sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).gte("last_reviewed_at", dayStart()).then((x) => x);
@@ -67,6 +68,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
           q.lte("due_at", nowIso).order("due_at", { ascending: true }).order("study_item_id").limit(size),
         )),
   ]);
+  let ahead = false;
   const error = found.find((f) => f.error)?.error;
   if (error) return { error };
   if (doneToday && daily !== undefined) {
@@ -75,6 +77,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     const reviews = found[0].count ?? 0;
     const today = reviews + newToday({ daily, done: done.count ?? 0, reviews, fresh: found[1].count ?? 0 });
     if (today > 0) limit = Math.min(limit, today);
+    else ahead = true;
   }
   const count = found.reduce((n, f) => n + (f.count ?? 0), 0);
   let rows = found.flatMap((f) => f.data ?? []);
@@ -103,7 +106,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     if (it) cards.push({ ...itemJson(it, names), due_at: r.due_at, reps: r.reps, topic: it.topic_id ? (topicNames.get(it.topic_id) ?? null) : null });
   }
   const freshLeft = practice ? 0 : (found[1].count ?? 0) - rows.filter((r) => !r.last_reviewed_at).length;
-  return { cards, total: count, freshLeft };
+  return { cards, total: count, freshLeft, ahead };
 }
 
 /** Todas las filas de una consulta: la API devuelve como máximo 1000 por petición aunque se pidan más. */

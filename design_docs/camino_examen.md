@@ -34,6 +34,8 @@ El riesgo de calcularlo es que las tareas de hoy cambien mientras se hacen. Por 
 - **Hecho:** tres ejercicios distintos del tema (o todos, si tiene menos) o una técnica terminada en ese tema.
 - **Atraso:** se cuentan los días de estudio seguidos sin actividad, sin contar los de descanso.
 
+Encaje con otras pantallas: con camino activo, las sugerencias de «Progreso» salen de él, para no proponer otra cosa. El simulacro del camino se puede hacer sin IA si el curso ya tiene al menos tres preguntas.
+
 ## Cierre
 
 Pasada la fecha (o el mismo día, con «Ya lo di») se pregunta cómo fue, la nota si se sabe, qué temas costaron y una nota libre (`exam_results`, `close_exam()`). Los temas que costaron quedan como flojos en «Cómo aprendes», donde se pueden corregir. Poner otra fecha empieza un camino nuevo.

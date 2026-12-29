@@ -7,6 +7,8 @@ import { NeedsMaterial } from "@/components/study/first-material";
 import { SectionTitle } from "@/components/study/section-title";
 import { isUuid } from "@/lib/material/api";
 import { NextSteps } from "@/components/study/next-steps";
+import { pathSteps } from "@/lib/study/exam/activity";
+import { loadExamPath } from "@/lib/study/exam/queries";
 import { courseProgress, courseSuggestions } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 
@@ -24,7 +26,8 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
   const sb = await sessionOrRedirect();
   const p = await courseProgress(sb, cursoId);
   if ("error" in p) return <EmptyState title="No pudimos cargar tu progreso">Recarga la página en un momento.</EmptyState>;
-  const steps = await courseSuggestions(sb, cursoId, p);
+  const exam = await loadExamPath(sb, cursoId, { dailyCards: p.daily, hasCards: p.totals.cards > 0 });
+  const steps = await courseSuggestions(sb, cursoId, p, exam && pathSteps(cursoId, exam));
   const busiest = Math.max(1, ...p.upcoming.map((u) => u.count));
   if (p.totals.cards === 0 && p.topics.length === 0) {
     return (

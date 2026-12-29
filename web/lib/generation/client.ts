@@ -35,6 +35,8 @@ export type ApiPractice = {
   topics: { id: string; name: string; strength: number | null; answers: number }[];
   errors: { total: number; due: number };
   has_past_exam: boolean;
+  /** Preguntas ya creadas: con 3 se arma un simulacro sin IA. */
+  questions: number;
   /** Dificultad que le conviene según sus últimas respuestas; null sin datos o si la fijó en su cuenta. */
   level: { difficulty: "basico" | "intermedio" | "avanzado"; accuracy: number; answers: number } | null;
 };

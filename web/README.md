@@ -32,6 +32,14 @@ La app privada de Diego corre en <https://estudiora-kappa.vercel.app> (Vercel Ho
 
 `npm run lint` · `npm run typecheck` · `npm test` · `npm run build` (lo mismo que corre CI).
 
+### Pruebas de recorrido
+
+`npm run e2e` abre un navegador y usa la app como una persona: cuentas, camino al examen, mazo grande, repaso sin conexión, subir y subrayar un PDF, tutor, ejercicios, simulacros, técnicas y accesibilidad. Corre solo en local, no en GitHub Actions, y tarda uno o dos minutos.
+
+- Antes: base local en marcha y al día (`npm run db -- migration up`) y el worker cerrado. La primera vez, `npx playwright install chromium`.
+- Usa un Gemini falso: no gasta cuota. Crea cuentas `@e2e.estudiora.test` y las borra al terminar; se niega a correr si la base no es la local o si hay generaciones en cola.
+- Una sola prueba: `npm run e2e -- examen`. Sin volver a compilar: `npm run e2e -- --sin-compilar`. Si algo falla, las capturas quedan en `e2e/.salida/`.
+
 ## Base de datos
 
 - Migraciones en `supabase/migrations/`; reversión de cada una en `supabase/rollbacks/`.

@@ -12,6 +12,8 @@ export type SuggestionInput = {
   weakest: { name: string; pct: number | null } | null;
   /** Días hasta el examen; null si no hay fecha o ya pasó. */
   daysToExam: number | null;
+  /** Lo que falta hoy del camino al examen; null si no hay camino. Manda sobre el simulacro y el tema flojo. */
+  path?: Omit<Suggestion, "id">[] | null;
 };
 
 export type Suggestion = { id: string; title: string; why: string; tab: string; cta: string };
@@ -63,8 +65,10 @@ export function suggest(i: SuggestionInput): Suggestion[] {
   } else if (i.cards === 0) {
     out.push({ id: "tarjetas", title: "Crea tus primeras flashcards", why: "Recordar sin mirar funciona mejor que releer.", tab: "flashcards", cta: "Crear flashcards" });
   }
-  if (examClose) out.push(mock);
-  if (i.weakest) {
+  // El camino ya decide qué día van el simulacro y cada tema: aquí no se propone otra cosa.
+  if (i.path) out.push(...i.path.map((p, n) => ({ id: `camino-${n}`, ...p })));
+  if (examClose && !i.path) out.push(mock);
+  if (i.weakest && !i.path) {
     out.push({
       id: "debil",
       title: `Refuerza «${i.weakest.name}»`,
@@ -75,12 +79,12 @@ export function suggest(i: SuggestionInput): Suggestion[] {
       cta: "Practicar",
     });
   }
-  if (!examClose && i.mocksTaken === 0 && i.cards > 0) out.push(mock);
+  if (!examClose && !i.path && i.mocksTaken === 0 && i.cards > 0) out.push(mock);
   if (!i.hasPastExam) {
     out.push({ id: "examen", title: "Sube un examen pasado", why: "Con él, los simulacros imitan el formato real de tu curso.", tab: "material", cta: "Subir examen" });
   }
   if (out.length === 0) {
-    out.push({ id: "aldia", title: "Vas al día", why: "Mezclar ejercicios de varios temas es un buen siguiente paso.", tab: "ejercicios", cta: "Practicar" });
+    out.push(i.path ? { id: "aldia", title: "Listo por hoy", why: "Ya hiciste lo que tocaba en tu camino al examen.", tab: "plan", cta: "Ver mi camino" } : { id: "aldia", title: "Vas al día", why: "Mezclar ejercicios de varios temas es un buen siguiente paso.", tab: "ejercicios", cta: "Practicar" });
   }
   return out.slice(0, MAX_SUGGESTIONS);
 }
