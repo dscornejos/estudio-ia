@@ -56,7 +56,7 @@ function deckNames(db: SqliteReader): Map<number, string> {
     for (const r of db.rows("decks", 5000)) if (typeof r.values[1] === "string") names.set(r.rowid, r.values[1].replaceAll("\x1f", " · "));
     return names;
   }
-  const json = db.rows("col", 1)[0]?.values[10];
+  const json = [...db.rows("col", 1)][0]?.values[10];
   if (typeof json !== "string" || !json) return names;
   try {
     for (const [id, deck] of Object.entries(JSON.parse(json) as Record<string, { name?: unknown }>)) {
@@ -68,19 +68,38 @@ function deckNames(db: SqliteReader): Map<number, string> {
   return names;
 }
 
-const CLOZE = /\{\{c(\d{1,3})::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g;
+type Gap = { from: number; to: number; n: number; answer: string; hint: string };
+
+/** Los {{cN::respuesta::pista}} del texto, en una sola pasada (sin expresiones que retrocedan). */
+function gaps(text: string): Gap[] {
+  const out: Gap[] = [];
+  const open = /\{\{c(\d{1,3})::/g;
+  for (let m = open.exec(text); m; m = open.exec(text)) {
+    const end = text.indexOf("}}", open.lastIndex);
+    // Sin cierre aquí, tampoco lo habrá más adelante.
+    if (end < 0) break;
+    const inner = text.slice(open.lastIndex, end);
+    const cut = inner.indexOf("::");
+    out.push({ from: m.index, to: end + 2, n: Number(m[1]), answer: cut < 0 ? inner : inner.slice(0, cut), hint: cut < 0 ? "" : inner.slice(cut + 2) });
+    open.lastIndex = end + 2;
+  }
+  return out;
+}
 
 /** Una tarjeta por número de hueco: el suyo se tapa (con su pista) y los demás se leen. */
 export function clozeCards(text: string): { front: string; back: string }[] {
-  const numbers = [...new Set([...text.matchAll(CLOZE)].map((m) => Number(m[1])))].sort((a, b) => a - b).slice(0, 50);
+  const found = gaps(text);
+  const numbers = [...new Set(found.map((g) => g.n))].sort((a, b) => a - b).slice(0, 50);
   return numbers.map((n) => {
+    let front = "";
+    let at = 0;
     const hidden: string[] = [];
-    const front = text.replace(CLOZE, (_, num: string, answer: string, hint?: string) => {
-      if (Number(num) !== n) return answer;
-      hidden.push(answer);
-      return `[${hint || "…"}]`;
-    });
-    return { front, back: hidden.join(", ") };
+    for (const g of found) {
+      front += text.slice(at, g.from) + (g.n === n ? `[${g.hint || "…"}]` : g.answer);
+      if (g.n === n) hidden.push(g.answer);
+      at = g.to;
+    }
+    return { front: front + text.slice(at), back: hidden.join(", ") };
   });
 }
 

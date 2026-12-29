@@ -44,7 +44,7 @@ export function ImportDeck({ courseId, topics }: { courseId: string; topics: { i
       const r = await source();
       if (!r.cards.length) throw new Error("No encontramos tarjetas. Hace falta una columna para el anverso y otra para el reverso.");
       setReport(r);
-      setTag(name.replace(/\.[a-z]+$/i, "").slice(0, 40));
+      setTag(cleanTags([name.replace(/\.[a-z]+$/i, "")])[0] ?? "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo leer el archivo.");
     } finally {

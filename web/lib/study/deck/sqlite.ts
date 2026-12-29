@@ -15,10 +15,13 @@ export class SqliteReader {
   private usable: number;
   private tables = new Map<string, number>();
   private utf8 = new TextDecoder();
+  /** Bytes de registros aún permitidos: muchas celdas apuntando a lo mismo no multiplican el archivo. */
+  private budget: number;
 
   constructor(private bytes: Uint8Array) {
     if (bytes.length < 100 || this.utf8.decode(bytes.subarray(0, 15)) !== "SQLite format 3") throw corrupt();
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.budget = bytes.length * 2 + 65536;
     const size = this.view.getUint16(16);
     this.pageSize = size === 1 ? 65536 : size;
     this.usable = this.pageSize - bytes[20];
@@ -33,10 +36,10 @@ export class SqliteReader {
     return this.tables.has(table);
   }
 
-  /** Filas de la tabla en orden de rowid, hasta limit. Sin esa tabla, ninguna. */
-  rows(table: string, limit: number): SqlRow[] {
+  /** Filas de la tabla en orden de rowid, hasta limit, una a una. Sin esa tabla, ninguna. */
+  *rows(table: string, limit: number): Generator<SqlRow> {
     const root = this.tables.get(table);
-    return root === undefined ? [] : [...this.walk(root, limit)];
+    if (root !== undefined) yield* this.walk(root, limit);
   }
 
   private *walk(root: number, limit: number): Generator<SqlRow> {
@@ -64,12 +67,17 @@ export class SqliteReader {
         for (let i = cells - 1; i >= 0; i--) stack.push(this.view.getUint32(cellAt(i)));
         continue;
       }
+      const used = new Set<number>();
       for (let i = 0; i < cells; i++) {
         if (count++ >= limit) return;
         let at = cellAt(i);
+        if (used.has(at)) throw corrupt();
+        used.add(at);
         const [length, a] = this.varint(at);
         const [rowid, b] = this.varint(at + a);
         at += a + b;
+        this.budget -= length + 16;
+        if (this.budget < 0) throw corrupt();
         yield { rowid, values: this.record(this.payload(at, length, start + this.pageSize)) };
       }
     }

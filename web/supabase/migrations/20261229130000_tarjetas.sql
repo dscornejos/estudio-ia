@@ -43,7 +43,7 @@ revoke all on function public.clean_tags(jsonb) from public, anon, authenticated
 -- ---------------------------------------------------------------------------
 -- 3. Crear (a mano o al importar). p_cards: [{"front", "back", "tags"?, "topic_id"?}], máximo 200 por
 --    llamada. Una tarjeta igual (mismo anverso y reverso) en la materia se salta, así que reintentar un
---    lote no duplica nada. Tope por cuenta: 20 000 tarjetas.
+--    lote no duplica nada. Tope por cuenta: 20 000 tarjetas y 10 millones de caracteres.
 -- ---------------------------------------------------------------------------
 create function public.create_cards(p_course_id uuid, p_origin text, p_cards jsonb)
 returns table (created integer, skipped integer)
@@ -52,6 +52,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_owner uuid := auth.uid();
   v_total integer;
+  v_chars bigint;
   v_created integer;
 begin
   if v_owner is null then raise exception 'sin sesión' using errcode = 'EI401'; end if;
@@ -98,8 +99,10 @@ begin
   from fresh f order by f.n;
   get diagnostics v_created = row_count;
 
-  select count(*) into v_total from public.study_items where owner_id = v_owner and type = 'flashcard';
-  if v_total > 20000 then raise exception 'máximo de tarjetas' using errcode = 'EI432'; end if;
+  -- Tope de cantidad y de texto (~10 millones de caracteres): la búsqueda recorre todo lo de la materia.
+  select count(*), coalesce(sum(char_length(body ->> 'front') + char_length(body ->> 'back')), 0) into v_total, v_chars
+  from public.study_items where owner_id = v_owner and type = 'flashcard';
+  if v_created > 0 and (v_total > 20000 or v_chars > 10000000) then raise exception 'máximo de tarjetas' using errcode = 'EI432'; end if;
 
   return query select v_created, jsonb_array_length(p_cards) - v_created;
 end $$;
@@ -192,7 +195,8 @@ grant execute on function public.fold_text(text) to authenticated, service_role;
 
 create function public.search_cards(
   p_course_id uuid, p_query text default null, p_topic_id uuid default null, p_no_topic boolean default false,
-  p_tag text default null, p_hidden boolean default false, p_limit integer default 50, p_offset integer default 0)
+  p_tag text default null, p_hidden boolean default false, p_limit integer default 50, p_offset integer default 0,
+  p_oldest_first boolean default false)
 returns table (id uuid, topic_id uuid, origin text, format text, front text, back text, tags text[],
                edited boolean, total bigint)
 language sql stable security invoker set search_path = '' as $$
@@ -204,7 +208,7 @@ language sql stable security invoker set search_path = '' as $$
     and (not coalesce(p_no_topic, false) or i.topic_id is null)
     and (p_tag is null or p_tag = any (i.tags))
     and (p_query is null or strpos(public.fold_text((i.body ->> 'front') || ' ' || (i.body ->> 'back')), public.fold_text(p_query)) > 0)
-  order by i.created_at desc, i.id
+  order by case when p_oldest_first then i.created_at end asc, i.created_at desc, i.id
   limit least(greatest(coalesce(p_limit, 50), 1), 1000)
   offset greatest(coalesce(p_offset, 0), 0);
 $$;
@@ -219,10 +223,10 @@ $$;
 revoke all on function
   public.create_cards(uuid, text, jsonb), public.update_card(uuid, text, text, uuid, jsonb),
   public.bulk_cards(uuid, uuid[], text, uuid, text),
-  public.search_cards(uuid, text, uuid, boolean, text, boolean, integer, integer), public.card_tags(uuid)
+  public.search_cards(uuid, text, uuid, boolean, text, boolean, integer, integer, boolean), public.card_tags(uuid)
   from public, anon, authenticated;
 grant execute on function
   public.create_cards(uuid, text, jsonb), public.update_card(uuid, text, text, uuid, jsonb),
   public.bulk_cards(uuid, uuid[], text, uuid, text),
-  public.search_cards(uuid, text, uuid, boolean, text, boolean, integer, integer), public.card_tags(uuid)
+  public.search_cards(uuid, text, uuid, boolean, text, boolean, integer, integer, boolean), public.card_tags(uuid)
   to authenticated;

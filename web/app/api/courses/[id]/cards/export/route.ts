@@ -24,7 +24,7 @@ export async function GET(request: Request, { params }: Ctx) {
 
   const parts = [format === "csv" ? CSV_HEADER : ankiHeader(course.name as string)];
   for (let offset = 0; ; offset += PAGE) {
-    const { data, error } = await s.supabase.rpc("search_cards", searchArgs(id, f.data, PAGE, offset));
+    const { data, error } = await s.supabase.rpc("search_cards", { ...searchArgs(id, f.data, PAGE, offset), p_oldest_first: true });
     if (error) return fromDbError(error, ROUTE, s.userId);
     const rows = (data ?? []) as CardRow[];
     // Del más antiguo al más nuevo, como se crearon o venían en el archivo.

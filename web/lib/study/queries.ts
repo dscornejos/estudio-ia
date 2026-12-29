@@ -53,21 +53,30 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
  */
 export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
   const nowIso = new Date().toISOString();
-  const base = sb.from("card_schedule").select("study_item_id, topic_id, due_at, interval_days, ease, reps", { count: "exact" }).eq("course_id", courseId);
-  const { data: sched, error, count } = await (practice
-    ? base.order("interval_days", { ascending: true }).order("ease", { ascending: true })
-    : base.lte("due_at", nowIso).order("due_at", { ascending: true }))
-    .order("study_item_id", { ascending: true })
-    .limit(personal && !practice ? Math.max(limit, 500) : limit);
+  const base = () => sb.from("card_schedule").select("study_item_id, topic_id, due_at, interval_days, ease, reps, last_reviewed_at", { count: "exact" }).eq("course_id", courseId);
+  const size = personal && !practice ? Math.max(limit, 500) : limit;
+  // Lo ya repasado y vencido va antes que lo nunca visto: un mazo recién importado no puede dejarlo fuera.
+  const found = practice
+    ? [await base().order("interval_days", { ascending: true }).order("ease", { ascending: true }).order("study_item_id").limit(size)]
+    : await Promise.all(
+        [base().not("last_reviewed_at", "is", null), base().is("last_reviewed_at", null)].map((q) =>
+          q.lte("due_at", nowIso).order("due_at", { ascending: true }).order("study_item_id").limit(size),
+        ),
+      );
+  const error = found.find((f) => f.error)?.error;
   if (error) return { error };
-  let rows = sched ?? [];
+  const count = found.reduce((n, f) => n + (f.count ?? 0), 0);
+  let rows = found.flatMap((f) => f.data ?? []);
+  // Sin personalizar, el cupo se llena en ese orden; personalizando, orderDue elige entre todas.
+  if (!(personal && !practice)) rows = rows.slice(0, limit);
   if (personal && !practice && rows.length > 1) {
     // Sin la fuerza por tema se ordena igual, por atraso y dificultad.
     const { data: strength } = await sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId);
     const by = new Map((strength ?? []).filter((s) => s.strength !== null).map((s) => [s.topic_id as string, Number(s.strength)]));
-    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) }) as DueRow), by, limit);
+    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) }) as DueRow), by, limit) as typeof rows;
   }
-  if (rows.length === 0) return { cards: [], total: count ?? 0 };
+  rows = rows.slice(0, limit);
+  if (rows.length === 0) return { cards: [], total: count };
   const { data: items, error: e2 } = await sb.from("study_items").select(ITEM_COLUMNS).in("id", rows.map((r) => r.study_item_id));
   if (e2) return { error: e2 };
   const byId = new Map(((items ?? []) as ItemDb[]).map((i) => [i.id, i]));
@@ -88,7 +97,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     const it = byId.get(r.study_item_id);
     if (it) cards.push({ ...itemJson(it, names), due_at: r.due_at, reps: r.reps, topic: it.topic_id ? (topicNames.get(it.topic_id) ?? null) : null });
   }
-  return { cards, total: count ?? cards.length };
+  return { cards, total: count };
 }
 
 /** Todas las filas de una consulta: la API devuelve como máximo 1000 por petición aunque se pidan más. */

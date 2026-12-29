@@ -43,9 +43,9 @@ export type Dropped = { media: number };
 /** HTML de un campo de Anki a texto plano, con las fórmulas en el formato que dibuja la app. */
 export function htmlToText(html: string, dropped?: Dropped): string {
   let s = html
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?(<\/\1\s*>|$)/gi, "")
+    .replace(/<(script|style)\b[^<>]*>[\s\S]*?(<\/\1\s*>|$)/gi, "")
     .replace(/<!--[\s\S]*?(-->|$)/g, "")
-    .replace(/\[sound:[^\]\n]*\]/g, () => {
+    .replace(/\[sound:[^[\]\n]*\]/g, () => {
       if (dropped) dropped.media++;
       return "";
     })
@@ -62,13 +62,25 @@ export function htmlToText(html: string, dropped?: Dropped): string {
     // Solo lo que parece una etiqueta: "a < b" escrito sin escapar se conserva.
     .replace(/<\/?[a-z][^<>]*>/gi, "");
   s = decodeEntities(s)
-    .replace(/\[\$\$\]([\s\S]*?)\[\/\$\$\]/g, (_, f: string) => `$$${f.trim()}$$`)
-    .replace(/\[\$\]([\s\S]*?)\[\/\$\]/g, (_, f: string) => `$${f.trim()}$`);
+    .replace(/\[\$\$\]((?:(?!\[\$\$\])[\s\S])*?)\[\/\$\$\]/g, (_, f: string) => `$$${f.trim()}$$`)
+    .replace(/\[\$\]((?:(?!\[\$\])[\s\S])*?)\[\/\$\]/g, (_, f: string) => `$${f.trim()}$`);
   return tidy(s);
 }
 
+/** Sin caracteres que la base rechaza: el nulo y las mitades sueltas de un par sustituto. */
+export const wellFormed = (s: string) => s.replace(/[\u0000\p{Surrogate}]/gu, "");
+
 export function cleanTags(tags: string[]): string[] {
-  return [...new Set(tags.map((t) => t.replace(/\s+/g, " ").trim().slice(0, MAX_TAG).trim()).filter(Boolean))].slice(0, MAX_TAGS);
+  const one = (t: string) => {
+    let out = "";
+    // Por caracteres completos, hasta el largo que admite la API.
+    for (const ch of wellFormed(t).replace(/[\u0001-\u001f\u007f\s]+/g, " ").trim()) {
+      if (out.length + ch.length > MAX_TAG) break;
+      out += ch;
+    }
+    return out.trim();
+  };
+  return [...new Set(tags.map(one).filter(Boolean))].slice(0, MAX_TAGS);
 }
 
 /** Recorta sin partir un carácter de dos unidades (emojis, símbolos matemáticos). */
@@ -88,8 +100,8 @@ export class DeckBuilder {
   report: DeckReport = { cards: [], skipped: 0, truncated: 0, media: 0, limited: false };
 
   add(front: string, back: string, tags: string[] = []): void {
-    const f = clip(front.trim(), MAX_FRONT);
-    const b = clip(back.trim(), MAX_BACK);
+    const f = clip(wellFormed(front).trim(), MAX_FRONT);
+    const b = clip(wellFormed(back).trim(), MAX_BACK);
     if (!f || !b) {
       this.report.skipped++;
       return;

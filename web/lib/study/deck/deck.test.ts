@@ -3,7 +3,8 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { clozeCards, DeckError, parseApkg } from "./apkg";
 import { ankiHeader, ankiRow, CSV_HEADER, csvRow, decodeText, parseTextDeck } from "./csv";
-import { htmlToText, MAX_BACK } from "./text";
+import { safeTex } from "@/components/math-text";
+import { cleanTags, htmlToText, MAX_BACK } from "./text";
 import { batches } from "./upload";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url)));
@@ -97,5 +98,30 @@ describe("lotes", () => {
     const big = batches(Array.from({ length: 100 }, (_, i) => ({ front: `${i}`, back: "ñ".repeat(4000), tags: [] })));
     expect(big.every((b) => new TextEncoder().encode(JSON.stringify(b)).length < 750 * 1024)).toBe(true);
     expect(big.flat()).toHaveLength(100);
+  });
+});
+
+describe("archivos hechos para hacer daño", () => {
+  const fast = (run: () => unknown) => {
+    const t = performance.now();
+    run();
+    expect(performance.now() - t).toBeLessThan(1000);
+  };
+  it("huecos, scripts y fórmulas sin cerrar no congelan la lectura", () => {
+    fast(() => clozeCards("{{c1::a".repeat(4200)));
+    for (const bit of ["<script", "<style ", "[sound:", "[$]", "[$$]", "<!--"]) fast(() => htmlToText(bit.repeat(30_000 / bit.length)));
+  });
+  it("las fórmulas con macros propias no se interpretan", () => {
+    expect(safeTex("\\frac{a}{b} \\leq \\lambda")).toBe(true);
+    for (const t of ["\\def\\a{x}", "\\newcommand{\\a}{x}", "\\gdef\\a{}", "x".repeat(1501)]) expect(safeTex(t)).toBe(false);
+  });
+  it("una etiqueta no parte un emoji ni lleva caracteres nulos", () => {
+    const [tag] = cleanTags([`${"x".repeat(39)}🫀`]);
+    expect(tag).toBe("x".repeat(39));
+    expect(cleanTags(["a\u0000b\ud83e"])).toEqual(["ab"]);
+  });
+  it("nuestro CSV vuelve con sus etiquetas y sus tabuladores", () => {
+    const csv = CSV_HEADER + csvRow({ front: "a\tb", back: "c", tags: ["dos palabras"], topic: null });
+    expect(parseTextDeck(csv).cards).toEqual([{ front: "a b", back: "c", tags: ["dos palabras"] }]);
   });
 });

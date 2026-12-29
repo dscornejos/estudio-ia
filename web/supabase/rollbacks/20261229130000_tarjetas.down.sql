@@ -1,7 +1,7 @@
 -- Revierte 20261229130000_tarjetas.sql. ATENCIÓN: borra las tarjetas creadas a mano e importadas (con sus
 -- repasos) y las etiquetas: el esquema anterior no admite tarjetas sin cita.
 drop function if exists public.card_tags(uuid);
-drop function if exists public.search_cards(uuid, text, uuid, boolean, text, boolean, integer, integer);
+drop function if exists public.search_cards(uuid, text, uuid, boolean, text, boolean, integer, integer, boolean);
 drop function if exists public.fold_text(text);
 drop function if exists public.bulk_cards(uuid, uuid[], text, uuid, text);
 drop function if exists public.update_card(uuid, text, text, uuid, jsonb);

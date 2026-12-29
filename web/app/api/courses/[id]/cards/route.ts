@@ -34,7 +34,7 @@ export async function POST(request: Request, { params }: Ctx) {
   const parsed = createSchema.safeParse(await readJson(request));
   if (!parsed.success) return problem(422, "Datos inválidos", "Cada tarjeta necesita anverso (hasta 2000 caracteres) y reverso (hasta 4000).");
   const { data, error } = await s.supabase.rpc("create_cards", { p_course_id: id, p_origin: parsed.data.origin, p_cards: parsed.data.cards });
-  if (error?.code === "EI432") return problem(429, "Llegaste al máximo de 20 000 tarjetas", "Borra las que ya no uses para agregar más.");
+  if (error?.code === "EI432") return problem(429, "Llegaste al máximo de tarjetas de tu cuenta (20 000, o 10 millones de caracteres)", "Borra las que ya no uses para agregar más.");
   if (error) return fromDbError(error, ROUTE, s.userId);
   const r = (Array.isArray(data) ? data[0] : data) as { created: number; skipped: number };
   return Response.json(r, { status: 201 });

@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { MAX_BACK, MAX_FRONT, MAX_TAG, MAX_TAGS } from "./text";
+import { MAX_BACK, MAX_FRONT, MAX_TAG, MAX_TAGS, wellFormed } from "./text";
 
 /** Cuántas tarjetas caben en una petición (create_cards) y cuántas admite una acción en grupo. */
 export const BATCH = 200;
 export const BULK = 500;
 export const PAGE = 50;
 
-const front = z.string().trim().min(1).max(MAX_FRONT);
-const back = z.string().trim().min(1).max(MAX_BACK);
-const tags = z.array(z.string().max(MAX_TAG)).max(MAX_TAGS);
+const text = z.string().refine((s) => wellFormed(s) === s);
+const front = text.trim().min(1).max(MAX_FRONT);
+const back = text.trim().min(1).max(MAX_BACK);
+const tags = z.array(text.max(MAX_TAG)).max(MAX_TAGS);
 
 export const createSchema = z
   .object({

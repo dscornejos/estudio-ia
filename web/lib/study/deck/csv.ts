@@ -62,6 +62,15 @@ const SEPARATORS: Record<string, string> = { tab: "\t", comma: ",", semicolon: "
 /** Comilla que la exportación antepone para que una hoja de cálculo no lo tome por una fórmula. */
 const unguard = (s: string) => (/^'[=+\-@]/.test(s) ? s.slice(1) : s);
 
+/** Con una cabecera reconocible manda ella, aunque las celdas traigan tabuladores. */
+function headerDelimiter(text: string): string | null {
+  const line = text.slice(0, text.indexOf("\n") >>> 0).replace(/\r$/, "");
+  return ["\t", ";", ","].find((d) => {
+    const cells = line.split(d).map((c) => c.trim().replace(/^"|"$/g, ""));
+    return cells.some((c) => FRONT.test(c)) && cells.some((c) => BACK.test(c));
+  }) ?? null;
+}
+
 export function parseTextDeck(source: string, fileName = ""): DeckReport {
   let text = source.replace(/^\ufeff/, "");
   const meta: Record<string, string> = {};
@@ -76,7 +85,8 @@ export function parseTextDeck(source: string, fileName = ""): DeckReport {
   const separator = meta.separator;
   const delimiter = separator
     ? (SEPARATORS[separator.trim().toLowerCase()] ?? separator[0])
-    : /\.tsv$/i.test(fileName) ? "\t" : detectDelimiter(text);
+    : /\.tsv$/i.test(fileName) ? "\t" : (headerDelimiter(text) ?? detectDelimiter(text));
+  const own = text.startsWith(CSV_HEADER.slice(1).trimEnd());
   const rows = parseDelimited(text, delimiter);
 
   // Columnas que no son contenido (Anki las numera desde 1).
@@ -114,8 +124,9 @@ export function parseTextDeck(source: string, fileName = ""): DeckReport {
     const rowTags = tags >= 0 ? (r[tags] ?? "").split(delimiter === ";" ? "," : /[ ;,]/) : [];
     const deckName = deckColumn >= 0 ? (r[deckColumn] ?? "").replaceAll("::", " · ") : "";
     // Las etiquetas de Anki se separan por espacios; una celda con comas permite etiquetas de varias palabras.
-    const own = tags >= 0 && !separator && /,/.test(r[tags] ?? "") ? (r[tags] ?? "").split(",") : rowTags;
-    deck.add(read(r[front]), read(r[back]), cleanTags([deckName, ...own, ...globalTags]));
+    // Nuestro CSV separa las etiquetas solo por comas: "dos palabras" es una.
+    const rowList = tags >= 0 && !separator && (own || /,/.test(r[tags] ?? "")) ? (r[tags] ?? "").split(",") : rowTags;
+    deck.add(read(r[front]), read(r[back]), cleanTags([deckName, ...rowList, ...globalTags]));
   }
   deck.report.media = dropped.media;
   return deck.report;
