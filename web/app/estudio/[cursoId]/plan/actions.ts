@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { log } from "@/lib/log";
-import { stripInvisible } from "@/lib/text/invisible";
+import { stripInvisible, wellFormed } from "@/lib/text/invisible";
 import { sessionOrRedirect } from "../../session";
 
 export type ActionResult = { error?: string };
@@ -36,7 +36,7 @@ const closeSchema = z
     feeling: z.enum(["mejor", "esperado", "peor"]),
     score: z.number().min(0).max(9999).nullable(),
     max: z.number().positive().max(9999).nullable(),
-    note: z.string().max(1000).transform(stripInvisible),
+    note: z.string().max(1000).transform((t) => stripInvisible(wellFormed(t))),
     hard: z.array(z.uuid()).max(100),
   })
   .refine((v) => v.score === null || (v.max !== null && v.score <= v.max));

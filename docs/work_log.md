@@ -345,3 +345,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: 588 tests, lint, tipos, build y el mismo recorrido de ataque repetido sin ningún 500.
 - No verificado: Gemini real, Safari, la app publicada. La suite SQL no se repitió en local (no cambió SQL); corre en el CI.
 - Riesgo residual: repasos, respuestas y mensajes del tutor no tienen tope de filas por cuenta (cola de pendientes; importa al abrir el registro).
+
+## 2026-12-29 · Camino al examen (DU-12)
+
+- Producido: migración `20261229170000_examen.sql` (+ reversión y tests), `web/lib/study/exam/`, la parte de arriba de «Plan» y el siguiente paso de la portada. Diseño en `design_docs/camino_examen.md`. Sin llamadas a la IA y sin entradas nuevas en el menú.
+- Revisión independiente: 8 hallazgos. El grave: el camino volvía cada día a los primeros temas y otros no se veían nunca; ahora va por vueltas y un test vive el camino entero día a día. Corregidos también el inicio heredado tras cerrar un examen, el camino apagado sin aviso, la portada con varios cursos y el tramo de siete días. Aceptado: una fecha cambiada después de pasada cuenta como examen nuevo.
+- Verificado: lint, tipos, tests, build, tests SQL con reversión y reaplicación; recorrido con navegador y Supabase local a 390 y 1280 px, también con el ajuste apagado, con dos cursos y con la base sin la migración. axe señaló un contraste, corregido; tras corregirlo se repitió en la vista principal del plan, sin fallos.
+- No verificado: uso real durante semanas, teléfono físico, lector de pantalla. La migración no está aplicada en línea ni en la laptop; sin ella la app sigue como antes, sin el camino.
