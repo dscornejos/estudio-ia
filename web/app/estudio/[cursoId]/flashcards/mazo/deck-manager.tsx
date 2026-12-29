@@ -123,7 +123,7 @@ export function DeckManager({ courseId, topics }: { courseId: string; topics: To
       <SectionTitle courseId={courseId} pair="flashcards" at="flashcards/mazo" />
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 max-sm:*:px-2">
         <button type="button" className={btnPrimary} onClick={() => setCreating(true)} disabled={creating}>Nueva tarjeta</button>
-        <Link href={`/estudio/${courseId}/flashcards/importar`} className={btnSecondary}>Importar<span className="max-sm:sr-only"> de Anki o CSV</span></Link>
+        <Link href={`/estudio/${courseId}/flashcards/importar`} className={btnSecondary}><span>Importar<span className="max-sm:sr-only"> de Anki o CSV</span></span></Link>
       </div>
       {creating && (
         <CardForm title="Nueva tarjeta" saveLabel="Guardar" topics={topics} onClose={() => setCreating(false)} onSave={create}

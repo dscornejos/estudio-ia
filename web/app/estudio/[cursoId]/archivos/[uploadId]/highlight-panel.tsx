@@ -108,10 +108,10 @@ export function HighlightPanel({
         />
       ) : (
         <>
-          <fieldset className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+          <fieldset className="grid grid-cols-[auto_auto_auto] gap-2 sm:flex sm:flex-wrap">
             <legend className="sr-only">Tipo de subrayado</legend>
             {HIGHLIGHT_KINDS.map((k) => (
-              <label key={k} className="flex min-h-11 cursor-pointer items-center justify-center rounded-[0.625rem] border border-zinc-300 px-1 text-[0.9rem] sm:px-3 sm:text-[0.95rem] has-[:checked]:border-blue-700 has-[:checked]:font-bold has-[:checked]:ring-1 has-[:checked]:ring-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:border-zinc-600 dark:has-[:checked]:border-blue-300 dark:has-[:checked]:ring-blue-300">
+              <label key={k} className="flex min-h-11 cursor-pointer items-center justify-center rounded-[0.625rem] border border-zinc-300 px-1 text-[0.9rem] whitespace-nowrap sm:px-3 sm:text-[0.95rem] has-[:checked]:border-blue-700 has-[:checked]:font-bold has-[:checked]:ring-1 has-[:checked]:ring-blue-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:border-zinc-600 dark:has-[:checked]:border-blue-300 dark:has-[:checked]:ring-blue-300">
                 <input type="radio" name="tipo" className="sr-only" checked={h.kind === k} onChange={() => void patch({ kind: k }, "Tipo cambiado.")} />
                 <span className={SWATCH[k]}>{KIND_LABEL[k]}</span>
               </label>

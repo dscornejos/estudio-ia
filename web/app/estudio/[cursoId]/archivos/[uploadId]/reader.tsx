@@ -421,11 +421,11 @@ export function Reader({
               // Sin esto, pulsar un botón quitaría la selección del texto.
               onPointerDown={() => { holding.current = !tapping; }}
               onMouseDown={(e) => e.preventDefault()}
-              className="grid grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap"
+              className="grid grid-cols-[auto_auto_auto] items-center gap-2 sm:flex sm:flex-wrap"
             >
               <div className="col-span-3 flex items-center justify-between sm:mr-2"><p className="font-semibold">Subrayar como</p><button type="button" className={`${linkBtn} px-1 py-2 sm:hidden`} onClick={clearDraft}>Cancelar</button></div>
               {HIGHLIGHT_KINDS.map((k) => (
-                <button key={k} type="button" disabled={saving} className={`${btnSecondary} px-1.5! text-[0.9rem] sm:px-3! sm:text-base`} onClick={() => void mark(k)}><span className={SWATCH[k]}>{KIND_LABEL[k]}</span></button>
+                <button key={k} type="button" disabled={saving} className={`${btnSecondary} px-1! text-[0.9rem] whitespace-nowrap sm:px-3! sm:text-base`} onClick={() => void mark(k)}><span className={SWATCH[k]}>{KIND_LABEL[k]}</span></button>
               ))}
               <button type="button" className={`${linkBtn} px-2 py-2 max-sm:hidden`} onClick={clearDraft}>Cancelar</button>
               {error && <p role="alert" className="col-span-3 basis-full text-sm text-red-800 dark:text-red-300">{error}</p>}

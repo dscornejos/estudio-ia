@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons";
 import { btnSecondary, field } from "@/components/study-ui";
 import { useFocusChrome } from "@/components/use-focus-chrome";
 
@@ -53,7 +54,7 @@ export function FocusMode() {
     <div className={`flex flex-col gap-2 ${on ? "w-full" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-pressed={on} className={`${btnSecondary} max-sm:px-3`} onClick={() => setOn((v) => !v)}>
-          {on ? "Salir" : "Concentrarme"}
+          {on ? "Salir" : <><span className="sm:hidden"><Icon name="simulacro" /></span><span className="max-sm:sr-only">Concentrarme</span></>}
         </button>
         {on && (
           <>
