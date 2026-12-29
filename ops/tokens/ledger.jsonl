@@ -16,3 +16,4 @@
 {"input_tokens": 117453, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 39151, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-29T04:04:13Z", "unit": "TEC-2912"}
 {"input_tokens": 149289, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 49763, "phase": "build", "source": "estimate", "ts": "2026-12-29T09:10:32Z", "unit": "TEC-2912B"}
 {"input_tokens": 140658, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 46886, "phase": "build", "source": "estimate", "ts": "2026-12-29T09:05:06Z", "unit": "QA-2912"}
+{"input_tokens": 156717, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 52239, "phase": "build", "source": "estimate", "ts": "2026-12-29T13:59:02Z", "unit": "PRUEBA-2"}

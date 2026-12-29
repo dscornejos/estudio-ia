@@ -41,7 +41,7 @@ type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
  * Las marcadas "Otra vez" vuelven al final de la sesión como práctica: esa vuelta no se guarda, para
  * no alterar el calendario de repasos.
  */
-export function ReviewSession({ cards, total, courseId, practiceOnly = false }: { cards: ReviewCard[]; total: number; courseId: string; practiceOnly?: boolean }) {
+export function ReviewSession({ cards, total, freshLeft = 0, courseId, practiceOnly = false }: { cards: ReviewCard[]; total: number; /** Nuevas que no entraron en esta tanda. */ freshLeft?: number; courseId: string; practiceOnly?: boolean }) {
   const router = useRouter();
   const [retryCards, setRetryCards] = useState<ReviewCard[]>([]);
   const queue = [...cards, ...retryCards];
@@ -218,7 +218,11 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         <NightPanel id="cielo-repaso" values={lights} title={<h3 className={panelTitle}>¡Repaso de hoy terminado!</h3>}>
           <p className={panelText}>
           Repasaste {log.length} {log.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
-          {total > cards.length ? ` Te quedan ${total - cards.length} por repasar; puedes seguir o dejarlas para luego.` : " Vuelve mañana."}
+          {total - cards.length > freshLeft
+            ? ` Te quedan ${total - cards.length - freshLeft} por repasar; puedes seguir o dejarlas para luego.`
+            : freshLeft > 0
+              ? ` ${freshLeft === 1 ? "Queda 1 nueva" : `Quedan ${freshLeft} nuevas`} para los próximos días; si quieres, adelanta ahora.`
+              : " Vuelve mañana."}
           {inFlight > 0 && " Guardando tus últimas respuestas…"}
           </p>
         </NightPanel>

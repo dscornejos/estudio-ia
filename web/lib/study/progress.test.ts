@@ -9,7 +9,7 @@ describe("computeProgress", () => {
   it("sin datos devuelve todo en cero", () => {
     const p = computeProgress({ cards: [], answers: [], topics: [], now });
     expect(p.topics).toEqual([]);
-    expect(p.totals).toEqual({ cards: 0, mastered: 0, due: 0 });
+    expect(p.totals).toEqual({ cards: 0, mastered: 0, due: 0, waiting: 0 });
     expect(p.upcoming.every((u) => u.count === 0)).toBe(true);
   });
 
@@ -27,7 +27,7 @@ describe("computeProgress", () => {
     const t = p.topics[0];
     expect(t).toMatchObject({ name: "Ciclo cardíaco", cards: 3, new: 1, learning: 1, mastered: 1, due: 1, mock_accuracy: null });
     expect(t.domain).toBe(Math.round(((0 + 3 / 21 + 1) / 3) * 100));
-    expect(p.totals).toEqual({ cards: 3, mastered: 1, due: 1 });
+    expect(p.totals).toEqual({ cards: 3, mastered: 1, due: 1, waiting: 0 });
   });
 
   it("una tarjeta fallada está aprendiéndose, no es nueva", () => {
@@ -66,5 +66,25 @@ describe("computeProgress", () => {
       now,
     });
     expect(p.upcoming.map((u) => u.count)).toEqual([2, 0, 1, 0, 0, 0, 0]);
+  });
+
+  it("un mazo grande recién importado entra al ritmo de la meta diaria, después de los repasos", () => {
+    const fresh = Array.from({ length: 100 }, () => ({ topic_id: null, due_at: iso(0), interval_days: 0, reps: 0, last_reviewed_at: null }));
+    const seen = (day: number) => ({ topic_id: null, due_at: iso(day), interval_days: 1, reps: 1, last_reviewed_at: iso(-1) });
+    const p = computeProgress({ topics: [], cards: [...fresh, seen(-1), seen(-1), seen(1)], answers: [], now, pace: { daily: 30, done: 8 } });
+    // Hoy: 2 repasos y 20 nuevas (30 - 8 ya hechas - 2); mañana 1 y 29; luego 30, y las 21 que quedan.
+    expect(p.totals).toMatchObject({ due: 22, waiting: 80 });
+    expect(p.upcoming.map((u) => u.count)).toEqual([22, 30, 30, 21, 0, 0, 0]);
+  });
+
+  it("con la meta cumplida no pide nuevas, pero sí los repasos vencidos", () => {
+    const p = computeProgress({
+      topics: [], answers: [], now, pace: { daily: 30, done: 45 },
+      cards: [
+        { topic_id: null, due_at: iso(0), interval_days: 0, reps: 0, last_reviewed_at: null },
+        { topic_id: null, due_at: iso(-1), interval_days: 1, reps: 1, last_reviewed_at: iso(-2) },
+      ],
+    });
+    expect(p.totals).toMatchObject({ due: 1, waiting: 1 });
   });
 });

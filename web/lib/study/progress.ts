@@ -1,3 +1,5 @@
+import { newToday } from "./pace";
+
 /** Cálculo puro del progreso (DU-06): dominio por tema y próximos repasos. Sin acceso a datos. */
 
 /** Una tarjeta es "dominada" cuando su próximo repaso está a 21 días o más. */
@@ -30,7 +32,8 @@ export type TopicProgress = {
 export type Progress = {
   topics: TopicProgress[];
   upcoming: { in_days: number; count: number }[];
-  totals: { cards: number; mastered: number; due: number };
+  /** due: lo de hoy (repasos vencidos y las nuevas que caben). waiting: nuevas que entran otro día. */
+  totals: { cards: number; mastered: number; due: number; waiting: number };
 };
 
 const round = (n: number, d = 3) => Math.round(n * 10 ** d) / 10 ** d;
@@ -38,7 +41,7 @@ const round = (n: number, d = 3) => Math.round(n * 10 ** d) / 10 ** d;
 /** Número de día en Lima (UTC-5 todo el año), para que «mañana» sea mañana y no dentro de 24 horas. */
 const limaDay = (ms: number) => Math.floor((ms - 5 * 3_600_000) / 86_400_000);
 
-export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]; topics: TopicRef[]; now?: Date }): Progress {
+export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]; topics: TopicRef[]; now?: Date; /** Meta diaria y tarjetas ya repasadas hoy. Sin ella, todo lo nuevo cuenta hoy. */ pace?: { daily: number; done: number } }): Progress {
   const now = (input.now ?? new Date()).getTime();
   const names = new Map(input.topics.map((t) => [t.id, t.name]));
   const key = (id: string | null) => (id && names.has(id) ? id : NO_TOPIC);
@@ -51,7 +54,8 @@ export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]
   };
 
   const upcoming = Array.from({ length: UPCOMING_DAYS }, (_, i) => ({ in_days: i, count: 0 }));
-  let totalDue = 0;
+  let reviews = 0;
+  let fresh = 0;
   let totalMastered = 0;
   for (const c of input.cards) {
     const a = get(key(c.topic_id));
@@ -66,10 +70,22 @@ export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]
     const dueMs = new Date(c.due_at).getTime();
     if (dueMs <= now) {
       a.due++;
-      totalDue++;
+      if (c.last_reviewed_at) reviews++;
+    }
+    if (!c.last_reviewed_at) {
+      fresh++;
+      continue;
     }
     const day = Math.max(0, limaDay(dueMs) - limaDay(now));
     if (day < UPCOMING_DAYS) upcoming[day].count++;
+  }
+  const today = input.pace ? newToday({ ...input.pace, reviews, fresh }) : fresh;
+  let waiting = fresh - today;
+  upcoming[0].count += today;
+  for (const day of upcoming.slice(1)) {
+    const enter = newToday({ daily: input.pace?.daily ?? 0, done: 0, reviews: day.count, fresh: waiting });
+    day.count += enter;
+    waiting -= enter;
   }
   for (const m of input.answers) {
     const a = get(key(m.topic_id));
@@ -97,5 +113,5 @@ export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]
   });
   // Primero lo más débil; los temas sin datos al final.
   topics.sort((x, y) => (x.domain ?? 101) - (y.domain ?? 101) || x.name.localeCompare(y.name, "es"));
-  return { topics, upcoming, totals: { cards: input.cards.length, mastered: totalMastered, due: totalDue } };
+  return { topics, upcoming, totals: { cards: input.cards.length, mastered: totalMastered, due: reviews + today, waiting: fresh - today } };
 }

@@ -11,15 +11,16 @@ export const metadata: Metadata = { title: "Plan de estudio · Estudiora" };
 async function Plan({ params }: { params: Promise<{ cursoId: string }> }) {
   await requireSession();
   const { cursoId } = await params;
+  // La semana sale de las tarjetas: con las propias o importadas sirve aunque aún no haya material.
   return (
-    <NeedsMaterial section="plan" courseId={cursoId}>
-      <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-10">
+      <NeedsMaterial section="plan" courseId={cursoId}>
         <PlanView courseId={cursoId} />
-        <Suspense fallback={null}>
-          <WeekPlan courseId={cursoId} />
-        </Suspense>
-      </div>
-    </NeedsMaterial>
+      </NeedsMaterial>
+      <Suspense fallback={null}>
+        <WeekPlan courseId={cursoId} />
+      </Suspense>
+    </div>
   );
 }
 

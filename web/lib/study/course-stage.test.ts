@@ -6,7 +6,7 @@ describe("stageOf", () => {
   it("con un archivo listo se puede estudiar, aunque otro siga en cola o falle", () => {
     expect(stageOf(["listo", "procesando", "error"], 0)).toBe("listo");
   });
-  it("con tarjetas propias se puede estudiar sin material", () => {
+  it("lo ya generado sirve aunque se borre el material", () => {
     expect(stageOf([], 3)).toBe("listo");
     expect(stageOf(["error"], 1)).toBe("listo");
   });
