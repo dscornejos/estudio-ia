@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { looksMath, MathField } from "@/components/practice/math-field";
 import { letter } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
-import { btnPrimary, field, linkBtn, warning } from "@/components/study-ui";
+import { btnPrimary, field, linkBtn, muted, warning } from "@/components/study-ui";
 import { useFocusChrome } from "@/components/use-focus-chrome";
 import { apiJson, postJson, type ApiCorrection, type ApiMock } from "@/lib/generation/client";
 import { clearDraft, readDraft, saveDraft } from "./draft";
@@ -146,6 +147,11 @@ export function MockRunner({ mock, attemptId, endsAt, onDone, onExit }: Props) {
                   <span className="min-w-0 flex-1"><RichText text={opt} /></span>
                 </label>
               ))
+            ) : item.type === "exercise" && looksMath(item.front) ? (
+              <>
+                <MathField label={`Tu respuesta a la pregunta ${i + 1}`} hideLabel rows={4} maxLength={4000} value={answers[item.id] ?? ""} onChange={(v) => setAnswer(item.id, v)} />
+                <p className={`text-sm ${muted}`}>Escribe tus pasos si quieres y deja el resultado solo en la última línea: si es un número o una fórmula, se corrige al entregar.</p>
+              </>
             ) : (
               <textarea
                 aria-label={`Tu respuesta a la pregunta ${i + 1}`}

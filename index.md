@@ -281,6 +281,7 @@ okf_version: "0.2"
 
 # planning
 
+* [Plan — matemática y materias con cálculo](/planning/matematica.md) - Corregir resultados y desarrollos sin IA, y escribir fórmulas con comodidad en el celular.
 * [Plan — simulacros y ejercicios v2](/planning/practica-v2.md) - Qué se mejora en simulacros, ejercicios y cuaderno de errores, y cómo se cuida la cuota de la IA.
 * [Preguntas — Estudio IA](/planning/questions.md) - Preguntas de planificación de la app de estudio, bloqueantes y supuestos encolados.
 * [Requisitos — Estudio IA](/planning/requirements.md) - Requisitos funcionales y no funcionales de la app de estudio, cada uno explícito, implícito o supuesto.

@@ -70,7 +70,8 @@ const MINUTES: Record<ItemType, number> = { flashcard: 0.5, mcq: 1.5, exercise: 
 
 const MATH_GUIDE =
   "Enunciados completos, con todos los datos y unidades. Resuelve tú cada problema antes de escribir la respuesta y comprueba el " +
-  "resultado; en solution_steps cada paso dice qué regla se aplica y muestra la operación. Mezcla tipos de problema para que haya " +
+  "resultado. En exercise, back es solo el resultado, sin frases ni procedimiento, para poder compararlo con lo que escriba el estudiante: " +
+  "$\\\\frac{3}{4}$, $x = 2$ y $x = -3$, 4.9 m/s; una sola pregunta por problema. En solution_steps cada paso dice qué regla se aplica y muestra la operación. Mezcla tipos de problema para que haya " +
   "que elegir el método. Los distractores de mcq son resultados de errores típicos (signo, regla mal aplicada, unidades).";
 
 const DOMAIN_GUIDE: Record<Domain, string> = {

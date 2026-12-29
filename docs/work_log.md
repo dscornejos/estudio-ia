@@ -370,6 +370,14 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Riesgos residuales: el cupo gratuito da para unos 1800 archivos al mes; el espacio gratuito de la base y de los archivos es de todo el proyecto (P-055); la extracción no tiene aislamiento de red propio (P-053).
 - La migración debe aplicarse antes de usar este código: sin ella, los archivos nuevos no terminan de procesarse.
 
+## 2026-12-29 — MAT-2912 matemática y materias con cálculo
+
+- Producido: corrector de resultados equivalentes y revisor de desarrollos sin IA (`web/lib/math/`), campo con símbolos y vista previa, encaje en ejercicios, técnicas y simulacros, e indicación al modelo para que `back` traiga solo el resultado. Plan y decisiones en `planning/matematica.md`. Sin migración.
+- Revisión independiente: 7 hallazgos corregidos (el grave: una orden de LaTeX con nombre de propiedad de JavaScript rompía la pantalla).
+- Verificado: tests, lint, tipos y build; dos recorridos nuevos en `web/e2e/matematica.spec.ts` (celular y simulacro) con Supabase local.
+- No verificado: Gemini real siguiendo la indicación nueva sobre `back`, teléfono físico, lector de pantalla.
+- Riesgos residuales: si el modelo se equivoca en la respuesta, el corrector marcará como distinto un resultado correcto; por eso la nota se puede cambiar.
+
 ## 2026-12-29 · Empezar un curso nuevo más fácil
 
 - Cambios: en una cuenta vacía va primero el formulario, con fecha de examen opcional; el inicio dice «Estamos leyendo tu material» (o que el archivo falló) en vez de pedir que subas material otra vez; al subir se cierra el formulario y se ve el archivo, con aviso si tarda más de 10 minutos; con la IA apagada la generación lo dice al momento y, si no sale, ofrece escribir o importar tarjetas; «Borrar materia» queda como un enlace. Sin migraciones.
