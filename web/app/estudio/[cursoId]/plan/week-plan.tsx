@@ -34,7 +34,7 @@ export async function WeekPlan({ courseId }: { courseId: string }) {
   const focused = days.some((d) => d.topic);
   return (
     <section aria-labelledby="semana" className="flex flex-col gap-3">
-      <h2 id="semana" className="text-xl font-bold">Tu semana</h2>
+      <h3 id="semana" className="text-xl font-bold">Tu semana</h3>
       <p className={`max-w-prose ${muted}`}>
         {focused
           ? "Los temas que más te cuestan salen más días. Cambia sola a medida que respondes."

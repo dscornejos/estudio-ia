@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { btnPrimary, card, EmptyState, linkBtn, ListSkeleton, muted, ProgressBar } from "@/components/study-ui";
+import { NeedsMaterial } from "@/components/study/first-material";
 import { isUuid } from "@/lib/material/api";
 import { BUCKET_LABELS, CAUSE_FINDING, CAUSE_LABELS, DIFFICULTY_NAMES, pct } from "@/lib/study/learner/labels";
-import { CAUSES, MIN_TOPIC_ANSWERS, type Finding, type Profile, type TopicView } from "@/lib/study/learner/profile";
+import { CAUSES, MIN_TOPIC_ANSWERS, type Profile, type TopicView } from "@/lib/study/learner/profile";
 import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
 import type { Recommendation } from "@/lib/study/learner/recommend";
 import { TECHNIQUES, techniqueHref } from "@/lib/study/techniques";
@@ -30,108 +31,94 @@ function Row({ title, finding, effect, children }: { title: string; finding: Rea
   );
 }
 
-function show<T>(f: Finding<T>, known: (v: T) => ReactNode, missing: (n: number) => string): ReactNode {
-  return f.known ? known(f.value) : <p className={muted}>Todavía no lo sé. {missing(f.missing)}</p>;
-}
 const Strong = ({ children }: { children: ReactNode }) => <p className="text-lg font-semibold">{children}</p>;
 
 function Findings({ p, adapt, bestTime }: { p: Profile; adapt: { intervals: boolean; practice: boolean; session: boolean }; bestTime: ReactNode }) {
   const m = p.memory.known ? p.memory.value : null;
+  const causes = p.causes.known ? p.causes.value : null;
   const off = "Tienes apagado este ajuste, así que no cambia nada.";
+  const pending = [
+    p.memory.known ? null : { title: "Tu memoria", text: `Necesito ${count(p.memory.missing, "repaso más", "repasos más")} de tarjetas que vuelven cada dos días o más.` },
+    p.causes.known ? null : { title: "Por qué fallas", text: `Cuando falles un ejercicio, toca qué pasó. Con ${count(p.causes.missing, "respuesta más", "respuestas más")} lo sabremos.` },
+    p.calibration.known ? null : { title: "Lo que crees saber", text: `Antes de responder un ejercicio, marca si estás seguro o dudas. ${p.calibration.missing === 1 ? "Falta 1 respuesta segura" : `Faltan ${p.calibration.missing} respuestas seguras`}.` },
+    p.level.known ? null : { title: "Dificultad", text: `Responde ${count(p.level.missing, "ejercicio más", "ejercicios más")}.` },
+    p.time.known ? null : { title: "Tu mejor hora", text: `Necesito verte estudiar en dos momentos distintos del día, tres días cada uno. Faltan al menos ${count(p.time.missing, "respuesta", "respuestas")}.`, extra: bestTime },
+    p.session.known ? null : { title: "Cuánto aguantas", text: `Necesito ${count(p.session.missing, "sesión más", "sesiones más")} de cinco minutos o más.` },
+  ].filter((x) => x !== null);
+  const known = p.memory.known || p.causes.known || p.calibration.known || p.level.known || p.time.known || p.session.known;
   return (
-    <dl className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700/70`}>
-      <Row
+    <>
+    {known && <dl className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700/70`}>
+      {p.memory.known && <Row
         title="Tu memoria"
-        finding={show(
-          p.memory,
-          (v) => (
-            <>
-              <Strong>{v.factor <= 0.85 ? "Olvidas antes de lo normal en esta materia." : v.factor >= 1.15 ? "Retienes más tiempo de lo normal en esta materia." : "Olvidas al ritmo normal en esta materia."}</Strong>
-              <p>Recordaste {v.recalled} de {v.reviews} tarjetas cuando te tocaba repasarlas. Lo esperado es 9 de cada 10.</p>
-            </>
-          ),
-          (n) => `Necesito ${count(n, "repaso más", "repasos más")} de tarjetas que vuelven cada dos días o más.`,
-        )}
+        finding={<>
+              <Strong>{p.memory.value.factor <= 0.85 ? "Olvidas antes de lo normal en esta materia." : p.memory.value.factor >= 1.15 ? "Retienes más tiempo de lo normal en esta materia." : "Olvidas al ritmo normal en esta materia."}</Strong>
+              <p>Recordaste {p.memory.value.recalled} de {p.memory.value.reviews} tarjetas cuando te tocaba repasarlas. Lo esperado es 9 de cada 10.</p>
+            </>}
         effect={m && (!adapt.intervals ? off : Math.abs(m.factor - 1) < 0.05 ? "Tus fechas de repaso son las normales." : `Un repaso que tocaría en 10 días te toca en ${Math.round(m.factor * 10)}. En cada tema se ajusta por separado cuando hay datos.`)}
-      />
-      <Row
+      />}
+      {causes && <Row
         title="Por qué fallas"
-        finding={show(
-          p.causes,
-          (v) => (
-            <>
-              <Strong>{v.main ? CAUSE_FINDING[v.main] : "Tus fallos tienen motivos variados."}</Strong>
-              <p>{CAUSES.filter((c) => v.counts[c] > 0).sort((a, b) => v.counts[b] - v.counts[a]).map((c) => `${CAUSE_LABELS[c]}: ${v.counts[c]}`).join(". ")}.</p>
-            </>
-          ),
-          (n) => `Cuando falles un ejercicio, toca qué pasó. Con ${count(n, "respuesta más", "respuestas más")} lo sabremos.`,
-        )}
-        effect={p.causes.known && p.causes.value.main && (adapt.practice ? "Con eso elegimos tus técnicas, y el tutor y los ejercicios nuevos lo tienen en cuenta." : off)}
-      />
-      <Row
+        finding={<>
+              <Strong>{causes.main ? CAUSE_FINDING[causes.main] : "Tus fallos tienen motivos variados."}</Strong>
+              <p>{CAUSES.filter((c) => causes.counts[c] > 0).sort((a, b) => causes.counts[b] - causes.counts[a]).map((c) => `${CAUSE_LABELS[c]}: ${causes.counts[c]}`).join(". ")}.</p>
+            </>}
+        effect={causes.main && (adapt.practice ? "Con eso elegimos tus técnicas, y el tutor y los ejercicios nuevos lo tienen en cuenta." : off)}
+      />}
+      {p.calibration.known && <Row
         title="Lo que crees saber"
-        finding={show(
-          p.calibration,
-          (v) => (
-            <>
-              <Strong>{v.verdict === "confiado" ? "A veces estás seguro y no es así." : v.verdict === "inseguro" ? "Sabes más de lo que crees." : "Sabes bien lo que sabes."}</Strong>
+        finding={<>
+              <Strong>{p.calibration.value.verdict === "confiado" ? "A veces estás seguro y no es así." : p.calibration.value.verdict === "inseguro" ? "Sabes más de lo que crees." : "Sabes bien lo que sabes."}</Strong>
               <p>
                 {[
-                  v.sure !== null && `Cuando dijiste estar seguro acertaste ${pct(v.sure)} (${count(v.sureCount, "respuesta", "respuestas")})`,
-                  v.doubt !== null && `cuando dudabas, ${pct(v.doubt)} (${count(v.doubtCount, "respuesta", "respuestas")})`,
+                  p.calibration.value.sure !== null && `Cuando dijiste estar seguro acertaste ${pct(p.calibration.value.sure)} (${count(p.calibration.value.sureCount, "respuesta", "respuestas")})`,
+                  p.calibration.value.doubt !== null && `cuando dudabas, ${pct(p.calibration.value.doubt)} (${count(p.calibration.value.doubtCount, "respuesta", "respuestas")})`,
                 ].filter(Boolean).join("; ").replace(/^c/, "C")}.
               </p>
-            </>
-          ),
-          (n) => `Antes de responder un ejercicio, marca si estás seguro o dudas. ${n === 1 ? "Falta 1 respuesta segura" : `Faltan ${n} respuestas seguras`}.`,
-        )}
+            </>}
         effect={p.calibration.known && "Lo que fallas estando seguro sale primero en tu cuaderno de errores."}
-      />
-      <Row
+      />}
+      {p.level.known && <Row
         title="Dificultad"
-        finding={show(
-          p.level,
-          (v) => (
-            <>
-              <Strong>Ahora te conviene practicar en dificultad {DIFFICULTY_NAMES[v.difficulty]}.</Strong>
-              <p>Aciertas {pct(v.accuracy)} en tus últimas {v.answers} respuestas de práctica.</p>
-            </>
-          ),
-          (n) => `Responde ${count(n, "ejercicio más", "ejercicios más")}.`,
-        )}
+        finding={<>
+              <Strong>Ahora te conviene practicar en dificultad {DIFFICULTY_NAMES[p.level.value.difficulty]}.</Strong>
+              <p>Aciertas {pct(p.level.value.accuracy)} en tus últimas {p.level.value.answers} respuestas de práctica.</p>
+            </>}
         effect={p.level.known && (adapt.practice ? "Es la que usamos al generar ejercicios, salvo que elijas otra." : off)}
-      />
-      <Row
+      />}
+      {p.time.known && <Row
         title="Tu mejor hora"
-        finding={show(
-          p.time,
-          (v) => (
-            <>
-              <Strong>{v.best ? `${BUCKET_LABELS[v.best]} recuerdas mejor.` : "Rindes parecido a cualquier hora."}</Strong>
-              <p>{v.buckets.map((b) => `${BUCKET_LABELS[b.bucket]}, ${pct(b.accuracy)} en ${b.answers} respuestas`).join(". ")}.</p>
-            </>
-          ),
-          (n) => `Necesito verte estudiar en dos momentos distintos del día, tres días cada uno. Faltan al menos ${count(n, "respuesta", "respuestas")}.`,
-        )}
+        finding={<>
+              <Strong>{p.time.value.best ? `${BUCKET_LABELS[p.time.value.best]} recuerdas mejor.` : "Rindes parecido a cualquier hora."}</Strong>
+              <p>{p.time.value.buckets.map((b) => `${BUCKET_LABELS[b.bucket]}, ${pct(b.accuracy)} en ${b.answers} respuestas`).join(". ")}.</p>
+            </>}
         effect={p.time.known && "Se compara cada respuesta con otras del mismo tipo, en todos tus cursos."}
       >
         {bestTime}
-      </Row>
-      <Row
+      </Row>}
+      {p.session.known && <Row
         title="Cuánto aguantas"
-        finding={show(
-          p.session,
-          (v) => (
-            <>
-              <Strong>{v.dropsAfter ? `Después de ${v.dropsAfter} minutos empiezas a fallar más.` : "No vemos que falles más al final de tus sesiones."}</Strong>
-              <p>Tus sesiones suelen durar {v.typical} minutos{v.secondsPerCard ? `, a unos ${v.secondsPerCard} segundos por tarjeta` : ""}.</p>
-            </>
-          ),
-          (n) => `Necesito ${count(n, "sesión más", "sesiones más")} de cinco minutos o más.`,
-        )}
+        finding={<>
+              <Strong>{p.session.value.dropsAfter ? `Después de ${p.session.value.dropsAfter} minutos empiezas a fallar más.` : "No vemos que falles más al final de tus sesiones."}</Strong>
+              <p>Tus sesiones suelen durar {p.session.value.typical} minutos{p.session.value.secondsPerCard ? `, a unos ${p.session.value.secondsPerCard} segundos por tarjeta` : ""}.</p>
+            </>}
         effect={p.session.known && p.session.value.dropsAfter !== null && p.session.value.secondsPerCard !== null && (adapt.session ? "Tus sesiones de repaso se cortan antes de ese punto." : off)}
-      />
-    </dl>
+      />}
+    </dl>}
+    {pending.length > 0 && (
+      <section aria-labelledby="faltan" className="flex flex-col gap-3">
+        <h4 id="faltan" className={known ? "mt-3 font-bold" : "sr-only"}>Lo que todavía no sabemos</h4>
+        <ul className="flex flex-col gap-3 rounded-xl border-2 border-dashed border-zinc-300 p-5 sm:p-6 dark:border-zinc-600">
+          {pending.map((x) => (
+            <li key={x.title} className="grid gap-x-6 gap-y-1 sm:grid-cols-[10.5rem_minmax(0,1fr)]">
+              <span className="font-bold">{x.title}</span>
+              <div className={`flex flex-col gap-2 ${muted}`}><p>{x.text}</p>{"extra" in x && x.extra}</div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    </>
   );
 }
 
@@ -195,29 +182,36 @@ async function Body({ params }: { params: Promise<{ cursoId: string }> }) {
     <div className="flex flex-col gap-10">
       <p className="max-w-prose">
         {profile.answers === 0
-          ? "Aquí verás qué se te olvida, por qué fallas y cuándo rindes mejor. Sale de tus repasos, ejercicios y simulacros; mientras no haya suficientes, te decimos cuántos faltan."
+          ? "Sale solo de tus repasos, ejercicios y simulacros, sin usar IA. Estudia como siempre: esto se llena solo."
           : `Sale de ${count(profile.answers, "respuesta tuya", "respuestas tuyas")} en este curso${settings.learn_since ? ` desde el ${new Date(settings.learn_since).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "long" })}` : ""}, sin usar IA. Si algo no es así, corrígelo: vale lo que digas tú.`}
       </p>
       <Advice courseId={cursoId} recs={recs} />
       <section aria-labelledby="sabemos" className="flex flex-col gap-3">
-        <h3 id="sabemos" className="text-xl font-bold">Lo que la app aprendió de ti</h3>
+        <h3 id="sabemos" className="text-xl font-bold">{profile.answers === 0 ? "Qué vamos a aprender de ti" : "Lo que la app aprendió de ti"}</h3>
         <Findings p={profile} adapt={adapt} bestTime={<BestTime key={settings.best_time ?? ""} value={settings.best_time} />} />
       </section>
-      <section aria-labelledby="temas" className="flex flex-col gap-3">
+      {profile.topics.length > 0 && <section aria-labelledby="temas" className="flex flex-col gap-3">
         <h3 id="temas" className="text-xl font-bold">Tema por tema</h3>
-        {profile.topics.length > 0 ? <Topics topics={profile.topics} adapt={settings.adapt_intervals} /> : <p className={muted}>Los temas aparecen cuando generas tarjetas o ejercicios.</p>}
-      </section>
+        <Topics topics={profile.topics} adapt={settings.adapt_intervals} />
+      </section>}
       <section aria-labelledby="cambia" className="flex flex-col gap-3">
         <h3 id="cambia" className="text-xl font-bold">Qué puede ajustar la app por ti</h3>
         <AdaptSwitches key={JSON.stringify(settings)} settings={settings} />
       </section>
-      <section aria-labelledby="borrar" className="flex flex-col gap-3 border-t border-zinc-300 pt-7 dark:border-zinc-700">
+      {profile.answers > 0 && <section aria-labelledby="borrar" className="flex flex-col gap-3 border-t border-zinc-300 pt-7 dark:border-zinc-700">
         <h3 id="borrar" className="text-xl font-bold">Empezar de cero</h3>
         <p className={`max-w-prose ${muted}`}>En la app nadie más ve este perfil. Puedes borrarlo cuando quieras.</p>
         <ForgetAll />
-      </section>
+      </section>}
     </div>
   );
+}
+
+async function Gate({ params }: { params: Promise<{ cursoId: string }> }) {
+  const { cursoId } = await params;
+  if (!isUuid(cursoId)) notFound();
+  await sessionOrRedirect();
+  return <NeedsMaterial section="perfil" courseId={cursoId}><Body params={params} /></NeedsMaterial>;
 }
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/perfil">) {
@@ -225,7 +219,7 @@ export default function Page(props: PageProps<"/estudio/[cursoId]/perfil">) {
     <section aria-labelledby="t" className="flex flex-col gap-5">
       <h2 id="t" className="text-2xl font-bold">Cómo aprendes</h2>
       <Suspense fallback={<ListSkeleton label="Calculando tu perfil…" />}>
-        <Body params={props.params} />
+        <Gate params={props.params} />
       </Suspense>
     </section>
   );

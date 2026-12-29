@@ -26,6 +26,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | DU-07 | DU | Tutor que responde con el material del curso | M3 Práctica | review |
 | GEN-2812 | DU | Generación rápida, en vivo y retomable; guía por materia | M3 Práctica | review |
 | DU-09 | DU | Aprender del estudiante: perfil corregible, fechas, semana y técnicas a su medida | M3 Práctica | review |
+| QA-2912 | QA | Recorrido completo con Supabase real en local y correcciones | M4 Seguimiento | review |
 | TEC-2912 | DU | Técnicas de estudio por materia | M3 Práctica | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)

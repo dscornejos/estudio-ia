@@ -4,6 +4,7 @@ import { Suspense, type CSSProperties } from "react";
 import { linkBtn, ListSkeleton, muted, PageShell } from "@/components/study-ui";
 import { requireSession } from "@/lib/auth/page-session";
 import { coverColor } from "@/lib/study/covers";
+import { courseStage } from "@/lib/study/course-stage-query";
 import { domainLabel } from "@/lib/study/domains";
 import { createClient } from "@/lib/supabase/server";
 import { daysUntil } from "@/lib/study/suggestions";
@@ -17,7 +18,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
   if (!UUID.test(cursoId)) notFound();
   const supabase = await createClient();
-  const [{ data: course }, { data: plan }, { data: ready }] = await Promise.all([
+  const [{ data: course }, { data: plan }, stage] = await Promise.all([
     supabase.from("courses").select("id, name, subject_area, exam_date").eq("id", cursoId).maybeSingle(),
     supabase
       .from("study_plans")
@@ -26,7 +27,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase.from("uploads").select("id").eq("course_id", cursoId).eq("status", "listo").limit(1),
+    courseStage(cursoId),
   ]);
   // Curso ajeno o inexistente: igual que si no existiera (RLS).
   if (!course) notFound();
@@ -40,13 +41,13 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
           {domain && <p className="mt-1.5 hidden border-t lg:block border-[#e0437e]/50 pt-1.5 text-sm leading-snug text-[#465b65]">{domainLabel(domain)}</p>}
         </div>
       </div>
-      <CourseTabs cursoId={cursoId} />
+      <CourseTabs cursoId={cursoId} empty={stage !== "listo"} />
       <div className={`contents text-[0.95rem] lg:flex lg:flex-col lg:gap-1 ${muted}`}>
         <ExamDate courseId={cursoId} date={course.exam_date} days={daysUntil(course.exam_date)} />
         {plan ? (
           <p className="hidden lg:block">Método: {methodName ?? "por definir"}.</p>
-        ) : (
-          <p className="basis-full">{(ready ?? []).length > 0 ? <><Link href={`/estudio/${cursoId}/plan`} className={linkBtn}>Genera tu plan</Link> para que la IA elija cómo estudiar con tu material.</> : <><Link href={`/estudio/${cursoId}/material`} className={linkBtn}>Sube tu material</Link> y genera el plan para que la IA elija cómo estudiar.</>}</p>
+        ) : stage === "listo" && (
+          <p className="hidden lg:block"><Link href={`/estudio/${cursoId}/plan`} className={linkBtn}>Generar mi plan</Link></p>
         )}
       </div>
     </div>

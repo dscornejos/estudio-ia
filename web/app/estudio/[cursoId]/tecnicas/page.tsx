@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { btnPrimary, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { NeedsMaterial } from "@/components/study/first-material";
 import { isUuid } from "@/lib/material/api";
 import { courseRecommendations } from "@/lib/study/learner/queries";
 import { domainLabel } from "@/lib/study/domains";
@@ -16,9 +17,9 @@ export const metadata: Metadata = { title: "Técnicas · Estudiora" };
 /** Qué falta para poder hacerla y dónde conseguirlo. */
 function missing(t: Technique, courseId: string) {
   const base = `/estudio/${courseId}`;
-  if (t.needs.cards || t.needs.gaps || (t.usesAi && t.needs.topics)) return { text: "Necesita más flashcards.", href: `${base}/flashcards`, cta: "Crear flashcards" };
-  if (t.needs.cases) return { text: "Necesita casos clínicos.", href: `${base}/ejercicios`, cta: "Generar ejercicios" };
-  return { text: t.needs.topics ? "Necesita ejercicios de al menos dos temas." : "Necesita ejercicios con solución por pasos.", href: `${base}/ejercicios`, cta: "Generar ejercicios" };
+  if (t.needs.cards || t.needs.gaps || (t.usesAi && t.needs.topics)) return { text: "Con más flashcards", href: `${base}/flashcards`, cta: "Crear flashcards" };
+  if (t.needs.cases) return { text: "Con casos clínicos", href: `${base}/ejercicios`, cta: "Generar ejercicios" };
+  return { text: t.needs.topics ? "Con ejercicios de dos temas o más" : "Con ejercicios resueltos por pasos", href: `${base}/ejercicios`, cta: "Generar ejercicios" };
 }
 
 async function Techniques({ params }: { params: Promise<{ cursoId: string }> }) {
@@ -34,6 +35,14 @@ async function Techniques({ params }: { params: Promise<{ cursoId: string }> }) 
   const rank = (t: Technique) => byRec.get(t.id)?.rank ?? recs.length;
   const ready = all.filter((t) => isAvailable(t, counts)).sort((a, b) => rank(a) - rank(b));
   const later = all.filter((t) => !isAvailable(t, counts));
+  // Una vez por requisito, no una por técnica: lo que falta se consigue de un solo paso.
+  const groups = new Map<string, { need: ReturnType<typeof missing>; list: Technique[] }>();
+  for (const t of later) {
+    const need = missing(t, cursoId);
+    const g = groups.get(need.text) ?? { need, list: [] };
+    g.list.push(t);
+    groups.set(need.text, g);
+  }
   const [first, ...rest] = ready;
   const rec = first && byRec.get(first.id);
   return (
@@ -71,22 +80,31 @@ async function Techniques({ params }: { params: Promise<{ cursoId: string }> }) 
       )}
       {later.length > 0 && (
         <section aria-labelledby="luego" className="flex flex-col gap-3">
-          <h3 id="luego" className="text-lg font-bold">{ready.length ? "Cuando tengas más material" : "Qué necesitas para empezar"}</h3>
-          <ul className="flex flex-col gap-3">
-            {later.map((t) => {
-              const n = missing(t, cursoId);
-              return (
-                <li key={t.id} className="max-w-prose">
-                  <span className="font-semibold">{t.name}.</span> <span className={muted}>{t.what}</span>{" "}
-                  {n.text} <Link href={n.href} className={linkBtn}>{n.cta}<span className="sr-only"> para {t.name}</span></Link>
-                </li>
-              );
-            })}
-          </ul>
+          <h3 id="luego" className="text-xl font-bold">{ready.length ? "Cuando tengas más" : "Para empezar"}</h3>
+          <div className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700`}>
+            {[...groups.values()].map(({ need, list }) => (
+              <div key={need.text} className="flex flex-col gap-4 p-4 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <h4 className="font-bold">{need.text}</h4>
+                  <Link href={need.href} className={btnSecondary}>{need.cta}</Link>
+                </div>
+                <ul className="flex flex-col gap-3">
+                  {list.map((t) => <li key={t.id} className="max-w-prose"><span className="font-semibold">{t.name}</span><span className={`block ${muted}`}>{t.what}</span></li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </div>
   );
+}
+
+async function Gate({ params }: { params: Promise<{ cursoId: string }> }) {
+  const { cursoId } = await params;
+  if (!isUuid(cursoId)) notFound();
+  await sessionOrRedirect();
+  return <NeedsMaterial section="tecnicas" courseId={cursoId}><Techniques params={params} /></NeedsMaterial>;
 }
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/tecnicas">) {
@@ -94,7 +112,7 @@ export default function Page(props: PageProps<"/estudio/[cursoId]/tecnicas">) {
     <section aria-labelledby="t" className="flex flex-col gap-5">
       <h2 id="t" className="text-2xl font-bold">Técnicas de estudio</h2>
       <Suspense fallback={<ListSkeleton label="Cargando técnicas…" />}>
-        <Techniques params={props.params} />
+        <Gate params={props.params} />
       </Suspense>
     </section>
   );

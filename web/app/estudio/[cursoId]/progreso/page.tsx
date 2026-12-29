@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { card, EmptyState, linkBtn, ListSkeleton, muted, ProgressBar } from "@/components/study-ui";
+import { NeedsMaterial } from "@/components/study/first-material";
 import { isUuid } from "@/lib/material/api";
 import { NextSteps } from "@/components/study/next-steps";
 import { courseProgress, courseSuggestions } from "@/lib/study/queries";
@@ -96,12 +97,19 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
   );
 }
 
+async function Gate({ params }: { params: Promise<{ cursoId: string }> }) {
+  const { cursoId } = await params;
+  if (!isUuid(cursoId)) notFound();
+  await sessionOrRedirect();
+  return <NeedsMaterial section="progreso" courseId={cursoId}><Progress params={params} /></NeedsMaterial>;
+}
+
 export default function Page(props: PageProps<"/estudio/[cursoId]/progreso">) {
   return (
     <section aria-labelledby="t" className="flex flex-col gap-5">
       <h2 id="t" className="text-2xl font-bold">Tu progreso</h2>
       <Suspense fallback={<ListSkeleton label="Cargando progreso…" />}>
-        <Progress params={props.params} />
+        <Gate params={props.params} />
       </Suspense>
     </section>
   );
