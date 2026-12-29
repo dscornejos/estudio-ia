@@ -100,7 +100,7 @@ async function Courses() {
               <CourseCover name={c.name} domain={c.subject_area} href={`/estudio/${c.id}/${n > 0 ? "flashcards" : "material"}`} />
               <div className="text-[0.95rem] leading-snug">
                 <p className={n > 0 ? "font-bold" : muted}>{!counts ? "No pudimos contar tus repasos de hoy" : n > 0 ? `${n} ${n === 1 ? "tarjeta" : "tarjetas"} para hoy` : "Nada pendiente hoy"}</p>
-                {days !== null && <p className={muted}>{examLabel(days)}</p>}
+                {days !== null && <p className="relative z-10"><Link href={`/estudio/${c.id}/plan`} className={`${linkBtn} inline-block py-1`}>{examLabel(days)}</Link></p>}
               </div>
             </li>
           );

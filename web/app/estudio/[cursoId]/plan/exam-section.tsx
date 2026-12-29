@@ -114,7 +114,7 @@ function NextDays({ days, reviews }: { days: PathDay[]; reviews: Map<number, num
             <li key={d.inDays} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3.5">
               <span className="w-32"><span className="font-bold">{dayName(d.inDays)}</span> <span className={`text-sm ${muted}`}>{shortDate(d.inDays)}</span></span>
               <span className="min-w-0 flex-1 basis-56">
-                {d.kind === "examen" ? <strong className="text-franja">Tu examen</strong>
+                {d.kind === "examen" ? <strong>Tu examen</strong>
                   : d.kind === "vispera" ? "Repaso corto y descanso"
                   : d.tasks.length === 0 ? <span className={muted}>{d.kind === "descanso" ? "Descanso" : "Solo tus tarjetas"}</span>
                   : <ul>{d.tasks.map((t) => <li key={t.kind === "tema" ? t.topicId : t.kind}>{taskName(t)}</li>)}</ul>}
@@ -272,7 +272,7 @@ export async function ExamSection({ courseId }: { courseId: string }) {
             <Link href="/cuenta#preferencias" className={linkBtn}>Cambiar mi meta diaria</Link>
           </p>
         )}
-        {path.empty.length > 0 && <p className={`max-w-prose ${muted}`}>Sin tarjetas ni ejercicios suficientes para entrar en el camino: {list(path.empty)}.</p>}
+        {path.empty.length > 0 && days >= 2 && <p className={`max-w-prose ${muted}`}>Sin tarjetas ni ejercicios suficientes para entrar en el camino: {list(path.empty)}.</p>}
         <Past results={results} />
       </div>
     </section>
