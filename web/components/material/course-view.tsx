@@ -174,7 +174,7 @@ export function CourseView({ courseId }: { courseId: string }) {
                   {u.status === "listo" && (
                     <>
                       <a href={`/estudio/${courseId}/archivos/${u.id}`} className={linkBtn}>
-                        Ver texto<span className="sr-only"> de {u.file_name}</span>
+                        Leer y subrayar<span className="sr-only"> {u.file_name}</span>
                       </a>
                       <button type="button" onClick={() => void download(u)} className={linkBtn}>
                         Descargar<span className="sr-only"> {u.file_name}</span>
@@ -229,9 +229,9 @@ export function CourseView({ courseId }: { courseId: string }) {
         onCancel={closeDialogs}
       >
         {delCourse ? (
-          <p>Se borrará la materia «{course?.name}» con todos sus archivos, su texto y sus citas. No se puede deshacer.</p>
+          <p>Se borrará la materia «{course?.name}» con todos sus archivos, tus subrayados y notas, y sus citas. No se puede deshacer.</p>
         ) : (
-          <p>Se borrará el archivo, su texto y sus citas. No se puede deshacer.</p>
+          <p>Se borrará el archivo con tus subrayados y notas, su texto y sus citas. No se puede deshacer.</p>
         )}
       </ConfirmDialog>
     </>

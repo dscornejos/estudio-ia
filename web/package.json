@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/build-sandbox.mjs && next build",
+    "dev": "node scripts/pdf-assets.mjs && next dev",
+    "build": "node scripts/pdf-assets.mjs && node scripts/build-sandbox.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

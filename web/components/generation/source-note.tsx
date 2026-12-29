@@ -1,8 +1,9 @@
 import { sourceLabel, type ApiSource } from "@/lib/generation/client";
+import { readerHref } from "@/lib/reader/link";
 
 export function SourceNote({ source, courseId }: { source: ApiSource | null; courseId?: string }) {
   if (!source) return null;
-  const href = courseId && !("deleted" in source) && source.upload_id ? `/estudio/${courseId}/archivos/${source.upload_id}?page=${source.page ?? 1}` : null;
+  const href = courseId && !("deleted" in source) && source.upload_id ? readerHref(courseId, source.upload_id, source.page ?? 1, source.quote) : null;
   return (
     <p className="text-sm">
       Fuente:{" "}
