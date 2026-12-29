@@ -10,6 +10,8 @@ import { CloseExam, StudyTime, UseMinutes } from "./exam-controls";
 import { planData } from "./exam-data";
 
 const LIST_DAYS = 7;
+/** Los días que van uno a uno; si solo sobra el del examen, también entra. */
+const shownDays = (path: ExamPath) => (path.days.length <= LIST_DAYS + 1 ? path.days.length : LIST_DAYS);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const fmt = (n: number, o: Intl.DateTimeFormatOptions) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("es-PE", { timeZone: "America/Lima", ...o });
 const upper = (s: string) => s[0].toLocaleUpperCase("es") + s.slice(1);
@@ -130,7 +132,7 @@ function NextDays({ days, reviews }: { days: PathDay[]; reviews: Map<number, num
 
 function Later({ path }: { path: ExamPath }) {
   const weeks = laterWeeks(path.days, LIST_DAYS);
-  if (path.days.length <= LIST_DAYS) return null;
+  if (path.days.length <= shownDays(path)) return null;
   const exam = path.days.length - 1;
   return (
     <details>
@@ -144,7 +146,7 @@ function Later({ path }: { path: ExamPath }) {
             </span>
           </li>
         ))}
-        {exam > LIST_DAYS && <li className="flex flex-col sm:flex-row sm:gap-4"><span className="w-40 shrink-0 font-bold">{shortDate(exam - 1)} a {shortDate(exam)}</span><span className={muted}>Repaso corto, descanso y examen</span></li>}
+        <li className="flex flex-col sm:flex-row sm:gap-4"><span className="w-40 shrink-0 font-bold">{shortDate(exam - 1)} a {shortDate(exam)}</span><span className={muted}>Repaso corto, descanso y examen</span></li>
       </ol>
       <p className={`mt-3 max-w-prose ${muted}`}>Es una previsión: cambia cada día con lo que avances y con los temas que te cuesten.</p>
     </details>
@@ -193,7 +195,7 @@ function Past({ results }: { results: ExamResult[] }) {
 /** El examen dentro del plan: camino hasta la fecha, cierre cuando pasa e invitación a ponerla si no hay. */
 export async function ExamSection({ courseId }: { courseId: string }) {
   if (!isUuid(courseId)) return null;
-  const { sb, date, days, closed, results, progress, loaded } = await planData(courseId);
+  const { sb, date, days, closed, results, profile, progress, loaded } = await planData(courseId);
   // Sin poder leer los cierres no se pregunta por un examen que quizá ya se registró.
   if (!results || "error" in progress) return null;
   const last = date ? results.find((r) => r.exam_date === date) : undefined;
@@ -213,7 +215,7 @@ export async function ExamSection({ courseId }: { courseId: string }) {
   }
 
   if (days === null) {
-    if (progress.totals.cards === 0) return null;
+    if (progress.totals.cards === 0 || !profile?.settings.adapt_session) return null;
     return (
       <section aria-labelledby="examen" className="flex flex-col gap-1">
         <h3 id="examen" className="text-xl font-bold">¿Tienes un examen?</h3>
@@ -224,7 +226,25 @@ export async function ExamSection({ courseId }: { courseId: string }) {
     );
   }
 
-  if (!loaded || !date) return null;
+  const topics = days === 0 ? ((await sb.from("topics").select("id, name").eq("course_id", courseId).order("position").limit(100)).data ?? []) : [];
+  const close = days === 0 && (
+    <details>
+      <summary className={`${linkBtn} w-fit py-2`}>Ya lo di</summary>
+      <div className={`${card} mt-3 p-5 sm:p-8`}><CloseExam courseId={courseId} topics={topics} /></div>
+    </details>
+  );
+  if (!loaded || !date) {
+    const off = profile && !profile.settings.adapt_session;
+    return (
+      <section aria-labelledby="examen" className="flex flex-col gap-1">
+        <h3 id="examen" className="text-xl font-bold">{examLabel(days)}</h3>
+        <p className={`max-w-prose ${muted}`}>
+          {off ? <>Tienes apagado «qué toca hoy y tu semana», así que no armamos el camino. <Link href={`/estudio/${courseId}/perfil`} className={linkBtn}>Encenderlo en Cómo aprendes</Link></> : "No pudimos armar tu camino. Recarga la página en un momento."}
+        </p>
+        {close}
+      </section>
+    );
+  }
   const { path, settings, activity } = loaded;
   const reviews = new Map(progress.upcoming.map((u) => [u.in_days, u.count]));
   const unseen = progress.totals.waiting;
@@ -255,13 +275,8 @@ export async function ExamSection({ courseId }: { courseId: string }) {
       </div>
 
       <Today courseId={courseId} day={path.days[0]} due={progress.totals.due} hasCards={progress.totals.cards > 0} activity={activity} />
-      {days === 0 && (
-        <details>
-          <summary className={`${linkBtn} w-fit py-2`}>Ya lo di</summary>
-          <div className={`${card} mt-3 p-5 sm:p-8`}><CloseExam courseId={courseId} topics={(await sb.from("topics").select("id, name").eq("course_id", courseId).order("position").limit(100)).data ?? []} /></div>
-        </details>
-      )}
-      <NextDays days={path.days.slice(1, LIST_DAYS)} reviews={reviews} />
+      {close}
+      <NextDays days={path.days.slice(1, shownDays(path))} reviews={reviews} />
       <Later path={path} />
 
       <div className="flex flex-col gap-2">

@@ -94,6 +94,12 @@ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
+-- Cerrado el examen de hoy, la fecha del siguiente empieza un camino nuevo.
+do $$ declare c uuid := current_setting('e.c')::uuid; v_today date := (now() at time zone 'America/Lima')::date; begin
+  update public.courses set exam_date = v_today + 30 where id = c;
+  assert (select exam_since from public.courses where id = c) = v_today, 'el examen siguiente heredó el inicio';
+end $$;
+
 -- Otra cuenta no ve ni cierra nada.
 do $$ begin perform set_config('request.jwt.claim.sub', 'eeeeeeee-2222-4222-8222-222222222222', false); end $$;
 do $$ begin

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { examPath, laterWeeks, stateOf, type PathInput, type PathTask, type PathTopic } from "./path";
 
-const topic = (id: string, over: Partial<PathTopic> = {}): PathTopic => ({ id, name: id, cards: 10, questions: 5, answers: 0, measured: null, belief: null, sessions: 0, done: false, ...over });
+const topic = (id: string, over: Partial<PathTopic> = {}): PathTopic => ({ id, name: id, cards: 10, questions: 5, answers: 0, measured: null, belief: null, sessions: 0, yesterday: false, done: false, ...over });
 const topics = (n: number, over: Partial<PathTopic> = {}) => Array.from({ length: n }, (_, i) => topic(`t${i + 1}`, over));
 const input = (over: Partial<PathInput> = {}): PathInput => ({
   examDays: 14, weekday: 1, studyDays: [1, 2, 3, 4, 5, 6, 7], minutes: 45, dailyCards: 30, topics: topics(5), questions: 25, sinceDays: 0, mockDays: [], activeDays: [], techniquesToday: [], ...over,
@@ -70,11 +70,43 @@ describe("replanificar", () => {
     expect(new Set(allThemes(late)).size).toBe(6);
     expect(Math.max(...late.days.map((d) => themes(d.tasks).length))).toBeGreaterThan(1);
   });
-  it("lo ya trabajado no vuelve a la primera vuelta", () => {
+  it("lo ya trabajado espera a que se vean los demás", () => {
     const list = topics(4).map((t, i) => (i < 2 ? { ...t, sessions: 1 } : t));
     const first = examPath(input({ topics: list })).days[0];
-    expect(themes(first.tasks)).toEqual(["t1"]);
-    expect(first.tasks[0]).toMatchObject({ again: true, step: "practica" });
+    expect(themes(first.tasks)).toEqual(["t3"]);
+  });
+});
+
+describe("día tras día, haciendo solo lo que toca", () => {
+  /** Vive el camino entero: cada día hace sus temas y vuelve a calcular al siguiente. */
+  function live(list: PathTopic[], over: Partial<PathInput>, after: (t: PathTopic) => PathTopic = (t) => t) {
+    let now = list;
+    const done: string[][] = [];
+    const verdicts: string[] = [];
+    const total = over.examDays!;
+    for (let day = 0; day <= total - 2; day++) {
+      const p = examPath(input({ ...over, topics: now, examDays: total - day, weekday: (day % 7) + 1, sinceDays: day, activeDays: day ? [-1] : [], questions: 0 }));
+      const today = themes(p.days[0].tasks);
+      done.push(today);
+      verdicts.push(p.verdict);
+      now = now.map((t) => (today.includes(t.id) ? after({ ...t, sessions: t.sessions + 1, yesterday: true }) : { ...t, yesterday: false }));
+    }
+    return { done, verdicts };
+  }
+  it("cumple lo que prometió el primer día", () => {
+    const r = live(topics(8), { examDays: 9, minutes: 30 });
+    expect(new Set(r.done.flat()).size).toBe(8);
+    expect(r.verdicts).not.toContain("no_alcanza");
+  });
+  it("fallar mucho en un tema no deja los demás sin ver", () => {
+    const r = live(topics(8), { examDays: 20 }, (t) => ({ ...t, answers: 9, measured: 0.4 }));
+    expect(new Set(r.done.flat()).size).toBe(8);
+    r.done.slice(1).forEach((d, i) => expect(d.some((x) => r.done[i].includes(x))).toBe(false));
+  });
+  it("un tema marcado como flojo vuelve más, sin acaparar", () => {
+    const r = live([topic("a", { belief: "flojo" }), topic("b"), topic("c"), topic("d")], { examDays: 11 });
+    expect(new Set(r.done.flat()).size).toBe(4);
+    expect(r.done.flat().filter((x) => x === "a").length).toBeLessThanOrEqual(5);
   });
 });
 

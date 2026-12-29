@@ -8,9 +8,9 @@ import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
 import { bucketOf } from "@/lib/study/learner/profile";
-import { examToday } from "@/lib/study/exam/activity";
+import { examAside, examToday } from "@/lib/study/exam/activity";
 import { examResults, loadExamPath } from "@/lib/study/exam/queries";
-import { courseMaterial, courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
+import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
 import { personalizeToday } from "@/lib/study/learner/today";
 import { studyPreferences } from "@/lib/study/queries";
 import { daysUntil, examLabel } from "@/lib/study/suggestions";
@@ -22,22 +22,37 @@ import { sessionOrRedirect } from "./session";
 
 export const metadata: Metadata = { title: "Mis cursos · Estudiora" };
 
-/** Ajusta el siguiente paso a lo que la app aprendió; si no se puede leer el perfil, queda el general. */
-async function personalized(sb: SupabaseClient, action: TodayAction, course: TodayCourse, dailyCards: number): Promise<TodayAction> {
-  if (course.cards === 0) return action;
-  const [p, material] = await Promise.all([courseProfile(sb, course.id), courseMaterial(sb, course.id)]);
-  if (!p?.settings.adapt_session) return action;
-  if (course.examDays !== null) {
-    const found = await loadExamPath(sb, course.id, { dailyCards, hasCards: true, profile: p, material });
-    if (found) return examToday(action, { due: course.due, examDays: found.examDays, courseName: course.name, path: found.path, activity: found.activity });
+/**
+ * Con un examen por delante, el siguiente paso sale de su camino: es la portada, salvo que otro curso tenga
+ * repasos vencidos; entonces va como segundo paso.
+ */
+async function withExam(sb: SupabaseClient, action: TodayAction, list: TodayCourse[], dailyCards: number): Promise<TodayAction> {
+  const exam = list.filter((c) => c.examDays !== null && c.cards > 0).sort((a, b) => a.examDays! - b.examDays!)[0];
+  const course = list.find((c) => c.id === action.courseId)!;
+  const [found, general] = await Promise.all([
+    exam ? loadExamPath(sb, exam.id, { dailyCards, hasCards: true }) : null,
+    exam?.id === course.id ? action : personalized(sb, action, course),
+  ]);
+  if (!exam || !found) return exam?.id === course.id ? personalized(sb, action, course) : general;
+  const shown = { courseName: exam.name, path: found.path, activity: found.activity };
+  if (exam.id === course.id || found.examDays === 0 || (course.due === 0 && found.path.days[0].tasks.some((t) => !t.done))) {
+    return examToday({ ...action, courseId: exam.id }, { ...shown, due: exam.due, examDays: found.examDays });
   }
+  return course.due > 0 ? examAside(general, shown) : general;
+}
+
+/** Ajusta el siguiente paso a lo que la app aprendió; si no se puede leer el perfil, queda el general. */
+async function personalized(sb: SupabaseClient, action: TodayAction, course: TodayCourse): Promise<TodayAction> {
+  if (course.cards === 0) return action;
+  const p = await courseProfile(sb, course.id);
+  if (!p?.settings.adapt_session) return action;
   const measured = p.profile.time.known ? p.profile.time.value.best : null;
   return personalizeToday(action, {
     due: course.due,
     cards: course.cards,
     courseName: course.name,
     profile: p.profile,
-    recommendations: await recommendationsFor(sb, course.id, p, material),
+    recommendations: await recommendationsFor(sb, course.id, p),
     bestTime: p.settings.best_time ?? measured,
     now: bucketOf(new Date().toISOString()),
   });
@@ -68,7 +83,7 @@ async function Courses() {
     return { id: c.id, name: c.name, examDays: daysUntil(c.exam_date), cards: n.cards, materials: n.materials, due: n.reviews + entering, waiting: n.fresh - entering };
   });
   const general = list && pickToday(list);
-  const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!, prefs.daily_cards));
+  const action = general && (await withExam(sb, general, list, prefs.daily_cards));
   const over = courses.data.filter((c) => c.exam_date && daysUntil(c.exam_date) === null);
   const results = await examResults(sb, over.map((c) => c.id));
   const toClose = results ? over.filter((c) => !results.some((r) => r.course_id === c.id && r.exam_date === c.exam_date)) : [];

@@ -16,6 +16,8 @@ export type PathTopic = {
   belief: "flojo" | "dominado" | null;
   /** Días anteriores en que ya se trabajó para este examen. */
   sessions: number;
+  /** Ayer se trabajó: hoy mejor otro, si hay. */
+  yesterday: boolean;
   /** Hoy ya se trabajó. */
   done: boolean;
 };
@@ -141,11 +143,15 @@ function build(i: PathInput): ExamPath {
   });
   const capacity = caps.reduce((a, b) => a + b, 0);
 
-  // Primera vuelta, en el orden del material; segunda, empezando por lo más flojo.
+  // Por vueltas: primero lo que aún no se toca, en el orden del material; después, lo menos trabajado y más
+  // flojo. Un tema que cuesta vuelve, pero nunca antes de haber pasado por los demás.
   const pending = usable.filter((t) => needed(t) > 0);
-  let first = pending;
-  const second = pending.filter((t) => needed(t) > 1).sort((a, b) => strength(a) - strength(b));
-  const verdict: Verdict = first.length + second.length <= capacity ? "completo" : first.length <= capacity ? "una_vez" : "no_alcanza";
+  let first = pending.filter((t) => t.sessions === 0);
+  const later = pending
+    .flatMap((t) => Array.from({ length: needed(t) }, (_, k) => ({ t, round: t.sessions + k })))
+    .filter((q) => q.round > 0)
+    .sort((a, b) => a.round - b.round || strength(a.t) - strength(b.t));
+  const verdict: Verdict = first.length + later.length <= capacity ? "completo" : first.length <= capacity ? "una_vez" : "no_alcanza";
   let left: string[] = [];
   if (verdict === "no_alcanza") {
     // Entran los que más material tienen: es lo más parecido a cuánto pesan en el curso.
@@ -153,7 +159,7 @@ function build(i: PathInput): ExamPath {
     left = first.filter((t) => !kept.has(t.id)).map((t) => t.name);
     first = first.filter((t) => kept.has(t.id));
   }
-  const queue = [...first.map((t) => ({ t, again: t.sessions > 0 })), ...(verdict === "no_alcanza" ? [] : second.map((t) => ({ t, again: true })))].slice(0, capacity);
+  const queue = [...first.map((t) => ({ t, round: 0 })), ...later].slice(0, capacity);
 
   // Cuando la cola se acaba, un tema al día para que nada se enfríe: el menos trabajado y más flojo.
   const used = new Map(usable.map((t) => [t.id, t.sessions]));
@@ -162,7 +168,7 @@ function build(i: PathInput): ExamPath {
 
   const tasks = new Map<number, PathTask[]>();
   let room = capacity;
-  let last = new Set<string>();
+  let last = new Set(usable.filter((t) => t.yesterday).map((t) => t.id));
   study.forEach((n, k) => {
     const out: PathTask[] = [];
     if (mocks.days.has(n)) out.push({ kind: "simulacro", late: mocks.late && n === 0, minutes: MOCK, done: n === 0 && i.mockDays.includes(0) });
@@ -180,9 +186,8 @@ function build(i: PathInput): ExamPath {
       let at = queue.findIndex((q) => !today.has(q.t.id) && !last.has(q.t.id));
       if (at < 0) at = queue.findIndex((q) => !today.has(q.t.id));
       if (at < 0) break;
-      const [{ t, again }] = queue.splice(at, 1);
-      const repeat = again && t.sessions === 0;
-      add(t, repeat && stepOf(t) === "nuevo" ? "practica" : stepOf(t), again);
+      const [{ t, round }] = queue.splice(at, 1);
+      add(t, round > 0 && stepOf(t) === "nuevo" ? "practica" : stepOf(t), round > 0);
     }
     if (today.size === 0 && out.length === 0) {
       const t = keepWarm(last) ?? keepWarm(new Set());

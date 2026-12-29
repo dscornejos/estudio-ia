@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TechniqueCounts } from "../techniques";
 import type { TodayAction } from "../today";
-import { activityFor, examToday, type ActivityContext } from "./activity";
+import { activityFor, examAside, examToday, type ActivityContext } from "./activity";
 import { examPath, type PathTask, type PathTopic } from "./path";
 
 const counts: TechniqueCounts = { cards: 9, questions: 5, stepped: 2, cases: 1, gaps: 5, topics: 1 };
@@ -28,7 +28,7 @@ describe("activityFor", () => {
 
 describe("examToday", () => {
   const action: TodayAction = { courseId: "c", title: "Repasa 5 tarjetas de Anatomía", why: "Porque sí.", href: "/x", cta: "Empezar repaso" };
-  const topic: PathTopic = { id: "a", name: "Corazón", cards: 9, questions: 5, answers: 0, measured: null, belief: null, sessions: 0, done: false };
+  const topic: PathTopic = { id: "a", name: "Corazón", cards: 9, questions: 5, answers: 0, measured: null, belief: null, sessions: 0, yesterday: false, done: false };
   const path = (examDays: number, done = false, studyDays = [1, 2, 3, 4, 5, 6, 7]) => examPath({ examDays, weekday: 1, studyDays, minutes: 45, dailyCards: 30, topics: [{ ...topic, done }], questions: 0, sinceDays: 0, mockDays: [], activeDays: [], techniquesToday: [] });
   const run = (due: number, examDays: number, done = false, days?: number[]) => examToday(action, { due, examDays, courseName: "Anatomía", path: path(examDays, done, days), activity: (t) => activityFor(t, ctx()) });
   it("con repasos, van primero y luego el tema del día", () => {
@@ -36,6 +36,10 @@ describe("examToday", () => {
   });
   it("sin repasos, el tema del día es la portada", () => expect(run(0, 10)).toMatchObject({ title: "Estudia «Corazón», de Anatomía", cta: "Empezar" }));
   it("hecho lo de hoy, lo dice", () => expect(run(0, 10, true).title).toBe("Listo por hoy con Anatomía"));
+  it("si toca repasar otro curso, lo del examen va después", () => {
+    const p = path(10);
+    expect(examAside({ ...action, courseId: "otro" }, { courseName: "Anatomía", path: p, activity: (t) => activityFor(t, ctx()) }).next).toEqual({ label: "Estudia «Corazón», de Anatomía", href: activityFor(p.days[0].tasks[0], ctx()).href });
+  });
   it("día de descanso", () => expect(run(0, 10, false, [3]).title).toBe("Hoy descansas de Anatomía"));
   it("el día del examen no manda a repasar tarjetas", () => expect(run(5, 0)).toMatchObject({ title: "Hoy es tu examen de Anatomía", cta: "Repaso exprés" }));
 });

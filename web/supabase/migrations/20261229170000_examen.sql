@@ -19,7 +19,9 @@ declare v_today date := (now() at time zone 'America/Lima')::date;
 begin
   if new.exam_date is null then
     new.exam_since := null;
-  elsif tg_op = 'INSERT' or old.exam_date is null or old.exam_date < v_today then
+  elsif tg_op = 'INSERT' or old.exam_date is null or old.exam_date < v_today
+     or (new.exam_date <> old.exam_date and exists (
+       select 1 from public.exam_results x where x.course_id = old.id and x.exam_date = old.exam_date)) then
     new.exam_since := v_today;  -- examen nuevo; si solo se movió la fecha, se conserva
   end if;
   return new;
@@ -140,7 +142,8 @@ language sql stable security invoker set search_path = '' as $$
     group by 1, 2 having count(distinct a.study_item_id) >= least(3, greatest(1, max(s.questions)))
     union select topic_id, day from technique where topic_id is not null
   ), session as (
-    select w.topic_id, count(*) filter (where w.day < k.today) as before, bool_or(w.day = k.today) as today
+    select w.topic_id, count(*) filter (where w.day < k.today) as before, bool_or(w.day = k.today) as today,
+           bool_or(w.day = k.today - 1) as yesterday
     from worked w, k group by w.topic_id
   ), mock as (
     select distinct (m.submitted_at at time zone 'America/Lima')::date as day
@@ -161,7 +164,7 @@ language sql stable security invoker set search_path = '' as $$
     'topics', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', t.id, 'name', t.name, 'cards', coalesce(s.cards, 0), 'questions', coalesce(s.questions, 0),
         'answers', coalesce(g.answers, 0), 'measured', g.value, 'belief', b.belief,
-        'sessions', coalesce(w.before, 0), 'done', coalesce(w.today, false)) order by t.position, t.name, t.id), '[]'::jsonb)
+        'sessions', coalesce(w.before, 0), 'done', coalesce(w.today, false), 'yesterday', coalesce(w.yesterday, false)) order by t.position, t.name, t.id), '[]'::jsonb)
       from public.topics t left join stock s on s.topic_id = t.id left join strength g on g.topic_id = t.id
       left join public.learner_topics b on b.topic_id = t.id left join session w on w.topic_id = t.id
       where t.course_id = k.id),
