@@ -55,7 +55,7 @@ describe("GET /api/courses/{id}/progress", () => {
     const T = "bbbbbbbb-0000-4000-8000-000000000002";
     const Q = "cccccccc-0000-4000-8000-000000000003";
     state.tables = {
-      card_schedule: { data: [{ topic_id: T, due_at: "2020-01-01T00:00:00Z", interval_days: 30, reps: 4 }], error: null },
+      card_schedule: { data: [{ topic_id: T, due_at: "2020-01-01T00:00:00Z", interval_days: 30, reps: 4, last_reviewed_at: "2019-12-02T00:00:00Z" }], error: null },
       topics: { data: [{ id: T, name: "Ciclo cardíaco" }], error: null },
       mock_exams: { data: [{ id: "e1", title: "Simulacro 1" }], error: null },
       mock_attempts: {

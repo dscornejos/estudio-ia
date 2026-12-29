@@ -11,9 +11,15 @@ import { pictureFromBlob, pictureFromPdf, type Picture } from "@/lib/study/diagr
 import { cropPieces, findLabels, labelRegion, type Box } from "@/lib/study/occlusion";
 import type { TechniqueTopic } from "@/lib/study/technique-material";
 
-type Upload = { id: string; file_name: string; mime: string | null; status: string; pages: number | null };
-type Origin = { name: string; uploadId: string | null; doc: PDFDocumentProxy | null; page: number };
+type Upload = { id: string; file_name: string; mime: string | null; status: string; pages: number | null; bytes: number };
+type Origin = { name: string; uploadId: string | null; bytes?: number; doc: PDFDocumentProxy | null; page: number };
 const usable = (u: Upload) => u.status === "listo" && /^(application\/pdf|image\/(png|jpeg))$/.test(u.mime ?? "");
+/** Por trozos: de un libro solo baja lo que se mira. Si un trozo no llega se cierra, para que falle y no se quede esperando. */
+async function openUpload(id: string, bytes?: number): Promise<PDFDocumentProxy> {
+  const box: { doc?: PDFDocumentProxy } = {};
+  box.doc = await openPdf(await signedUrl(id), { bytes, onLost: () => void box.doc?.loadingTask.destroy() });
+  return box.doc;
+}
 const message = (e: unknown, other: string) => (e instanceof Error && e.message ? e.message : other);
 
 /** Elegir la imagen de una lámina (del dispositivo o del material), recortarla y crearla. */
@@ -80,14 +86,13 @@ export function DiagramSource({ courseId, topicId, topics, onCancel, onCreated }
   }
   const pickFile = (f: File) => void show({ name: f.name, uploadId: null, page: 1 }, async () => ({ picture: await pictureFromBlob(f), doc: null }));
   const pickUpload = (u: Upload) =>
-    void show({ name: u.file_name, uploadId: u.id, page: 1 }, async () => {
-      const url = await signedUrl(u.id);
+    void show({ name: u.file_name, uploadId: u.id, bytes: u.bytes, page: 1 }, async () => {
       if (u.mime !== "application/pdf") {
-        const res = await fetch(url);
+        const res = await fetch(await signedUrl(u.id));
         if (!res.ok) throw new Error("No pudimos abrir ese archivo.");
         return { picture: await pictureFromBlob(await res.blob()), doc: null };
       }
-      const doc = await openPdf(url);
+      const doc = await openUpload(u.id, u.bytes);
       try {
         return { picture: await pictureFromPdf(doc, 1), doc };
       } catch (e) {
@@ -106,7 +111,7 @@ export function DiagramSource({ courseId, topicId, topics, onCancel, onCreated }
         return { picture: await pictureFromPdf(doc, page), doc };
       } catch (e) {
         if (!uploadId) throw e;
-        const again = await openPdf(await signedUrl(uploadId));
+        const again = await openUpload(uploadId, origin.bytes);
         return { picture: await pictureFromPdf(again, page), doc: again };
       }
     });

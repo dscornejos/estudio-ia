@@ -58,14 +58,14 @@ function Waiting() {
   );
 }
 
-export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread }: { courseId: string; canAsk: boolean; focus: FocusItem | null; initialThread: string | null }) {
+export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread, draft = "" }: { courseId: string; draft?: string; canAsk: boolean; focus: FocusItem | null; initialThread: string | null }) {
   const [threadId, setThreadId] = useState(initialThread);
   const [focus, setFocus] = useState(initialFocus);
   const [messages, setMessages] = useState<ApiTutorMessage[]>([]);
   const [threads, setThreads] = useState<ApiTutorSummary[]>([]);
   const [loading, setLoading] = useState(initialThread !== null);
   const [mode, setMode] = useState<TutorMode>("explicar");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [pollProblem, setPollProblem] = useState<"red" | "auth" | null>(null);
@@ -258,6 +258,17 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
     }
   }
 
+  // Next guarda esta pantalla y la reutiliza: al volver desde el mismo subrayado hay que empezar de nuevo.
+  const reopen = useRef(() => {});
+  useEffect(() => {
+    reopen.current = () => {
+      if (!draft || !new URLSearchParams(window.location.search).has("subrayado")) return;
+      if (visible.current) open(null);
+      setText((t) => t || draft);
+    };
+  });
+  useEffect(() => reopen.current(), []);
+
   /** Prepara un mensaje sin enviarlo: cada envío gasta una petición a la IA. */
   function prepare(m: TutorMode, value: string) {
     setMode(m);
@@ -270,7 +281,10 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
     void send(mode, text);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    // Con teclado físico Enter envía, como en cualquier chat. En el celular y al explicar un tema, salta de línea.
+    const quick = mode !== "feynman" && !e.shiftKey && !e.altKey && window.matchMedia("(pointer: fine)").matches;
+    if (quick || e.ctrlKey || e.metaKey) {
       e.preventDefault();
       void send(mode, text);
     }
@@ -411,7 +425,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
           </button>
         </div>
         {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
-        {(!canAsk || messages.length === 0) && <p className={`text-sm ${muted}`}>{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>}
+        {(!canAsk || messages.length === 0) && <p className={`text-sm ${muted}`}>{canAsk ? <>Cada mensaje usa una petición a la IA.<span className="hidden pointer-fine:inline"> {mode === "feynman" ? "Ctrl + Enter envía." : "Enter envía y Mayús + Enter salta de línea."}</span></> : "Sube material a este curso para volver a preguntar."}</p>}
       </form>
     </div>
   );

@@ -10,6 +10,7 @@ type Group = "material" | "practica" | "avance";
 /** Secciones del curso, en el orden del menú. bar: va directo en la barra del celular; las demás, en «Más». */
 const TABS: { slug: string; group: Group; label: string; icon: IconName; bar?: true }[] = [
   { slug: "material", group: "material", label: "Material", icon: "material" },
+  { slug: "subrayados", group: "material", label: "Subrayados", icon: "subrayados" },
   { slug: "plan", group: "material", label: "Plan", icon: "plan" },
   { slug: "flashcards", group: "practica", label: "Flashcards", icon: "flashcards", bar: true },
   { slug: "ejercicios", group: "practica", label: "Ejercicios", icon: "ejercicios", bar: true },

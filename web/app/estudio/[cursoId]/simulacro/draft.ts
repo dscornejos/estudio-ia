@@ -43,3 +43,15 @@ export function openAttempt(attempts: Attempt[], limitMin: number, now: string):
   }
   return null;
 }
+
+/** Último intento sin entregar cuyo tiempo ya venció y que conserva respuestas en este navegador. */
+export function expiredAttempt(attempts: Attempt[], limitMin: number, now: string, read = readDraft): { id: string; answered: number } | null {
+  const late = attempts
+    .filter((a) => !a.submitted_at && Date.parse(a.started_at) + limitMin * 60_000 <= Date.parse(now))
+    .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+  for (const a of late) {
+    const answered = Object.values(read(a.id).answers).filter((v) => v.trim() !== "").length;
+    if (answered > 0) return { id: a.id, answered };
+  }
+  return null;
+}

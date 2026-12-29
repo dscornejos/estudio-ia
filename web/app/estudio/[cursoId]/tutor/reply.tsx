@@ -5,16 +5,13 @@ import { useState } from "react";
 import { MathText } from "@/components/math-text";
 import { btnSecondary, card as cardBox, linkBtn, muted, warning } from "@/components/study-ui";
 import { apiJson } from "@/lib/generation/client";
+import { readerHref } from "@/lib/reader/link";
 import type { ApiTutorMessage, ApiTutorReply } from "@/lib/tutor/client";
 import type { GapKind } from "@/lib/tutor/types";
 
 const GAP_LABEL: Record<GapKind, string> = { incorrecto: "Por corregir", falta: "Te faltó", impreciso: "Por precisar" };
 /** Cita: resaltada como en el resto de la app, y enlazada a su página. */
 const cite = "rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500";
-
-function pageHref(courseId: string, uploadId: string, page: number) {
-  return `/estudio/${courseId}/archivos/${uploadId}?page=${page}`;
-}
 
 /** Citas de un párrafo: archivo y página enlazados, con la frase literal. */
 function Cites({ cites, reply, courseId, hideQuote }: { cites: number[]; reply: ApiTutorReply; courseId: string; hideQuote: boolean }) {
@@ -28,7 +25,7 @@ function Cites({ cites, reply, courseId, hideQuote }: { cites: number[]; reply: 
         if (!c || "deleted" in c) return <li key={i}>El archivo de origen se borró</li>;
         return (
           <li key={i}>
-            <Link href={pageHref(courseId, c.upload_id, c.page)} className={cite}><mark>{c.file_name || "Material"}, página {c.page}</mark></Link>
+            <Link href={readerHref(courseId, c.upload_id, c.page, c.quote)} className={cite}><mark>{c.file_name || "Material"}, página {c.page}</mark></Link>
             {hideQuote ? (
               // En modo guiado la frase puede contener la respuesta.
               <details className="mt-1">
@@ -90,7 +87,7 @@ export function Reply({ message, reply, courseId }: { message: ApiTutorMessage; 
             <p className={`text-sm ${muted}`}>Lo más parecido que tienes:</p>
             <ul className="flex flex-col gap-1 text-sm">
               {reply.look_at.map((l) => (
-                <li key={`${l.upload_id}-${l.page}`}><Link href={pageHref(courseId, l.upload_id, l.page)} className={linkBtn}>{l.file_name}, página {l.page}</Link></li>
+                <li key={`${l.upload_id}-${l.page}`}><Link href={readerHref(courseId, l.upload_id, l.page)} className={linkBtn}>{l.file_name}, página {l.page}</Link></li>
               ))}
             </ul>
           </>

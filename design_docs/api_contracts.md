@@ -56,6 +56,10 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/courses/{id}/tutor` · `GET/DELETE /api/tutor/{id}` | conversaciones recientes · una conversación `{id, item, title, messages[{id, role, mode, text, status, error_code, card_saved, reply}]}`; se vuelve a pedir mientras el último mensaje esté `pendiente` o `en_curso`. `reply` se describe en `web/lib/tutor/types.ts` | 404 | DU-07 |
 | `POST /api/tutor/messages/{id}/retry` | → 202; solo la última respuesta y solo si falló | 404, 409 | DU-07 |
 | `POST /api/tutor/messages/{id}/card` | → `{item_id}`; guarda la flashcard propuesta sin llamar al modelo; idempotente | 404, 409 (el archivo citado ya no existe) | DU-07 |
+| `GET/POST /api/uploads/{id}/highlights` | subrayados del archivo · `{page, start, end, kind: importante\|dato\|duda}` → 201 `{highlight}`; `start` y `end` cuentan caracteres Unicode de la página (máx. 1500) y la frase la copia la base | 404, 422, 429 | DU-10 |
+| `PATCH/DELETE /api/highlights/{id}` | `{kind?, note?≤2000}` → `{highlight}` · 204 | 404, 422 | DU-10 |
+| `POST /api/highlights/{id}/card` | `{front, back}` → 201 `{item_id}`; flashcard propia con el subrayado como cita, sin IA | 404, 422, 429 | DU-10 |
+| `PUT /api/uploads/{id}/position` | `{page}` → 204; página donde se quedó leyendo | 404, 422 | DU-10 |
 | `PATCH /api/attempts/{id}` | `{item_id, self: 0\|0.5\|1}` → autoevalúa una respuesta abierta de un intento enviado; no cambia la nota | 404, 409, 422 | DU-04 |
 | `POST /api/courses/{id}/exercises` | `{topic_id?, count≤20, focus?: "flojos", difficulty?}` → 202 `{job_id}` | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/practice` | `{topics: [{id, name, strength 0-1 o null, answers}], errors: {total, due}, has_past_exam}` | 404 | DU-05 |
