@@ -97,6 +97,31 @@ export function layout({ nodes, links }: Graph): Layout {
   return { nodes: all, width: Math.max(...all.map((n) => n.cx + n.w / 2)) + MARGIN, height: Math.max(...all.map((n) => n.cy + n.h / 2)) + MARGIN };
 }
 
+export type Arrow = { id: string; path: string; text: string; tx: number; ty: number };
+
+/**
+ * Las flechas y dónde va escrito cada enlace: en la mitad si hay sitio y, si no, más cerca de una punta,
+ * para que no se encime con otro enlace ni con un concepto.
+ */
+export function arrows(links: Graph["links"], nodes: Placed[]): Arrow[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const taken = nodes.map((n) => ({ x: n.cx, y: n.cy, w: n.w, h: n.h }));
+  return links.flatMap((l) => {
+    const [a, b] = [byId.get(l.from), byId.get(l.to)];
+    if (!a || !b) return [];
+    // Ida y vuelta entre los mismos dos: cada flecha se curva hacia su lado.
+    const bend = links.some((o) => o.from === l.to && o.to === l.from) ? 34 : 0;
+    const len = Math.hypot(b.cx - a.cx, b.cy - a.cy) || 1;
+    const [mx, my] = [(a.cx + b.cx) / 2 - ((b.cy - a.cy) / len) * bend, (a.cy + b.cy) / 2 + ((b.cx - a.cx) / len) * bend];
+    const [p, q] = [edgePoint(a, mx, my), edgePoint(b, mx, my)];
+    const at = (t: number) => ({ x: (1 - t) ** 2 * p.x + 2 * t * (1 - t) * mx + t * t * q.x, y: (1 - t) ** 2 * p.y + 2 * t * (1 - t) * my + t * t * q.y, w: l.text.length * 7 + 6, h: 18 });
+    const spots = [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68, 0.26, 0.74, 0.2, 0.8, 0.14, 0.86].map(at);
+    const spot = spots.find((s) => !taken.some((o) => Math.abs(o.x - s.x) < (o.w + s.w) / 2 && Math.abs(o.y - s.y) < (o.h + s.h) / 2)) ?? spots[0];
+    if (l.text) taken.push(spot);
+    return { id: l.id, path: `M${p.x} ${p.y}Q${mx} ${my} ${q.x} ${q.y}`, text: l.text, tx: spot.x, ty: spot.y };
+  });
+}
+
 /** Punto donde la recta hacia (tx, ty) sale del recuadro del concepto. */
 export function edgePoint(n: Placed, tx: number, ty: number): { x: number; y: number } {
   const [dx, dy] = [tx - n.cx, ty - n.cy];
@@ -104,7 +129,9 @@ export function edgePoint(n: Placed, tx: number, ty: number): { x: number; y: nu
   return { x: n.cx + dx * k, y: n.cy + dy * k };
 }
 
-export const findNode = (g: Graph, text: string) => g.nodes.find((n) => plain(n.text) === plain(text.trim().replace(/\s+/g, " ")));
+/** «El corazón» y «corazón» son el mismo concepto. */
+const key = (text: string) => plain(text.trim().replace(/\s+/g, " ")).replace(/^(el|la|los|las|un|una|unos|unas) (?=\S)/, "");
+export const findNode = (g: Graph, text: string) => g.nodes.find((n) => key(n.text) === key(text));
 
 /**
  * Agrega «concepto — enlace — concepto», reutilizando los que ya están. Sin destino, solo el concepto.
@@ -115,7 +142,7 @@ export function addProposition(g: Graph, from: string, text: string, to: string)
   const [a, b, label] = [clean(from), clean(to), text.trim().replace(/\s+/g, " ").slice(0, 60)];
   if (!a) return { error: "Escribe el primer concepto." };
   if (!b && label) return { error: "Falta el segundo concepto." };
-  if (plain(a) === plain(b)) return { error: "Los dos conceptos son el mismo." };
+  if (key(a) === key(b)) return { error: "Los dos conceptos son el mismo." };
   const nodes = [...g.nodes];
   const idOf = (t: string) => {
     const found = findNode({ nodes, links: [] }, t);

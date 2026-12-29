@@ -189,9 +189,9 @@ export function DiagramSource({ courseId, topicId, topics, onCancel, onCreated }
                 e.preventDefault();
                 goTo(Number(pageText) || origin.page);
               }}
-              className={`${field} w-20 text-center`}
+              className={`${field} max-w-20 text-center`}
             />
-            de {pages}
+            <span className="whitespace-nowrap">de {pages}</span>
           </label>
           <button type="button" className={btnSecondary} disabled={origin.page >= pages || busy !== ""} onClick={() => goTo(origin.page + 1)}>Siguiente</button>
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { graphSchema, mapJson, regionsSchema } from "./boards";
-import { addProposition, edgePoint, hiddenNodes, layout, mapFromSheet, relationsOf, suggestConcepts, wrap } from "./concept-map";
+import { addProposition, arrows, edgePoint, hiddenNodes, layout, mapFromSheet, relationsOf, suggestConcepts, wrap } from "./concept-map";
 import { jpegSize } from "./jpeg";
 import { boxBetween, cropPieces, findLabels, isBox, labelRegion, moveBox, pendingRegions, resizeBox, sessionRegions, type TextPiece } from "./occlusion";
 import type { Graph } from "./boards";
@@ -69,6 +69,21 @@ describe("sesión de una lámina", () => {
 });
 
 describe("mapa conceptual", () => {
+  it("el artículo no hace otro concepto", () => {
+    const r = addProposition(heart, "El corazón", "late por", "Un marcapasos") as Graph;
+    expect(r.nodes).toHaveLength(heart.nodes.length + 1);
+    expect(addProposition(heart, "La", "es", "Las venas")).not.toHaveProperty("error");
+  });
+  it("los enlaces escritos no se enciman aunque se crucen las flechas", () => {
+    const x = g(["El corazón", "incluye", "Aurícula"], ["El corazón", "incluye", "Ventrículo"], ["Sístole", "bombea", "Sangre"], ["Sangre", "nutre", "Sístole"], ["Aorta", "sale de", "Ventrículo"]);
+    const { nodes } = layout(x);
+    const spots = arrows(x.links, nodes);
+    expect(spots).toHaveLength(5);
+    spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => {
+      expect(Math.abs(a.tx - b.tx) >= ((a.text.length + b.text.length) * 7 + 12) / 2 || Math.abs(a.ty - b.ty) >= 18).toBe(true);
+    }));
+  });
+
   it("reutiliza conceptos aunque cambien tildes o mayúsculas", () => {
     const r = addProposition(heart, "corazon", "late por", "Nódulo sinusal") as Graph;
     expect(r.nodes).toHaveLength(6);

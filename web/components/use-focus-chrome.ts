@@ -11,3 +11,13 @@ export function useFocusChrome(on: boolean) {
     return () => void delete root.dataset.focus;
   }, [on]);
 }
+
+/** Esconde la introducción de la técnica (data-intro) mientras se crea o edita algo: ahí ya no ayuda. */
+export function useHideIntro(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const root = document.documentElement;
+    root.dataset.work = "on";
+    return () => void delete root.dataset.work;
+  }, [on]);
+}

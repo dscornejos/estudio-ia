@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { api } from "@/components/material/api";
 import { btnPrimary, btnSecondary, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { SessionEnd, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
+import { useHideIntro } from "@/components/use-focus-chrome";
 import { apiJson, postJson } from "@/lib/generation/client";
 import type { Diagram, Region } from "@/lib/study/boards";
 import { vocabulary } from "@/lib/study/gap-answer";
@@ -37,6 +38,7 @@ export function ImageOcclusion({ courseId, topicId, topics }: TechniqueProps) {
 
   const replace = useCallback((d: Diagram) => setDiagrams((cur) => cur?.map((x) => (x.id === d.id ? d : x)) ?? null), []);
   const back = () => setView({ kind: "lista" });
+  useHideIntro(view.kind !== "lista");
 
   if (!diagrams) {
     if (!error) return <ListSkeleton label="Cargando tus láminas…" />;

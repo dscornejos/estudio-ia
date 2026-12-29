@@ -234,11 +234,14 @@
   --barra: env(safe-area-inset-bottom);
 }
 :root[data-focus] [data-chrome],
-:root[data-result] [data-intro] {
+:root[data-result] [data-intro],
+:root[data-work] [data-intro] {
   display: none;
 }
 :root[data-focus] [data-course-grid] {
   display: block;
+  /* Sin esto, los márgenes automáticos la dejan del ancho de su contenido y un mapa grande la desborda. */
+  width: 100%;
   max-width: 44rem;
   margin-inline: auto;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { btnPrimary, btnSecondary, field, linkBtn, muted } from "@/components/styles";
+import { btnPrimary, btnSecondary, field, muted } from "@/components/styles";
 import { SessionBar } from "@/components/techniques/session";
 import { checkGap, type GapVerdict } from "@/lib/study/gap-answer";
 

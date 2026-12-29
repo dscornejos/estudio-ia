@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { api } from "@/components/material/api";
 import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { SessionEnd, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
+import { useHideIntro } from "@/components/use-focus-chrome";
 import { apiJson, postJson } from "@/lib/generation/client";
 import type { ConceptMap, Graph } from "@/lib/study/boards";
 import { hiddenNodes, LEVELS, mapFromSheet, relationsOf, type Level } from "@/lib/study/concept-map";
@@ -39,6 +40,7 @@ export function ConceptMaps({ courseId, topicId, topics, items }: TechniqueProps
   }, [load]);
   const replace = useCallback((m: ConceptMap) => setMaps((cur) => cur?.map((x) => (x.id === m.id ? m : x)) ?? null), []);
   const back = () => setView({ kind: "lista" });
+  useHideIntro(view.kind !== "lista");
 
   if (!maps) {
     if (!error) return <ListSkeleton label="Cargando tus mapas…" />;
@@ -267,6 +269,7 @@ function Practice({ map, courseId, onSaved, onExit }: { map: ConceptMap; courseI
       figure={({ current, open, scores }) => (
         <MapFigure
           graph={g}
+          focus={current}
           label={`Mapa «${map.title}» con conceptos borrados. Las relaciones del que se pregunta están escritas debajo.`}
           lookOf={(id) => (!all.has(id) ? "normal" : !open.has(id) ? (id === current ? "preguntado" : "tapado") : id === current ? "elegido" : scores.get(id) === 0 ? "mal" : "bien")}
         />
