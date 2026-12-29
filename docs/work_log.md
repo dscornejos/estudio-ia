@@ -352,3 +352,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Revisión independiente: 8 hallazgos. El grave: el camino volvía cada día a los primeros temas y otros no se veían nunca; ahora va por vueltas y un test vive el camino entero día a día. Corregidos también el inicio heredado tras cerrar un examen, el camino apagado sin aviso, la portada con varios cursos y el tramo de siete días. Aceptado: una fecha cambiada después de pasada cuenta como examen nuevo.
 - Verificado: lint, tipos, tests, build, tests SQL con reversión y reaplicación; recorrido con navegador y Supabase local a 390 y 1280 px, también con el ajuste apagado, con dos cursos y con la base sin la migración. axe señaló un contraste, corregido; tras corregirlo se repitió en la vista principal del plan, sin fallos.
 - No verificado: uso real durante semanas, teléfono físico, lector de pantalla. La migración no está aplicada en línea ni en la laptop; sin ella la app sigue como antes, sin el camino.
+
+## 2026-12-29 · Antivirus en la nube y topes de datos por cuenta
+
+- Antivirus: ClamAV en una máquina aislada del plan gratuito, con la red limitada al servidor de firmas (`web/lib/ingest/scan-cloud.ts`). Se activa con `ANTIVIRUS=vercel-sandbox`, que guarda `npm run nube`; sin ella nada cambia. Opciones descartadas y mediciones en `design_docs/antivirus.md`. No se contrató nada.
+- Topes: migración `20261229180000_topes.sql` (+ reversión y tests): texto extraído por archivo y por cuenta, filas por día y de por vida. Encontrado de paso y cerrado: el método del plan y las respuestas de un simulacro no tenían tamaño máximo, y `login_failed` admitía textos de cualquier largo sin sesión.
+- Verificado: los guiones reales en máquinas de prueba (virus suelto y dentro de un DOCX, 50 MB, dos a la vez, reanudar, fallos); 636 tests, lint, tipos, build, SQL con reversión y reaplicación; recorrido con dos cuentas sin ningún 500; app compilada contra un proveedor simulado: sin antivirus disponible el archivo espera y no se procesa.
+- No verificado: la app publicada con la variable activa.
+- Riesgos residuales: el cupo gratuito da para unos 1800 archivos al mes; el espacio gratuito de la base y de los archivos es de todo el proyecto (P-055); la extracción no tiene aislamiento de red propio (P-053).
+- La migración debe aplicarse antes de usar este código: sin ella, los archivos nuevos no terminan de procesarse.

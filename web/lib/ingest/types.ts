@@ -29,6 +29,7 @@ export type ExtractErrorCode =
   | "encrypted"
   | "too_many_pages"
   | "decompression_limit"
+  | "too_much_text"
   | "corrupt"
   | "timeout"
   | "out_of_memory"
@@ -64,3 +65,10 @@ export type Chunk = {
   pageEnd: number;
   content: string;
 };
+
+/**
+ * Topes de texto extraído, en caracteres: por archivo (un libro de 3000 páginas ronda los 9 millones) y por
+ * cuenta. Los archivos tienen su cuota en el almacenamiento; el texto ocupa la base, que es más pequeña.
+ */
+export const MAX_FILE_TEXT = 10_000_000;
+export const MAX_ACCOUNT_TEXT = 40_000_000;

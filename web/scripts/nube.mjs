@@ -270,6 +270,7 @@ function vercelSecrets(env, key) {
   for (const k of ["LLM_GENERATION_MODEL", "LLM_PLANNING_MODEL", "LLM_FALLBACK_MODEL"]) if (env[k]) put(k, env[k]);
   put("LOGIN_THROTTLE_SECRET", randomBytes(32).toString("hex"), true);
   put("CRON_SECRET", randomBytes(32).toString("hex"), true);
+  put("ANTIVIRUS", "vercel-sandbox"); // ClamAV en una máquina aislada del plan gratuito (design_docs/antivirus.md)
 }
 
 async function main() {

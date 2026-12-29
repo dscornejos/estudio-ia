@@ -1,4 +1,5 @@
 import { createConnection } from "node:net";
+import { infectedInCloud } from "./scan-cloud";
 
 /**
  * Análisis antimalware antes de procesar (REQ-014).
@@ -7,9 +8,11 @@ import { createConnection } from "node:net";
  *   configurado; con CLAMAV_REQUIRED=true, su ausencia es un error de configuración y el trabajo se
  *   reintenta en vez de procesar sin análisis. clamd debe tener `StreamMaxLength` ≥ el límite por archivo (50M hoy, 100M en Pro) (por defecto
  *   25 MB): si no, los archivos grandes responden "size limit exceeded" y acaban en retry_exhausted.
+ * - Con ANTIVIRUS=vercel-sandbox (la app en la nube): ClamAV en una máquina aislada (scan-cloud.ts). Si falla,
+ *   tampoco se procesa sin análisis: se reintenta.
  */
 export type ScanVerdict = "clean" | "infected";
-export type ScanConfig = { host?: string; port?: number; required?: boolean; timeoutMs?: number };
+export type ScanConfig = { host?: string; port?: number; required?: boolean; timeoutMs?: number; cloud?: boolean };
 
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
@@ -22,6 +25,7 @@ export function scanConfigFromEnv(env: Record<string, string | undefined> = proc
     host: env.CLAMAV_HOST || undefined,
     port: env.CLAMAV_PORT ? Number(env.CLAMAV_PORT) : 3310,
     required: env.CLAMAV_REQUIRED === "true",
+    cloud: env.ANTIVIRUS === "vercel-sandbox",
   };
 }
 
@@ -31,6 +35,13 @@ export function containsEicar(bytes: Uint8Array): boolean {
 
 export async function scanBytes(bytes: Uint8Array, config: ScanConfig = {}): Promise<ScanVerdict> {
   if (containsEicar(bytes)) return "infected";
+  if (config.cloud) {
+    try {
+      return (await infectedInCloud(bytes)) ? "infected" : "clean";
+    } catch {
+      throw new ScannerUnavailable("antivirus no disponible"); // sin detalles: el error del proveedor puede traerlos
+    }
+  }
   if (!config.host) {
     if (config.required) throw new ScannerUnavailable("antivirus no configurado");
     return "clean";

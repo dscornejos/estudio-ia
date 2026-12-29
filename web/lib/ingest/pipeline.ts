@@ -6,7 +6,7 @@ import { chunkPages } from "./chunk";
 import { extractInSandbox } from "./sandbox";
 import { scanBytes, ScannerUnavailable, type ScanConfig } from "./scan";
 import { stripInvisible, wellFormed } from "../text/invisible";
-import { DEFAULT_EXTRACT_LIMITS, type Chunk, type ExtractLimits, type PageText } from "./types";
+import { DEFAULT_EXTRACT_LIMITS, MAX_ACCOUNT_TEXT, MAX_FILE_TEXT, type Chunk, type ExtractLimits, type PageText } from "./types";
 
 /**
  * Ingesta de un archivo (FU-03, REQ-011, 014, 015, 018):
@@ -40,6 +40,8 @@ export interface IngestPort {
   promote(key: string): Promise<void>;
   removeMaterial(key: string): Promise<void>;
   hasDuplicate(ownerId: string, sha256: string, exceptUploadId: string): Promise<boolean>;
+  /** Caracteres de texto que ya guarda la cuenta, sin contar este archivo. */
+  textUsed(ownerId: string, exceptUploadId: string): Promise<number>;
   /** Reemplaza (idempotente) el texto por página y los trozos del archivo. */
   replaceText(upload: UploadRow, pages: PageText[], chunks: Chunk[]): Promise<void>;
   updateJob(id: string, patch: Record<string, unknown>): Promise<void>;
@@ -153,6 +155,9 @@ async function ingest(port: IngestPort, upload: UploadRow, job: JobRow, opts: In
   // Postgres no admite U+0000 en text: pdf.js y algunos XML lo traen en texto legítimo.
   // Los caracteres invisibles se quitan: la persona no los ve y el modelo sí los leería.
   const pages = result.pages.map((p) => ({ ...p, text: stripInvisible(wellFormed(p.text)) }));
+  const textChars = pages.reduce((n, p) => n + p.text.length, 0);
+  if (textChars > MAX_FILE_TEXT) return fail("error", "too_much_text", true);
+  if ((await port.textUsed(upload.owner_id, upload.id)) + textChars > MAX_ACCOUNT_TEXT) return fail("error", "text_quota", true);
   const chunks = chunkPages(pages);
   const ocrPages = pages.filter((p) => p.needsOcr).length;
   await port.replaceText(upload, pages, chunks);
@@ -173,6 +178,7 @@ async function ingest(port: IngestPort, upload: UploadRow, job: JobRow, opts: In
     mime: result.mime,
     pages: pages.length,
     ocr_pages: ocrPages,
+    text_chars: textChars,
     error_code: null,
     processed_at: new Date().toISOString(),
   });
