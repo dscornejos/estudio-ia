@@ -26,8 +26,19 @@ function config() {
   return check.ok ? check.env : null;
 }
 
+/** Devuelve el estado con los campos escritos (sin contraseñas) para volver a pintarlos. */
+function keep(state: FormState, form: FormData, names: string[]): FormState {
+  const values = Object.fromEntries(names.flatMap((n) => { const v = form.get(n); return typeof v === "string" ? [[n, v.slice(0, 320)]] : []; }));
+  return { ...state, values };
+}
+
 /** Registro (REQ-001, REQ-002, REQ-003). */
 export async function signup(_prev: FormState, form: FormData): Promise<FormState> {
+  const state = await trySignup(form);
+  return state.ok ? state : keep(state, form, ["email", "display_name", "age", "accept_terms", "product_emails"]);
+}
+
+async function trySignup(form: FormData): Promise<FormState> {
   if (signupsClosed()) return { message: "El registro está cerrado: por ahora Estudiora es privada." };
   const parsed = parseSignup(form);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
@@ -73,6 +84,10 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
 
 /** Inicio de sesión con límite de intentos (REQ-005). */
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
+  return keep(await tryLogin(form), form, ["email"]);
+}
+
+async function tryLogin(form: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse({ email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -103,6 +118,11 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
 
 /** Pide el enlace para restablecer la contraseña; siempre responde lo mismo (REQ-008). */
 export async function requestPasswordReset(_prev: FormState, form: FormData): Promise<FormState> {
+  const state = await tryReset(form);
+  return state.ok ? state : keep(state, form, ["email"]);
+}
+
+async function tryReset(form: FormData): Promise<FormState> {
   const parsed = resetRequestSchema.safeParse({ email: form.get("email") });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const env = config();

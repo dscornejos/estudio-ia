@@ -32,6 +32,7 @@ type Props = {
 };
 
 const POLL_MS = 2000;
+const PAUSED_POLL_MS = 30_000;
 const MAX_POLLS = 300; // 10 min
 
 async function problemText(res: Response): Promise<string> {
@@ -51,6 +52,8 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
   const panel = useId();
   const [isError, setIsError] = useState(false);
   const alive = useRef(true);
+  /** Corta la espera entre consultas: tras cancelar o reintentar se quiere ver el cambio enseguida. */
+  const wake = useRef<() => void>(() => undefined);
   const done = useRef(onDone);
   useEffect(() => {
     done.current = onDone;
@@ -66,8 +69,12 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
     setJob(null);
     try {
       const job_id = await getJob();
+      let wait = POLL_MS;
       for (let i = 0; i < MAX_POLLS && alive.current; i++) {
-        await new Promise((r) => setTimeout(r, POLL_MS));
+        await new Promise<void>((r) => {
+          wake.current = r;
+          setTimeout(r, wait);
+        });
         if (!alive.current) return;
         const jr = await fetch(`/api/jobs/${job_id}`);
         if (!jr.ok) throw new Error(await problemText(jr));
@@ -75,6 +82,10 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
         setProgress(j.progress ?? 0);
         setJob({ id: job_id, error_code: j.error_code, resume_at: j.resume_at });
         setRetrying(isRetrying(j.status, j.error_code));
+        // En pausa hasta que se renueve la cuota: se pregunta menos y la espera no cuenta como demora.
+        const paused = j.status === "pendiente" && j.error_code === "llm_quota_day";
+        wait = paused ? PAUSED_POLL_MS : POLL_MS;
+        if (paused) i = -1;
         if (j.status === "hecho") {
           const n = j.result?.created ?? 0;
           setMsg(n === 0 ? "No encontramos contenido nuevo en tu material. Prueba subiendo más." : `Listo: ${n} ${n === 1 ? "generado" : "generados"}.`);
@@ -128,7 +139,7 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
         {options?.({ busy })}
       </div>
       {!busy && note?.(count)}
-      {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} job={job} />}
+      {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} job={job} onChange={() => wake.current()} />}
       {msg && (
         <p role={isError ? "alert" : "status"} className={isError ? "text-red-800 dark:text-red-300" : "text-zinc-700 dark:text-zinc-300"}>
           {msg}

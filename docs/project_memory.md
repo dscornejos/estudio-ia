@@ -22,6 +22,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 
 - FU-01 scaffolding + CI (fusionado). FU-02 cuentas fusionado (PR #2).
 - DU-09, la app aprende de cada estudiante (2026-12-29): `design_docs/aprendizaje.md`.
+- Recorrido completo con Supabase local (2026-12-29): errores de encaje corregidos; ver `docs/work_log.md`. Falta Gemini real y teléfono físico.
 - Simulacros y ejercicios v2 (2026-12-28): ver `docs/work_log.md`. Falta probar la calidad con el modelo real.
 
 ## Next unit
