@@ -218,6 +218,45 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       return data.id as string;
     },
 
+    async sheetTopic(job) {
+      const topicId = job.params.focus_topic_id;
+      if (!topicId) return null;
+      const [topic, items] = await Promise.all([
+        db.from("topics").select("name").eq("owner_id", job.owner_id).eq("course_id", job.course_id).eq("id", topicId).maybeSingle(),
+        db.from("study_items").select("source_upload_id, source_page").eq("owner_id", job.owner_id).eq("course_id", job.course_id).eq("topic_id", topicId).not("source_upload_id", "is", null).limit(PAGE_SIZE),
+      ]);
+      if (topic.error || items.error) throw new DbError("db");
+      if (!topic.data) return null;
+      return {
+        topic: topic.data.name as string,
+        cited: (items.data ?? []).map((i) => ({ sourceId: i.source_upload_id as string, page: i.source_page as number })),
+      };
+    },
+
+    async saveSheet(job, sheet, model) {
+      // Un archivo borrado mientras la IA escribía ya no pasa por el trigger: su cita se quita aquí.
+      const { data: uploads, error: upErr } = await db.from("uploads").select("id").eq("owner_id", job.owner_id).in("id", [...new Set(sheet.sources.map((s) => s.upload_id))]);
+      if (upErr) throw new DbError("db");
+      const alive = new Set((uploads ?? []).map((u) => u.id as string));
+      const { error: delErr } = await db.from("topic_sheets").delete().eq("job_id", job.id).eq("owner_id", job.owner_id);
+      if (delErr) throw new DbError("db");
+      const { data, error } = await db
+        .from("topic_sheets")
+        .insert({
+          owner_id: job.owner_id,
+          course_id: job.course_id,
+          topic_id: job.params.focus_topic_id,
+          job_id: job.id,
+          body: sheet.body,
+          sources: sheet.sources.map((s) => (alive.has(s.upload_id) ? s : { deleted: true })),
+          model: model.slice(0, 100),
+        })
+        .select("id")
+        .single();
+      if (error || !data) throw new DbError("db");
+      return data.id as string;
+    },
+
     async countMocks(ownerId, courseId) {
       const { count } = await db
         .from("mock_exams")

@@ -259,6 +259,14 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - `darkreader-lock`: la extensión Dark Reader recoloreaba la app y causaba un aviso de hidratación; la app ya tiene tema oscuro en Mi cuenta.
 - Verificado: lint, tipos, 374 pruebas, build; recorrido en navegador (390 y 1280 px, claro y oscuro) con un Supabase simulado: repasar, concentrarse, marcar, salir, retomar y enviar un simulacro, y preguntar al tutor. No verificado: Supabase real, teléfono físico ni Dark Reader instalado.
 
+## 2026-12-29 — Técnicas de estudio por materia
+
+- Sección «Técnicas» en cada curso con ocho técnicas ordenadas según la materia (`planning/tecnicas.md`). Siete reutilizan tarjetas y ejercicios sin gastar IA; la ficha del tema usa una consulta y queda guardada.
+- Migración `20261229010000_tecnicas.sql` (aditiva): `technique_sessions`, `topic_sheets` y sus funciones.
+- Revisión independiente: 11 hallazgos, ninguno crítico, todos corregidos (cifras partidas en los huecos, fechas sin respaldo en la línea de tiempo, rondas repetidas, rehacer la ficha durante la prueba, cambio de tema accidental, atajos globales, entre otros).
+- Verificado: lint, tipos, pruebas, build, tests SQL, reversión y reaplicación; las ocho técnicas recorridas en navegador (390 y 1280 px, claro y oscuro) contra Postgres y PostgREST reales con autenticación e IA simuladas.
+- No verificado: ficha con el modelo real, voces y uso en un teléfono físico, lector de pantalla.
+
 ## 2026-12-29 — La app aprende de cada estudiante (DU-09)
 
 - Diseño: `design_docs/aprendizaje.md`. Migración `20261229020000_aprendizaje.sql`, con reversión.

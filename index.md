@@ -283,6 +283,7 @@ okf_version: "0.2"
 * [Riesgos — Estudio IA](/planning/risks.md) - Riesgos del MVP de la app de estudio con probabilidad, impacto y mitigación.
 * [Alcance — Estudio IA](/planning/scope.md) - Qué entra en el MVP de la app de estudio, qué no entra y qué queda para el futuro.
 * [Opciones de stack — Estudio IA](/planning/stack-options.md) - Tres opciones de stack con trade-offs para la app de estudio con IA; la elección es de Diego.
+* [Plan — técnicas de estudio por materia](/planning/tecnicas.md) - Qué técnicas ofrece cada curso, por qué se eligieron y qué se dejó fuera.
 
 # web
 
