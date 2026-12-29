@@ -81,7 +81,12 @@ const MATERIAL_ITEMS = 300;
  */
 export async function courseMaterial(sb: SupabaseClient, courseId: string): Promise<CourseMaterial | null> {
   const items = () => sb.from("study_items").select(ITEM_COLUMNS).eq("course_id", courseId).eq("blocked", false).eq("in_mock", false).order("created_at", { ascending: false }).order("id").limit(MATERIAL_ITEMS);
-  const res = await Promise.all([items().eq("type", "flashcard"), items().neq("type", "flashcard")]);
+  // Las tarjetas con cita aparte, como en la página de cada técnica: las importadas no las desplazan.
+  const res = await Promise.all([
+    items().eq("type", "flashcard").not("source_quote", "is", null),
+    items().eq("type", "flashcard").is("source_quote", null),
+    items().neq("type", "flashcard"),
+  ]);
   if (res.some((r) => r.error)) return null;
   const all = res.flatMap((r) => (r.data ?? []) as unknown as ItemDb[]).map((r) => ({ ...itemJson(r, new Map()), topic: null, schedule: null, answered: false, error_due: false }) as TechniqueItem);
   const topics = [...new Set(all.map((i) => i.topic_id).filter((t): t is string => !!t))];

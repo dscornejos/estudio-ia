@@ -71,6 +71,10 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
       ) : (
         <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} />
       )}
+      <p data-chrome className="flex flex-wrap gap-x-6 gap-y-1">
+        <Link href={`/estudio/${cursoId}/flashcards/mazo`} className={`${linkBtn} py-1`}>Mis tarjetas: buscar, crear y editar</Link>
+        <Link href={`/estudio/${cursoId}/flashcards/importar`} className={`${linkBtn} py-1`}>Importar de Anki o CSV</Link>
+      </p>
       {(owned || cards.length > 0) && <div data-chrome className="mt-2 flex flex-col gap-4">
       <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label="Generar más flashcards" />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">

@@ -253,12 +253,12 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
       >
         <p className="border-b-2 border-franja px-5 py-3 text-[0.95rem] font-semibold sm:px-8">{index < cards.length && practiceOnly ? "Práctica extra (no cambia tu calendario)" : practice ? "Otra vuelta a las que fallaste (no cambia tu calendario)" : (current.topic ?? "Sin tema")}</p>
         <div className="flex flex-1 flex-col justify-center gap-6 px-5 py-7 font-serif sm:px-8">
-          <p className="text-xl leading-normal sm:text-2xl sm:leading-snug"><MathText text={current.front} /></p>
+          <p className="whitespace-pre-line break-words text-xl leading-normal sm:text-2xl sm:leading-snug"><MathText text={current.front} /></p>
           <div aria-live="polite" className="empty:hidden">
             {shown && (
               <div className="animate-fade-up flex flex-col gap-4 border-t border-zinc-300 pt-6 dark:border-zinc-600">
                 <p className="sr-only">Respuesta</p>
-                <p className="text-xl leading-normal font-semibold"><MathText text={current.back} /></p>
+                <p className="whitespace-pre-line break-words text-xl leading-normal font-semibold"><MathText text={current.back} /></p>
                 {current.source && (
                   <p className="font-sans text-sm">
                     Fuente: <mark>{current.source.fileName}, página {current.source.page}</mark>
