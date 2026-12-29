@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { card, linkBtn, muted } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
-import { courseMaterial, courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
+import { recommendationsFor } from "@/lib/study/learner/queries";
 import { weekPlan } from "@/lib/study/learner/recommend";
-import { courseProgress } from "@/lib/study/queries";
-import { daysUntil } from "@/lib/study/suggestions";
 import { TECHNIQUES, techniqueHref } from "@/lib/study/techniques";
-import { sessionOrRedirect } from "../../session";
+import { planData } from "./exam-data";
 
 const dayName = (n: number) => {
   const d = new Date(Date.now() + n * 86_400_000).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "long" });
@@ -16,20 +14,15 @@ const dayName = (n: number) => {
 /** Tu semana: repasos que vencen y un tema de foco por día, según lo que cuesta. Sin IA. */
 export async function WeekPlan({ courseId }: { courseId: string }) {
   if (!isUuid(courseId)) return null;
-  const sb = await sessionOrRedirect();
-  const [p, progress, course, material] = await Promise.all([
-    courseProfile(sb, courseId),
-    courseProgress(sb, courseId),
-    sb.from("courses").select("exam_date").eq("id", courseId).maybeSingle(),
-    courseMaterial(sb, courseId),
-  ]);
-  if (!p || !p.settings.adapt_session || "error" in progress || course.error || progress.totals.cards === 0) return null;
+  const { sb, days: examDays, profile: p, progress, material, loaded } = await planData(courseId);
+  // Con examen por delante, la semana ya va dentro del camino (exam-section.tsx).
+  if (loaded || !p || !p.settings.adapt_session || "error" in progress || progress.totals.cards === 0) return null;
   const days = weekPlan({
     topics: p.profile.topics,
     upcoming: progress.upcoming,
     recommendations: await recommendationsFor(sb, courseId, p, material),
     byTopic: material?.byTopic,
-    examDays: daysUntil(course.data?.exam_date as string | null | undefined),
+    examDays,
   });
   const focused = days.some((d) => d.topic);
   return (

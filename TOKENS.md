@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T14:24:38Z }
+generated: { by: process:abm-tokens, at: 2026-12-29T14:31:29Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,375,188 tokens (entrada 1,781,391 · salida 593,797) en 21 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 21 eventos.
+- **Total:** 2,468,620 tokens (entrada 1,851,465 · salida 617,155) en 22 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 22 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 21 | 1,781,391 | 593,797 | n/d |
+| build | 22 | 1,851,465 | 617,155 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -36,6 +36,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T14:24:38Z }
 | NUBE-2812 | 1 | 74,706 | 24,902 | n/d |
 | FU-03 | 1 | 70,596 | 23,532 | n/d |
 | DU-09 | 1 | 70,449 | 23,483 | n/d |
+| DU-12 | 1 | 70,074 | 23,358 | n/d |
 | FU-04 | 2 | 69,957 | 23,319 | n/d |
 | DU-07 | 1 | 63,393 | 21,131 | n/d |
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
@@ -48,13 +49,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T14:24:38Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 21 | 1,781,391 | 593,797 | n/d |
+| — | 22 | 1,851,465 | 617,155 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,375,188 | 3000000 | 6000000 | ok |
+| total | 2,468,620 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -74,3 +75,4 @@ generated: { by: process:abm-tokens, at: 2026-12-29T14:24:38Z }
 | unit:PRUEBA-2 | 208,956 | 200000 | 800000 | soft |
 | unit:DU-11 | 121,112 | 200000 | 800000 | ok |
 | unit:SEG-2912 | 121,304 | 200000 | 800000 | ok |
+| unit:DU-12 | 93,432 | 200000 | 800000 | ok |

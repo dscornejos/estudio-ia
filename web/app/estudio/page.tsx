@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { NewCourseForm } from "@/components/material/new-course-form";
 import { EmptyState, linkBtn, ListSkeleton, muted, PageShell } from "@/components/study-ui";
@@ -7,6 +8,8 @@ import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
 import { bucketOf } from "@/lib/study/learner/profile";
+import { examAside, examToday } from "@/lib/study/exam/activity";
+import { examResults, loadExamPath } from "@/lib/study/exam/queries";
 import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
 import { personalizeToday } from "@/lib/study/learner/today";
 import { studyPreferences } from "@/lib/study/queries";
@@ -18,6 +21,25 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sessionOrRedirect } from "./session";
 
 export const metadata: Metadata = { title: "Mis cursos · Estudiora" };
+
+/**
+ * Con un examen por delante, el siguiente paso sale de su camino: es la portada, salvo que otro curso tenga
+ * repasos vencidos; entonces va como segundo paso.
+ */
+async function withExam(sb: SupabaseClient, action: TodayAction, list: TodayCourse[], dailyCards: number): Promise<TodayAction> {
+  const exam = list.filter((c) => c.examDays !== null && c.cards > 0).sort((a, b) => a.examDays! - b.examDays!)[0];
+  const course = list.find((c) => c.id === action.courseId)!;
+  const [found, general] = await Promise.all([
+    exam ? loadExamPath(sb, exam.id, { dailyCards, hasCards: true }) : null,
+    exam?.id === course.id ? action : personalized(sb, action, course),
+  ]);
+  if (!exam || !found) return exam?.id === course.id ? personalized(sb, action, course) : general;
+  const shown = { courseName: exam.name, path: found.path, activity: found.activity };
+  if (exam.id === course.id || found.examDays === 0 || (course.due === 0 && found.path.days[0].tasks.some((t) => !t.done))) {
+    return examToday({ ...action, courseId: exam.id }, { ...shown, due: exam.due, examDays: found.examDays });
+  }
+  return course.due > 0 ? examAside(general, shown) : general;
+}
 
 /** Ajusta el siguiente paso a lo que la app aprendió; si no se puede leer el perfil, queda el general. */
 async function personalized(sb: SupabaseClient, action: TodayAction, course: TodayCourse): Promise<TodayAction> {
@@ -61,7 +83,10 @@ async function Courses() {
     return { id: c.id, name: c.name, examDays: daysUntil(c.exam_date), cards: n.cards, materials: n.materials, due: n.reviews + entering, waiting: n.fresh - entering };
   });
   const general = list && pickToday(list);
-  const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!));
+  const action = general && (await withExam(sb, general, list, prefs.daily_cards));
+  const over = courses.data.filter((c) => c.exam_date && daysUntil(c.exam_date) === null);
+  const results = await examResults(sb, over.map((c) => c.id));
+  const toClose = results ? over.filter((c) => !results.some((r) => r.course_id === c.id && r.exam_date === c.exam_date)) : [];
   // La guía de arranque es para quien nunca repasó, no para quien vuelve tras meses.
   const ever = reviews && reviews.length === 0 ? await sb.from("reviews").select("id", { count: "exact", head: true }) : null;
   const neverReviewed = !!ever && !ever.error && ever.count === 0;
@@ -69,6 +94,12 @@ async function Courses() {
   return (
     <>
     {action && act && <TodayPanel action={action} activity={act} goal={dailyGoal(prefs.daily_cards, act.today, totalDue)} />}
+    {toClose.map((c) => (
+      <p key={c.id} className="flex flex-wrap items-baseline gap-x-3">
+        <span>Ya pasó tu examen de <span className="font-serif font-semibold">{c.name}</span>.</span>
+        <Link href={`/estudio/${c.id}/plan`} className={`${linkBtn} py-1`}>Contar cómo te fue</Link>
+      </p>
+    ))}
     {list && neverReviewed && (
       <FirstSteps done={{ course: true, material: list.some((c) => c.materials > 0), cards: list.some((c) => c.cards > 0), review: false }} />
     )}
@@ -84,7 +115,7 @@ async function Courses() {
               <CourseCover name={c.name} domain={c.subject_area} href={`/estudio/${c.id}/${n > 0 ? "flashcards" : "material"}`} />
               <div className="text-[0.95rem] leading-snug">
                 <p className={n > 0 ? "font-bold" : muted}>{!counts ? "No pudimos contar tus repasos de hoy" : n > 0 ? `${n} ${n === 1 ? "tarjeta" : "tarjetas"} para hoy` : "Nada pendiente hoy"}</p>
-                {days !== null && <p className={muted}>{examLabel(days)}</p>}
+                {days !== null && <p className="relative z-10"><Link href={`/estudio/${c.id}/plan`} className={`${linkBtn} inline-block py-1`}>{examLabel(days)}</Link></p>}
               </div>
             </li>
           );

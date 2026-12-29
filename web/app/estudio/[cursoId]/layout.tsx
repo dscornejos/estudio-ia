@@ -44,6 +44,9 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
       <CourseTabs cursoId={cursoId} empty={stage !== "listo" && !cards} />
       <div className={`contents text-[0.95rem] lg:flex lg:flex-col lg:gap-1 ${muted}`}>
         <ExamDate courseId={cursoId} date={course.exam_date} days={daysUntil(course.exam_date)} />
+        {daysUntil(course.exam_date) !== null && (
+          <p className="hidden lg:block"><Link href={`/estudio/${cursoId}/plan`} className={linkBtn}>Ver mi camino</Link></p>
+        )}
         {plan ? (
           <p className="hidden lg:block">Método: {methodName ?? "por definir"}.</p>
         ) : stage === "listo" && (
