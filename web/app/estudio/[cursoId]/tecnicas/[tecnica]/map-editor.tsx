@@ -31,20 +31,21 @@ export function MapEditor({ map, topics, items, onChange, onBack, onPractice }: 
   const moved = g.nodes.some((n) => n.x !== undefined);
 
   function set(graph: Graph) {
+    // Deshacer devuelve el mapa entero: tras otro cambio se llevaría ese cambio.
+    setUndo(null);
     onChange({ ...map, graph });
     save({ graph });
   }
   function removeWith(graph: Graph) {
-    setUndo(g);
     setSelected(null);
     set(graph);
+    setUndo(g);
   }
   function add(e: FormEvent) {
     e.preventDefault();
     const r = addProposition(g, from, text, to);
     if ("error" in r) return setError(r.error);
     setError("");
-    setUndo(null);
     set(r);
     setText("");
     setTo("");
@@ -61,7 +62,7 @@ export function MapEditor({ map, topics, items, onChange, onBack, onPractice }: 
   return (
     <section aria-label="Editar mapa" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" className={`${linkBtn} min-h-11`} onClick={onBack}>Mis mapas</button>
+        <button type="button" className={`${linkBtn} min-h-11`} onClick={() => void flush().then((ok) => ok && onBack())}>Mis mapas</button>
         <SaveNote state={state} onRetry={() => void flush()} />
       </div>
       <form onSubmit={add} className={`${card} flex flex-col gap-4 p-4 sm:p-5`}>
@@ -120,7 +121,7 @@ export function MapEditor({ map, topics, items, onChange, onBack, onPractice }: 
           ) : (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <p className={muted}>Toca un concepto para seguir desde él o cambiarlo; arrástralo para moverlo.</p>
-              {undo && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => { set(undo); setUndo(null); }}>Deshacer</button>}
+              {undo && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => set(undo)}>Deshacer</button>}
               {moved && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => set({ ...g, nodes: g.nodes.map(({ id, text: t }) => ({ id, text: t })) })}>Ordenar solo</button>}
             </div>
           )}

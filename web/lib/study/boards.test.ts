@@ -69,6 +69,11 @@ describe("sesión de una lámina", () => {
 });
 
 describe("mapa conceptual", () => {
+  it("no pasa del tope de relaciones que se puede guardar", () => {
+    const nodes = Array.from({ length: 20 }, (_, i) => ({ id: `n${i}`, text: `Concepto ${i}` }));
+    const links = nodes.flatMap((a) => nodes.filter((b) => b !== a).map((b) => ({ id: `${a.id}${b.id}x`, from: a.id, to: b.id, text: "" }))).slice(0, 120);
+    expect(addProposition({ nodes, links }, "Concepto 19", "va con", "Concepto 18")).toHaveProperty("error");
+  });
   it("el artículo no hace otro concepto", () => {
     const r = addProposition(heart, "El corazón", "late por", "Un marcapasos") as Graph;
     expect(r.nodes).toHaveLength(heart.nodes.length + 1);

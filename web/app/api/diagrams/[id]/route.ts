@@ -16,17 +16,17 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!parsed.success) return problem(422, "Datos inválidos");
   const { results, ...changes } = parsed.data;
   const patch: Record<string, unknown> = changes;
-  if (results || changes.regions) {
+  if (results) {
     const { data, error } = await s.supabase.from("diagrams").select(DIAGRAM_COLUMNS).eq("id", id).maybeSingle();
     if (error) return fromDbError(error, ROUTE, s.userId);
     if (!data) return notFound();
     const cur = diagramJson(data);
     const ids = new Set((changes.regions ?? cur.regions).map((r) => r.id));
     const at = new Date().toISOString();
-    const fresh = Object.entries(results ?? {}).map(([k, score]) => [k, { score, at }] as const);
-    // El avance de un recuadro borrado no se conserva.
+    const fresh = Object.entries(results).map(([k, score]) => [k, { score, at }] as const);
+    // El avance de un recuadro borrado se quita aquí y no al borrarlo: así «Deshacer» lo recupera.
     patch.progress = Object.fromEntries([...Object.entries(cur.progress), ...fresh].filter(([k]) => ids.has(k)));
-    if (results) patch.practiced_at = at;
+    patch.practiced_at = at;
   }
   const { data, error } = await s.supabase.from("diagrams").update(patch).eq("id", id).select(DIAGRAM_COLUMNS).maybeSingle();
   // 42501: el tema no es de esta materia o de esta cuenta.

@@ -1,6 +1,6 @@
 /** Mapas conceptuales: colocar, sugerir conceptos y ocultar los que se practican. Puro, sin red ni IA. */
 import type { SheetBody } from "./core/sheet";
-import { MAX_NODES, shortId, type Graph, type MapNode } from "./boards";
+import { MAX_LINKS, MAX_NODES, shortId, type Graph, type MapNode } from "./boards";
 import { isCard, makeGap, plain, shuffle, type TechniqueItem } from "./technique-material";
 
 const CHAR = 8.6;
@@ -157,6 +157,7 @@ export function addProposition(g: Graph, from: string, text: string, to: string)
   if (nodes.length > MAX_NODES) return { error: `Un mapa llega hasta ${MAX_NODES} conceptos.` };
   const same = g.links.find((l) => l.from === f && l.to === t);
   if (same) return same.text === label ? { error: "Esa relación ya está en el mapa." } : { nodes, links: g.links.map((l) => (l === same ? { ...l, text: label } : l)) };
+  if (g.links.length >= MAX_LINKS) return { error: `Un mapa llega hasta ${MAX_LINKS} relaciones.` };
   return { nodes, links: [...g.links, { id: shortId(), from: f, to: t, text: label }] };
 }
 

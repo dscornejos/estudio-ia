@@ -10,9 +10,9 @@ export const boxStyle = (b: Box) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}
 
 /**
  * Imagen sobre la que se dibujan recuadros arrastrando, con dedo o ratón. Con teclado: Tab llega a cada
- * recuadro, las flechas lo mueven, Mayús + flechas cambian su tamaño y Supr lo borra.
+ * recuadro, Intro pasa a su nombre, las flechas lo mueven, Mayús + flechas cambian su tamaño y Supr lo borra.
  */
-export function BoxStage({ src, alt, width, height, boxes, selected, onSelect, onDraw, onChange, onDelete, boxClass, children }: {
+export function BoxStage({ src, alt, width, height, boxes, selected, onSelect, onDraw, onChange, onDelete, onEnter, boxClass, children }: {
   src: string;
   alt: string;
   width: number;
@@ -24,6 +24,8 @@ export function BoxStage({ src, alt, width, height, boxes, selected, onSelect, o
   /** Al soltar o con cada tecla. */
   onChange: (id: string, b: Box) => void;
   onDelete: (id: string) => void;
+  /** Intro sobre un recuadro: ir a escribir su nombre. */
+  onEnter?: () => void;
   boxClass: (id: string) => string;
   children?: ReactNode;
 }) {
@@ -63,6 +65,10 @@ export function BoxStage({ src, alt, width, height, boxes, selected, onSelect, o
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       return onDelete(b.id);
+    }
+    if (e.key === "Enter" && onEnter) {
+      e.preventDefault();
+      return onEnter();
     }
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!d) return;

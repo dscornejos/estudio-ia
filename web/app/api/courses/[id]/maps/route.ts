@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const s = await requireSession();
   if (s instanceof Response) return s;
   if (!isUuid(id) || !(await courseExists(s.supabase, id))) return notFound();
-  const { data, error } = await s.supabase.from("concept_maps").select(MAP_COLUMNS).eq("course_id", id).order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await s.supabase.from("concept_maps").select(MAP_COLUMNS).eq("course_id", id).order("created_at", { ascending: false }).limit(500);
   if (error) return fromDbError(error, ROUTE, s.userId);
   return Response.json({ maps: (data ?? []).map(mapJson) }, { headers: { "cache-control": "no-store" } });
 }

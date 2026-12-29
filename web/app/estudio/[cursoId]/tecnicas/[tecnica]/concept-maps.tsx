@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { MapFigure } from "@/components/boards/map-figure";
 import { RecallRun, type RecallResult } from "@/components/boards/recall-run";
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
@@ -35,10 +35,17 @@ export function ConceptMaps({ courseId, topicId, topics, items }: TechniqueProps
         .catch((e: unknown) => setError(e instanceof Error ? e.message : "No se pudieron cargar tus mapas.")),
     [courseId],
   );
+  const listing = useRef(true);
   useEffect(() => {
-    void load();
+    listing.current = view.kind === "lista";
+  }, [view.kind]);
+  useEffect(() => {
+    // Next repite este efecto al volver de otra página: con el editor abierto pisaría lo que se está cambiando.
+    if (listing.current) void load();
   }, [load]);
   const replace = useCallback((m: ConceptMap) => setMaps((cur) => cur?.map((x) => (x.id === m.id ? m : x)) ?? null), []);
+  /** La respuesta de una práctica puede llegar tarde: solo trae el resultado, no pisa lo editado. */
+  const practiced = useCallback((m: ConceptMap) => setMaps((cur) => cur?.map((x) => (x.id === m.id ? { ...x, last_score: m.last_score, practiced_at: m.practiced_at } : x)) ?? null), []);
   const back = () => setView({ kind: "lista" });
   useHideIntro(view.kind !== "lista");
 
@@ -47,7 +54,7 @@ export function ConceptMaps({ courseId, topicId, topics, items }: TechniqueProps
     return <p role="alert" className="text-red-800 dark:text-red-300">{error} <button type="button" className={linkBtn} onClick={() => void load()}>Reintentar</button></p>;
   }
   if (view.kind === "nuevo") {
-    return <NewMap courseId={courseId} topicId={topicId} topics={topics} onCancel={back} onCreated={(m) => { setMaps([m, ...maps]); setView({ kind: "editar", id: m.id }); }} />;
+    return <NewMap courseId={courseId} topicId={topicId} topics={topics} onCancel={back} onCreated={(m) => { setMaps((cur) => [m, ...(cur ?? [])]); setView((v) => (v.kind === "nuevo" ? { kind: "editar", id: m.id } : v)); }} />;
   }
   const open = view.kind === "lista" ? undefined : maps.find((m) => m.id === view.id);
   if (open && view.kind === "editar") {
@@ -63,7 +70,7 @@ export function ConceptMaps({ courseId, topicId, topics, items }: TechniqueProps
       />
     );
   }
-  if (open && view.kind === "practicar") return <Practice key={open.id} map={open} courseId={courseId} onSaved={replace} onExit={back} />;
+  if (open && view.kind === "practicar") return <Practice key={open.id} map={open} courseId={courseId} onSaved={practiced} onExit={back} />;
 
   const shown = topicId ? maps.filter((m) => m.topic_id === topicId) : maps;
   if (shown.length === 0) {

@@ -62,6 +62,11 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `POST /api/courses/{id}/techniques` | registra una sesión: `{technique, topic_id?, score 0-1 o null, items, duration_s, results: [{item_id, score}]≤200}` → 201 | 404, 422 | TEC |
 | `GET /api/courses/{id}/sheets?topic_id=` | `{sheet: {id, created_at, body, sources} o null, job_id}`; `job_id` si se está creando | 404, 422 | TEC |
 | `POST /api/courses/{id}/sheets` | `{topic_id}` → 202 `{job_id}`; una llamada a la IA | 404, 409, 422, 429 | TEC |
+| `GET` / `POST /api/courses/{id}/diagrams` | lista `{diagrams}`; crear: `multipart` con `image` (JPEG ≤ 3 MB) y `meta` `{title, topic_id?, upload_id?, page?, regions?}` → 201 `{diagram}` | 404, 413, 415, 422 | TEC |
+| `PATCH` / `DELETE /api/diagrams/{id}` | `{title?, topic_id?, regions?, results?: {recuadro: 0-1}}` → `{diagram}` / 204 | 404, 422, 503 | TEC |
+| `GET /api/diagrams/{id}/image` | la imagen, solo para su dueño | 404 | TEC |
+| `GET` / `POST /api/courses/{id}/maps` | lista `{maps}`; crear: `{title, topic_id?, graph?: {nodes, links}}` → 201 `{map}` | 404, 422 | TEC |
+| `PATCH` / `DELETE /api/maps/{id}` | `{title?, topic_id?, graph?, score?: 0-1}` → `{map}` / 204 | 404, 422 | TEC |
 | `GET /api/courses/{id}/errors` | `{errors, total}`: preguntas falladas que aún no se dominan (≤ 50), primero las que tocan | 404 | DU-05 |
 | `GET /api/courses/{id}/progress` | dominio por tema, próximos repasos | 404 | DU-06 |
 | `GET /api/jobs/{id}` | `{kind, status, progress, result_ref?, result?, error_code?, resume_at?}`; `resume_at` = cuándo sigue solo un trabajo en espera (por ejemplo, cuota diaria agotada); en generación `result = {created, discarded, warnings[], pages_without_text, requested?}` (en flashcards se llena mientras corre; aviso `incompleto` si se entregó menos) y `error_code` estable (`sin_texto`, `sin_items`, `llm_budget_exceeded`, `llm_not_configured`, `llm_*`, `db_unavailable` (se reintenta), `generation_failed`, `llm_interrupted` (respuesta cortada a medias), `cancelado`, `abandonado` (el worker cayó 5 veces)) | 404 | FU-03, FU-06 |

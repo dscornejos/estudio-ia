@@ -8,7 +8,7 @@ const WAIT_MS = 700;
 
 /**
  * Guarda solo, un momento después del último cambio y de uno en uno: un guardado lento nunca pisa a otro
- * más nuevo. Si se cierra la página con algo pendiente, se envía igual.
+ * más nuevo. Al salir de la pantalla se termina de guardar; si se cierra la página, lo pendiente se envía igual.
  */
 export function useAutosave(url: string) {
   const [state, setState] = useState<SaveState>("guardado");
@@ -65,9 +65,10 @@ export function useAutosave(url: string) {
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);
-      leave();
+      // En fila tras el que esté en curso, no en paralelo.
+      void flush();
     };
-  }, [url]);
+  }, [url, flush]);
 
   return { state, save, flush };
 }

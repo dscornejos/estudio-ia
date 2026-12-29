@@ -42,6 +42,11 @@ export function DiagramSource({ courseId, topicId, topics, onCancel, onCreated }
       turns.current = -1;
       void open.current?.loadingTask.destroy();
       URL.revokeObjectURL(shownUrl.current);
+      // Next puede conservar esta pantalla y volver a mostrarla: sin documento no se puede seguir.
+      open.current = null;
+      setPicture(null);
+      setOrigin(null);
+      setBusy("");
     };
   }, [courseId]);
 

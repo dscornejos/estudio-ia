@@ -43,6 +43,8 @@ export function RecallRun({ courseId, steps, known, what, question, clues, figur
     // En el celular el teclado taparía la figura: ahí se abre al tocar el campo.
     if (revealed) nextBtn.current?.focus({ preventScroll: true });
     else if (window.matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
+    // «Destapar» no abre el teclado: se enfoca también en el celular.
+    if (!revealed && !input.current) nextBtn.current?.focus({ preventScroll: true });
   }, [at, revealed]);
 
   const waiting = new Set(queue.slice(revealed ? at + 1 : at).map((s) => s.id));

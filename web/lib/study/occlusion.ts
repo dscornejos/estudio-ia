@@ -1,5 +1,5 @@
 /** Recuadros que tapan partes de una imagen: geometría y elección de rótulos. Puro, sin red. */
-import { shortId, type Region, type RegionProgress } from "./boards";
+import { MIN_SIDE, shortId, type Region, type RegionProgress } from "./boards";
 import { shuffle } from "./technique-material";
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -60,7 +60,9 @@ export function findLabels(pieces: TextPiece[]): TextPiece[] {
 /** Pasa un rótulo a recuadro, con un margen para que no asomen las letras. */
 export function labelRegion(l: TextPiece): Region {
   const pad = l.h * PAD;
-  return { id: shortId(), label: l.text.replace(/^[\s.,;:()\-–]+|[\s.,;:(\-–]+$/g, ""), ...boxBetween(l.x - pad, l.y - pad, l.x + l.w + pad, l.y + l.h + pad) };
+  const b = boxBetween(l.x - pad, l.y - pad, l.x + l.w + pad, l.y + l.h + pad);
+  // Letra diminuta en un pliego enorme: por debajo del mínimo se rechazaría la lámina entera.
+  return { id: shortId(), label: l.text.replace(/^[\s.,;:()\-–]+|[\s.,;:(\-–]+$/g, ""), ...b, w: Math.max(b.w, MIN_SIDE), h: Math.max(b.h, MIN_SIDE) };
 }
 
 /** Lo que queda dentro del recorte, con sus medidas respecto a él. */

@@ -9,9 +9,11 @@ export const MAX_DIAGRAM_BYTES = 3 * 1024 * 1024;
 
 const id = z.string().regex(/^[a-z0-9]{1,16}$/);
 const unit = z.number().min(0).max(1);
+/** Lado mínimo de un recuadro, como parte de la imagen. */
+export const MIN_SIDE = 0.002;
 const title = z.string().trim().min(1).max(120);
 
-export const regionSchema = z.object({ id, x: unit, y: unit, w: z.number().min(0.002).max(1), h: z.number().min(0.002).max(1), label: z.string().trim().max(120) }).strict();
+export const regionSchema = z.object({ id, x: unit, y: unit, w: z.number().min(MIN_SIDE).max(1), h: z.number().min(MIN_SIDE).max(1), label: z.string().trim().max(120) }).strict();
 export type Region = z.infer<typeof regionSchema>;
 
 const unique = (xs: { id: string }[]) => new Set(xs.map((x) => x.id)).size === xs.length;

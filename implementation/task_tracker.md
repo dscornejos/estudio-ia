@@ -27,6 +27,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | GEN-2812 | DU | Generación rápida, en vivo y retomable; guía por materia | M3 Práctica | review |
 | DU-09 | DU | Aprender del estudiante: perfil corregible, fechas, semana y técnicas a su medida | M3 Práctica | review |
 | TEC-2912 | DU | Técnicas de estudio por materia | M3 Práctica | review |
+| TEC-2912B | DU | Tapar partes de imágenes y mapas conceptuales | M3 Práctica | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)
 

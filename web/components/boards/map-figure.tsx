@@ -96,6 +96,8 @@ export function MapFigure({ graph, label, lookOf, focus, onPick, onMove }: {
                 key={n.id}
                 className={onPick ? "group cursor-pointer touch-none select-none focus:outline-none" : undefined}
                 {...(onPick && { role: "button", tabIndex: 0, "aria-label": n.lines.join(" "), "aria-pressed": look === "elegido" })}
+                // Un lector de pantalla activa con un clic sin puntero (detail 0); el ratón ya pasó por onPointerUp.
+                onClick={onPick && ((e) => e.detail === 0 && onPick(n.id))}
                 onKeyDown={onPick && ((e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();

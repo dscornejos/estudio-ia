@@ -27,6 +27,8 @@ export function DiagramEditor({ diagram: d, topics, onChange, onBack, onPractice
   }, [selected]);
 
   function set(regions: Region[]) {
+    // Deshacer devuelve la lámina entera: tras otro cambio se llevaría ese cambio.
+    setUndo(null);
     onChange({ ...d, regions });
     save({ regions });
   }
@@ -34,21 +36,20 @@ export function DiagramEditor({ diagram: d, topics, onChange, onBack, onPractice
     if (full) return;
     const id = shortId();
     fresh.current = true;
-    setUndo(null);
     set([...d.regions, { id, ...b, label: "" }]);
     setSelected(id);
   }
   function remove(ids: string[]) {
-    setUndo(d.regions);
     setSelected(null);
     set(d.regions.filter((r) => !ids.includes(r.id)));
+    setUndo(d.regions);
   }
   const name = (r: Region, i: number) => `Recuadro ${i + 1}${r.label ? `: ${r.label}` : ", sin nombre"}`;
 
   return (
     <section aria-label="Editar lámina" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" className={`${linkBtn} min-h-11`} onClick={onBack}>Mis láminas</button>
+        <button type="button" className={`${linkBtn} min-h-11`} onClick={() => void flush().then((ok) => ok && onBack())}>Mis láminas</button>
         <SaveNote state={state} onRetry={() => void flush()} />
       </div>
       <p className="max-w-prose">Arrastra sobre cada parte que quieras tapar. Si escribes qué hay debajo, la app corrige tu respuesta; si no, te calificas tú.</p>
@@ -63,6 +64,7 @@ export function DiagramEditor({ diagram: d, topics, onChange, onBack, onPractice
         onDraw={add}
         onChange={(id, b) => set(d.regions.map((r) => (r.id === id ? { ...r, ...b } : r)))}
         onDelete={(id) => remove([id])}
+        onEnter={() => label.current?.focus()}
         boxClass={(id) => (id === selected ? "border-3 border-franja bg-resaltador/70" : "border-2 border-noche bg-noche-alta/60")}
       />
       {region ? (
@@ -88,7 +90,7 @@ export function DiagramEditor({ diagram: d, topics, onChange, onBack, onPractice
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className={muted}>{d.regions.length === 0 ? "Aún no has tapado nada." : `${d.regions.length === 1 ? "1 parte tapada" : `${d.regions.length} partes tapadas`}. Toca una para cambiarla.`}</p>
-          {undo && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => { set(undo); setUndo(null); }}>Deshacer</button>}
+          {undo && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => set(undo)}>Deshacer</button>}
           {!full && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => add({ x: 0.4, y: 0.45, w: 0.2, h: 0.08 })}>Agregar un recuadro al centro</button>}
           {d.regions.length > 1 && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => remove(d.regions.map((r) => r.id))}>Quitar todos</button>}
         </div>

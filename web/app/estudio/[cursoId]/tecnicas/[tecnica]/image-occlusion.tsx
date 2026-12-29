@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RecallRun, type RecallResult } from "@/components/boards/recall-run";
 import { RegionFigure } from "@/components/boards/region-figure";
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
@@ -32,11 +32,18 @@ export function ImageOcclusion({ courseId, topicId, topics }: TechniqueProps) {
         .catch((e: unknown) => setError(e instanceof Error ? e.message : "No se pudieron cargar tus láminas.")),
     [courseId],
   );
+  const listing = useRef(true);
   useEffect(() => {
-    void load();
+    listing.current = view.kind === "lista";
+  }, [view.kind]);
+  useEffect(() => {
+    // Next repite este efecto al volver de otra página: con el editor abierto pisaría lo que se está cambiando.
+    if (listing.current) void load();
   }, [load]);
 
   const replace = useCallback((d: Diagram) => setDiagrams((cur) => cur?.map((x) => (x.id === d.id ? d : x)) ?? null), []);
+  /** La respuesta de una práctica puede llegar tarde: solo trae el resultado, no pisa lo editado. */
+  const practiced = useCallback((d: Diagram) => setDiagrams((cur) => cur?.map((x) => (x.id === d.id ? { ...x, progress: d.progress, practiced_at: d.practiced_at } : x)) ?? null), []);
   const back = () => setView({ kind: "lista" });
   useHideIntro(view.kind !== "lista");
 
@@ -52,8 +59,9 @@ export function ImageOcclusion({ courseId, topicId, topics }: TechniqueProps) {
         topics={topics}
         onCancel={back}
         onCreated={(d) => {
-          setDiagrams([d, ...diagrams]);
-          setView({ kind: "editar", id: d.id });
+          setDiagrams((cur) => [d, ...(cur ?? [])]);
+          // Si ya se salió del formulario, no se cambia de pantalla.
+          setView((v) => (v.kind === "nueva" ? { kind: "editar", id: d.id } : v));
         }}
       />
     );
@@ -63,7 +71,7 @@ export function ImageOcclusion({ courseId, topicId, topics }: TechniqueProps) {
     return <DiagramEditor key={open.id} diagram={open} topics={topics} onChange={replace} onBack={back} onPractice={() => setView({ kind: "practicar", id: open.id })} />;
   }
   if (open && view.kind === "practicar") {
-    return <Practice key={open.id} diagram={open} courseId={courseId} onSaved={replace} onExit={back} />;
+    return <Practice key={open.id} diagram={open} courseId={courseId} onSaved={practiced} onExit={back} />;
   }
 
   const shown = topicId ? diagrams.filter((d) => d.topic_id === topicId) : diagrams;
