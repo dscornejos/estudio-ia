@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { chunkPages } from "./chunk";
 import { extractInSandbox } from "./sandbox";
 import { scanBytes, ScannerUnavailable, type ScanConfig } from "./scan";
-import { stripInvisible } from "../text/invisible";
+import { stripInvisible, wellFormed } from "../text/invisible";
 import { DEFAULT_EXTRACT_LIMITS, type Chunk, type ExtractLimits, type PageText } from "./types";
 
 /**
@@ -152,7 +152,7 @@ async function ingest(port: IngestPort, upload: UploadRow, job: JobRow, opts: In
 
   // Postgres no admite U+0000 en text: pdf.js y algunos XML lo traen en texto legítimo.
   // Los caracteres invisibles se quitan: la persona no los ve y el modelo sí los leería.
-  const pages = result.pages.map((p) => ({ ...p, text: stripInvisible(p.text.replace(/\u0000/g, "")) }));
+  const pages = result.pages.map((p) => ({ ...p, text: stripInvisible(wellFormed(p.text)) }));
   const chunks = chunkPages(pages);
   const ocrPages = pages.filter((p) => p.needsOcr).length;
   await port.replaceText(upload, pages, chunks);

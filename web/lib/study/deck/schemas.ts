@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MAX_BACK, MAX_FRONT, MAX_TAG, MAX_TAGS, wellFormed } from "./text";
+import { MAX_BACK, MAX_FRONT, MAX_TAG, MAX_TAGS } from "./text";
+import { wellFormed } from "../../text/invisible";
 
 /** Cuántas tarjetas caben en una petición (create_cards) y cuántas admite una acción en grupo. */
 export const BATCH = 200;

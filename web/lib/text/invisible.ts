@@ -9,3 +9,14 @@ const INVISIBLE = /[\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u{E
 export function stripInvisible(text: string): string {
   return text.replace(INVISIBLE, "");
 }
+
+/** Sin caracteres que la base rechaza: el nulo y las mitades sueltas de un par sustituto (un emoji cortado). */
+export const wellFormed = (s: string): string => s.replace(/[\u0000\p{Surrogate}]/gu, "");
+
+/**
+ * JSON.parse con los textos limpios. El texto pegado desde un PDF puede traer nulos, un límite de largo puede
+ * partir un emoji y el modelo a veces escribe \u0000: Postgres rechaza la fila entera por uno solo.
+ */
+export function parseCleanJson(text: string): unknown {
+  return JSON.parse(text, (_key, value: unknown) => (typeof value === "string" ? wellFormed(value) : value));
+}

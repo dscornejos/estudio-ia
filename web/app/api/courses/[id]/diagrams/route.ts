@@ -5,6 +5,7 @@ import { log } from "@/lib/log";
 import { createDiagramSchema, DIAGRAM_COLUMNS, diagramJson, MAX_DIAGRAM_BYTES } from "@/lib/study/boards";
 import { jpegSize } from "@/lib/study/jpeg";
 import { courseExists } from "@/lib/study/queries";
+import { parseCleanJson } from "@/lib/text/invisible";
 
 const ROUTE = "/api/courses/[id]/diagrams";
 /** La imagen más los campos del formulario. */
@@ -38,7 +39,7 @@ export async function POST(request: Request, { params }: Ctx) {
   const image = form?.get("image");
   let meta: unknown;
   try {
-    meta = JSON.parse(String(form?.get("meta")));
+    meta = parseCleanJson(String(form?.get("meta")));
   } catch {
     meta = undefined;
   }

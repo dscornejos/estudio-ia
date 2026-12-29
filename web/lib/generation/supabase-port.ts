@@ -12,6 +12,7 @@ import { stripInvisible } from "../text/invisible";
 import { newTopics, topicKey } from "../study/core/topics";
 import type { StudyPlan } from "../study/core/pipeline";
 import { DbError, type GenerationJob, type GenerationPort, type ItemRow, type JobResult, type MaterialPage, type SavedPlan } from "./run";
+import { wellFormed } from "../text/invisible";
 
 const PAGE_SIZE = 1000;
 /** Por debajo de esta fuerza (0-1) un tema se considera flojo; igual que create_bank_mock(). */
@@ -151,9 +152,9 @@ export function generationPort(db: SupabaseClient): GenerationPort {
         .insert({
           owner_id: job.owner_id,
           course_id: job.course_id,
-          subject: plan.subject.slice(0, 200) || "Materia",
+          subject: wellFormed(plan.subject.slice(0, 200)) || "Materia",
           domain: plan.domain,
-          level: plan.level.slice(0, 60),
+          level: wellFormed(plan.level.slice(0, 60)),
           methodology_id: plan.methodology.id,
           methods: {
             name: plan.methodology.name,
@@ -164,7 +165,7 @@ export function generationPort(db: SupabaseClient): GenerationPort {
             topics: plan.topics ?? [],
             focus: plan.focus ?? [],
           },
-          rationale: plan.rationale.slice(0, 2000),
+          rationale: wellFormed(plan.rationale.slice(0, 2000)),
           confidence: Math.round(Math.min(1, Math.max(0, plan.confidence)) * 100) / 100,
           fallback_used: plan.fallback_used,
           model: model.slice(0, 100),

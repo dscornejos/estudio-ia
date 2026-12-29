@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { modelRoles, type ModelRoles } from "./models";
 import { LlmError, type JsonRequest, type JsonResponse, type LlmClient } from "./types";
+import { parseCleanJson, wellFormed } from "../text/invisible";
 
 /** Mínimo que usamos del SDK; permite inyectar un cliente simulado en tests. */
 type AnthropicLike = Pick<Anthropic, "messages" | "beta">;
@@ -47,7 +48,7 @@ export class AnthropicLlm implements LlmClient {
       model,
       max_tokens: req.maxTokens ?? 16000,
       system: req.system,
-      messages: [{ role: "user" as const, content: req.user }],
+      messages: [{ role: "user" as const, content: wellFormed(req.user) }],
       output_config: {
         ...(supportsEffort(model) ? { effort: req.effort } : {}),
         format: { type: "json_schema" as const, schema: req.schema },
@@ -80,7 +81,7 @@ export class AnthropicLlm implements LlmClient {
     const text = resp.content.find((b) => b.type === "text")?.text;
     if (text === undefined) throw new LlmError("llm_bad_output", "Respuesta sin texto.", usage);
     try {
-      return { data: JSON.parse(text), usage };
+      return { data: parseCleanJson(text), usage };
     } catch {
       throw new LlmError("llm_bad_output", "La respuesta no es JSON válido.", usage);
     }
