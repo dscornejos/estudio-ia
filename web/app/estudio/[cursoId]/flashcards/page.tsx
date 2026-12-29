@@ -12,7 +12,7 @@ import { courseStage } from "@/lib/study/course-stage-query";
 import { dueCards, studyPreferences } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 import { FocusMode } from "./focus-mode";
-import { PendingGate } from "@/components/offline/pending-gate";
+import { DueReview } from "@/components/offline/due-review";
 import { OfflineToggle } from "@/components/offline/toggle";
 import { currentUser } from "@/lib/supabase/server";
 import { GenerateButton } from "./generate-button";
@@ -73,10 +73,10 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
         ) : (
           <EmptyState title="Tu material está listo" action={<GenerateButton courseId={cursoId} />}>Crea tus primeras tarjetas y empieza a repasar. Cada una cita la página de donde sale.</EmptyState>
         )
+) : practice ? (
+        <ReviewSession key={cards.map((c) => c.id).join()} practiceOnly cards={cards} total={r.total} courseId={cursoId} userId={userId} />
       ) : (
-        <PendingGate userId={userId} cardIds={practice ? [] : cards.map((c) => c.id)}>
-          <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} userId={userId} />
-        </PendingGate>
+        <DueReview cards={cards} total={r.total} courseId={cursoId} userId={userId} />
       )}
       {(owned || cards.length > 0) && <div data-chrome className="mt-2 flex flex-col gap-4">
       <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label="Generar más flashcards" />

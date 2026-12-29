@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ME = "11111111-1111-4111-8111-111111111111";
-const state = vi.hoisted(() => ({ sub: null as string | null, rpc: { data: null as unknown, error: null as null | { code: string } }, calls: [] as { fn: string; args: unknown }[] }));
+const state = vi.hoisted(() => ({ sub: null as string | null, down: false, rpc: { data: null as unknown, error: null as null | { code: string } }, calls: [] as { fn: string; args: unknown }[] }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -10,6 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
       return state.rpc;
     },
   }),
+  authUnavailable: async () => state.down,
   currentUser: async () => (state.sub ? { id: state.sub, email: null } : null),
 }));
 
@@ -21,6 +22,7 @@ const call = (body: unknown) => POST(new Request("http://x/api", { method: "POST
 
 beforeEach(() => {
   state.sub = ME;
+  state.down = false;
   state.rpc = { data: [], error: null };
   state.calls = [];
 });
@@ -55,5 +57,18 @@ describe("GET /api/offline", () => {
     expect(await res.json()).toEqual({ decks: [] });
     state.sub = null;
     expect((await GET(new Request(`http://x/api/offline?user_id=${ME}`))).status).toBe(401);
+  });
+
+  it("si Auth no contesta es 503, no 401: el dispositivo no debe borrar nada", async () => {
+    state.sub = null;
+    state.down = true;
+    expect((await GET(new Request(`http://x/api/offline?user_id=${ME}`))).status).toBe(503);
+    expect((await call({ user_id: ME, reviews: [one] })).status).toBe(503);
+  });
+
+  it("check solo confirma la cuenta, sin bajar tarjetas", async () => {
+    expect((await GET(new Request(`http://x/api/offline?check=1&user_id=${ME}`))).status).toBe(204);
+    expect((await GET(new Request("http://x/api/offline?check=1&user_id=otra"))).status).toBe(409);
+    expect(state.calls).toHaveLength(0);
   });
 });

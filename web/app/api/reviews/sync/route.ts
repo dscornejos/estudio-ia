@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { problem } from "@/lib/http/problem";
-import { fromDbError, readJson, requireSession } from "@/lib/material/api";
+import { fromDbError, readJson, requireDeviceSession } from "@/lib/material/api";
 
 const ROUTE = "/api/reviews/sync";
 
@@ -20,7 +20,7 @@ const bodySchema = z
  * "descartada". Si la sesión es de otra cuenta, 409: el dispositivo conserva las respuestas.
  */
 export async function POST(request: Request) {
-  const s = await requireSession();
+  const s = await requireDeviceSession();
   if (s instanceof Response) return s;
   const parsed = bodySchema.safeParse(await readJson(request));
   if (!parsed.success) return problem(422, "Datos inválidos", "Hasta 50 respuestas con id, card_id, grade (1 a 4) y age_s.");

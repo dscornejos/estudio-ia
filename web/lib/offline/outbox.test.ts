@@ -66,6 +66,13 @@ describe("cola de respuestas", () => {
     expect(srv.calls[0].reviews[0].age_s).toBeLessThan(65);
   });
 
+  it("con el reloj atrasado, la respuesta no queda antes de la última descarga", async () => {
+    const s = memoryStore();
+    const savedAt = Date.now() + 3_600_000;
+    await s.update("ajustes", "dispositivo", () => ({ id: "dispositivo", savedAt }));
+    expect((await enqueue(base, s)).at).toBe(savedAt);
+  });
+
   it("no manda lo de otra cuenta, y conserva lo propio si la sesión cambió o caducó", async () => {
     const s = memoryStore();
     const srv = server(BETO);

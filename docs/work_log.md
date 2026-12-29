@@ -317,3 +317,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Láminas y mapas: el editor muestra su nombre; el mapa va antes que el formulario y se abre centrado.
 - Verificado con Supabase local y datos de ejemplo, a 390 y 1280 px, claro y oscuro (muestra): recorrido de lector, tarjetas y mapa sin errores de consola. Sin migraciones.
 - No verificado: teléfono físico, lector de pantalla, selección de texto con el dedo.
+
+## 2026-12-29 · Velocidad y repaso sin conexión (DU-11)
+
+- Producido: migraciones `20261229150000_velocidad.sql` y `20261229160000_sin_conexion.sql` (+ reversión y tests), `web/lib/offline/`, `web/components/offline/`, `web/public/sw.js`, `/sin-conexion`, `/api/offline`, `/api/reviews/sync`. Diseño y mediciones en `design_docs/rendimiento_offline.md`.
+- Verificado: lint, tipos, 572 tests, build, tests SQL y reversión; recorrido con navegador y Supabase local (corte a mitad, contestación perdida, dos pestañas, servidor caído, sesión caducada, cambio de cuenta, cierre de sesión): un repaso por respuesta.
+- Revisión independiente: 11 hallazgos; 10 corregidos y uno documentado como límite (respuestas de la misma tarjeta en dos dispositivos).
+- Riesgos residuales: sin probar en teléfono físico, Safari ni la app publicada. Las dos migraciones deben aplicarse antes de usar este código.

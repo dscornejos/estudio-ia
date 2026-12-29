@@ -40,7 +40,7 @@ export function OfflineToggle({ userId }: { userId: string }) {
       if (on) {
         await installWorker();
         const r = await turnOn(userId);
-        if (r !== "ok" && r !== "pendientes") {
+        if (r !== "ok" && r !== "pendientes" && r !== "cambio") {
           await turnOff();
           setError("No pudimos guardar tus tarjetas. Revisa tu conexión e inténtalo de nuevo.");
         }
@@ -50,7 +50,7 @@ export function OfflineToggle({ userId }: { userId: string }) {
       }
     } catch {
       await turnOff().catch(() => {});
-      setError("Este navegador no dejó guardar las tarjetas. Libera espacio o prueba con otro navegador.");
+      setError("No pudimos preparar el estudio sin conexión. Revisa tu conexión y el espacio libre, e inténtalo de nuevo.");
     }
     setVersion((v) => v + 1);
   }

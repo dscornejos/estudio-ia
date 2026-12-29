@@ -9,6 +9,7 @@ import { btnPrimary, btnSecondary, linkBtn, ProgressBar, warning } from "@/compo
 import { setHidden } from "@/lib/generation/client";
 import { markAnswered } from "@/lib/offline/decks";
 import { enqueue, type Stop } from "@/lib/offline/outbox";
+import { isVolatile } from "@/lib/offline/store";
 import { onSync, sync } from "@/lib/offline/sync";
 import { nextReviewNote } from "@/lib/study/scheduler";
 import { swipeResult } from "@/lib/study/swipe";
@@ -202,7 +203,7 @@ export function ReviewSession({ cards, total, courseId, userId, practiceOnly = f
       )}
       {waiting && (
         <div role="status" className={`flex flex-wrap items-center gap-3 ${warning}`}>
-          <p className="min-w-0 flex-1 basis-60">{WAITING[waiting.stop](waiting.left === 1 ? "Guardamos 1 respuesta" : `Guardamos ${waiting.left} respuestas`)}</p>
+          <p className="min-w-0 flex-1 basis-60">{WAITING[waiting.stop](waiting.left === 1 ? "Guardamos 1 respuesta" : `Guardamos ${waiting.left} respuestas`)}{isVolatile() && " No cierres esta página hasta entonces: el navegador no nos deja guardarlas de forma permanente."}</p>
           {waiting.stop === "sesion" ? (
             <a href="/entrar" className={btnSecondary}>Entrar</a>
           ) : waiting.stop !== "otra-cuenta" && (

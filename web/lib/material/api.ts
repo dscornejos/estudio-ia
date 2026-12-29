@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { problem } from "@/lib/http/problem";
 import { log } from "@/lib/log";
-import { createClient, currentUser } from "@/lib/supabase/server";
+import { authUnavailable, createClient, currentUser } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: string) => UUID.test(v);
@@ -21,6 +21,15 @@ export async function requireSession(): Promise<Session | Response> {
   const user = await currentUser(supabase);
   if (!user) return problem(401, "Inicia sesión para continuar");
   return { supabase: supabase as unknown as SupabaseClient, userId: user.id };
+}
+
+/**
+ * Como requireSession, pero si Auth no contesta responde 503 y no 401: un 401 hace que el dispositivo borre
+ * las tarjetas guardadas para estudiar sin conexión.
+ */
+export async function requireDeviceSession(): Promise<Session | Response> {
+  const s = await requireSession();
+  return s instanceof Response && (await authUnavailable()) ? problem(503, "No pudimos comprobar tu sesión") : s;
 }
 
 export const notFound = () => problem(404, "No encontrado");

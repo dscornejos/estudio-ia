@@ -11,8 +11,20 @@ const BATCH = 40;
 
 export async function enqueue(a: Omit<Answer, "id" | "at">, store?: Store): Promise<Answer> {
   const answer: Answer = { ...a, id: newId(), at: Date.now() };
-  const save = (s: Store) => s.update<Answer>("respuestas", answer.id, () => answer);
-  await save(store ?? (await deviceStore())).catch(async () => save(await continueInMemory()));
+  const save = async (s: Store) => {
+    // Reloj atrasado: nada se responde antes de la última descarga. Sin esto, al corregirse la hora la
+    // respuesta parecería de hace meses y no movería el calendario.
+    const [d] = await s.all<{ savedAt: number | null }>("ajustes");
+    answer.at = Math.max(answer.at, d?.savedAt ?? 0);
+    await s.update<Answer>("respuestas", answer.id, () => answer);
+  };
+  if (store) await save(store);
+  else {
+    const attempt = async () => save(await deviceStore());
+    await attempt()
+      .catch(attempt) // la base se había cerrado: se reabre una vez
+      .catch(() => save(continueInMemory()));
+  }
   return answer;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckSummary, device, download, dueDecks, markAnswered, turnOff, turnOn, wipeDecks } from "./decks";
+import { deckSummary, device, download, dueDecks, markAnswered, turnOff, turnOn, verify, wipeDecks } from "./decks";
 import { enqueue, pending } from "./outbox";
 import { memoryStore } from "./store";
 
@@ -58,6 +58,29 @@ describe("tarjetas en el dispositivo", () => {
       }) as typeof fetch;
       await download(ANA, s, slow);
       expect((await deckSummary(s)).cards).toBe(0);
+    }
+  });
+
+  it("si se responde mientras baja, no pisa la copia con una anterior", async () => {
+    const s = memoryStore();
+    await turnOn(ANA, s, ok);
+    const slow = (async () => {
+      await markAnswered("c1", "hoy", "good", s, now);
+      return Response.json({ decks });
+    }) as typeof fetch;
+    expect(await download(ANA, s, slow)).toBe("cambio");
+    expect((await dueDecks(s, now + 60_000))!.decks[0].cards).toHaveLength(0);
+  });
+
+  it("al abrir con otra cuenta o sin sesión se borran, aunque haya respuestas pendientes", async () => {
+    for (const [code, left] of [[409, 0], [401, 0], [503, 2], [204, 2]] as const) {
+      const s = memoryStore();
+      await turnOn(ANA, s, ok);
+      await enqueue({ userId: ANA, courseId: "c1", cardId: "hoy", grade: 3 }, s);
+      const res = (async () => new Response(null, { status: code })) as typeof fetch;
+      expect(await verify(ANA, s, res)).toBe(left > 0);
+      expect((await deckSummary(s)).cards).toBe(left);
+      expect(await pending(ANA, s)).toHaveLength(1);
     }
   });
 

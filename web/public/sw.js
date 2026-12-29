@@ -30,8 +30,6 @@ self.addEventListener("activate", (event) =>
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) if (key.startsWith(PREFIX) && key !== CACHE) await caches.delete(key);
-      // La página se pide a la vez que arranca el trabajador: así no retrasa la navegación.
-      if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
       await self.clients.claim();
     })(),
   ),
@@ -48,7 +46,7 @@ async function fromCache(request) {
 
 async function navigate(event, url) {
   try {
-    return (await event.preloadResponse) || (await fetch(event.request));
+    return await fetch(event.request);
   } catch (error) {
     if (url.pathname !== PAGE) return Response.redirect(PAGE + "?de=" + encodeURIComponent(url.pathname + url.search), 302);
     const page = await (await caches.open(CACHE)).match(PAGE);

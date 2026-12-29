@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { device, download } from "@/lib/offline/decks";
+import { device, download, verify, wipeDecks } from "@/lib/offline/decks";
 import { pending } from "@/lib/offline/outbox";
 import { sync } from "@/lib/offline/sync";
 import { canStudyOffline, installWorker } from "@/lib/offline/worker";
@@ -12,29 +12,36 @@ const RETRY_MS = 30_000;
 /** Cuentas cuyas respuestas no se pueden enviar con la sesión actual: se vuelve a probar cada tanto. */
 const blocked = new Map<string, number>();
 let triedAt = 0;
+let verified = false;
 let working = false;
 
 /** Al salir de una cuenta: con la siguiente se prueba todo de nuevo. */
 export function forgetAttempts() {
   blocked.clear();
   triedAt = 0;
+  verified = false;
 }
 
 /** Envía lo pendiente y renueva las tarjetas guardadas. Devuelve cuántas respuestas entraron. */
 async function work(): Promise<number> {
   let saved = 0;
+  const owner = await device();
+  // Una vez por carga: si se entró con otra cuenta o la sesión terminó, las tarjetas guardadas se borran ya.
+  if (owner?.on && !verified && navigator.onLine) verified = await verify(owner.userId);
   for (const userId of new Set((await pending()).map((a) => a.userId))) {
     if ((blocked.get(userId) ?? 0) > Date.now()) continue;
     const r = await sync(userId);
     saved += r.saved.length;
+    if ((r.stop === "sesion" || r.stop === "otra-cuenta") && owner?.userId === userId) await wipeDecks();
     if (r.stop === "otra-cuenta") blocked.set(userId, Date.now() + FRESH_MS);
     else blocked.delete(userId);
   }
   const d = await device();
   if (d?.on && canStudyOffline() && (saved > 0 || (Date.now() - (d.savedAt ?? 0) > FRESH_MS && Date.now() - triedAt > FRESH_MS))) {
     triedAt = Date.now();
-    const [r] = await Promise.all([download(d.userId), installWorker()]);
-    if (r === "sin-red" || r === "sesion") triedAt = 0;
+    void installWorker().catch(() => {});
+    const r = await download(d.userId);
+    if (r === "sin-red" || r === "sesion" || r === "cambio") triedAt = 0;
   }
   return saved;
 }

@@ -34,40 +34,50 @@ const done = (tx: IDBTransaction) =>
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
 
-function idbStore(db: IDBDatabase): Store {
+function idbStore(db: IDBDatabase, lost: () => void): Store {
+  // transaction() lanza si la base se cerró (memoria baja, segundo plano en el móvil): la próxima vez se reabre.
+  const begin = (box: Box, mode: IDBTransactionMode) => {
+    try {
+      return db.transaction(box, mode);
+    } catch (e) {
+      lost();
+      throw e;
+    }
+  };
+  const write = async (box: Box, work: (s: IDBObjectStore) => void) => {
+    const tx = begin(box, "readwrite");
+    work(tx.objectStore(box));
+    return done(tx);
+  };
   return {
-    all: <T>(box: Box) =>
-      new Promise<T[]>((resolve, reject) => {
-        const r = db.transaction(box).objectStore(box).getAll();
+    all: async <T>(box: Box) => {
+      const r = begin(box, "readonly").objectStore(box).getAll();
+      return new Promise<T[]>((resolve, reject) => {
         r.onsuccess = () => resolve(r.result as T[]);
         r.onerror = () => reject(r.error);
+      });
+    },
+    update: (box, id, change) =>
+      write(box, (s) => {
+        const r = s.get(id);
+        r.onsuccess = () => {
+          const next = change(r.result);
+          if (next) s.put(next);
+        };
       }),
-    update: (box, id, change) => {
-      const tx = db.transaction(box, "readwrite");
-      const s = tx.objectStore(box);
-      const r = s.get(id);
-      r.onsuccess = () => {
-        const next = change(r.result);
-        if (next) s.put(next);
-      };
-      return done(tx);
-    },
-    remove: (box, ids) => {
-      const tx = db.transaction(box, "readwrite");
-      ids.forEach((id) => tx.objectStore(box).delete(id));
-      return done(tx);
-    },
-    clear: (box) => {
-      const tx = db.transaction(box, "readwrite");
-      tx.objectStore(box).clear();
-      return done(tx);
-    },
+    remove: (box, ids) => write(box, (s) => ids.forEach((id) => s.delete(id))),
+    clear: (box) => write(box, (s) => void s.clear()),
   };
 }
 
-function open(): Promise<Store> {
+let disk: Promise<Store | null> | null = null;
+let memory: Store | null = null;
+const forget = () => {
+  disk = null;
+};
+
+function open(): Promise<Store | null> {
   return new Promise((resolve) => {
-    const fallback = () => resolve(memoryStore());
     try {
       const r = indexedDB.open("estudiora", 1);
       r.onupgradeneeded = () => {
@@ -75,24 +85,36 @@ function open(): Promise<Store> {
       };
       r.onsuccess = () => {
         // El navegador puede cerrar la base (falta de espacio, borrar datos del sitio): se vuelve a abrir.
-        r.result.onclose = () => (current = null);
+        r.result.onclose = forget;
         r.result.onversionchange = () => {
           r.result.close();
-          current = null;
+          forget();
         };
-        resolve(idbStore(r.result));
+        resolve(idbStore(r.result, forget));
       };
-      r.onerror = fallback;
+      r.onerror = () => resolve(null);
     } catch {
-      fallback();
+      resolve(null);
     }
   });
 }
 
-let current: Promise<Store> | null = null;
-export const deviceStore = (): Promise<Store> => (current ??= open());
+const openDisk = () => (disk ??= open());
+
+export async function deviceStore(): Promise<Store> {
+  return memory ?? (await openDisk()) ?? continueInMemory();
+}
 
 /** Si el dispositivo deja de aceptar escrituras (sin espacio), se sigue en memoria. Lo ya guardado no se toca. */
-export function continueInMemory(): Promise<Store> {
-  return (current = Promise.resolve(memoryStore()));
+export function continueInMemory(): Store {
+  return (memory ??= memoryStore());
+}
+
+/** Lo que se guarda ahora se pierde al cerrar la página. */
+export const isVolatile = () => memory !== null;
+
+/** Para borrar: el disco siempre, también cuando se está trabajando en memoria. */
+export async function everyStore(): Promise<Store[]> {
+  const d = await openDisk();
+  return [d, memory].filter((s) => s !== null);
 }

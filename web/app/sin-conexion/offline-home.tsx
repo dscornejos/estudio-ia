@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ReviewSession } from "@/app/estudio/[cursoId]/flashcards/review-session";
 import { OfflineAgent } from "@/components/offline/agent";
 import { btnPrimary, btnSecondary, card, EmptyState, ListSkeleton, muted } from "@/components/study-ui";
@@ -28,6 +28,9 @@ export function OfflineHome() {
   const [online, setOnline] = useState(false);
   const [deck, setDeck] = useState<OfflineDeck | null>(null);
 
+  const title = useRef<HTMLHeadingElement>(null);
+  const back = useRef(false);
+
   const load = useCallback(async () => {
     const [d, p] = await Promise.all([dueDecks(), pending()]);
     setData(d);
@@ -37,7 +40,7 @@ export function OfflineHome() {
   useEffect(() => {
     const first = setTimeout(() => void load().catch(() => setData(null)));
     const stop = onSync((r) => {
-      setLeft(r.left);
+      void pending().then((p) => setLeft(p.length), () => {});
       if (!r.stop) setOnline(true);
     });
     const change = () => setOnline(navigator.onLine);
@@ -50,6 +53,12 @@ export function OfflineHome() {
       window.removeEventListener("offline", change);
     };
   }, [load]);
+
+  // Al salir del repaso el botón pulsado desaparece: el foco pasa al título.
+  useEffect(() => {
+    if (deck) back.current = true;
+    else if (back.current) title.current?.focus();
+  }, [deck]);
 
   if (deck && data) {
     const now = deck.cards.slice(0, SESSION);
@@ -77,7 +86,7 @@ export function OfflineHome() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-extrabold">{online ? "Ya hay conexión" : "Sin conexión"}</h1>
+        <h1 ref={title} tabIndex={-1} className="text-3xl font-extrabold outline-none">{online ? "Ya hay conexión" : "Sin conexión"}</h1>
         {data !== undefined && (
           <p className={`max-w-prose ${muted}`}>
             {some

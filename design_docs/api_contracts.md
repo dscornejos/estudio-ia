@@ -43,6 +43,8 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
 | `GET /api/courses/{id}/jobs?kind=` | `{job_id}` de la generación activa de ese tipo, o `null` | 404, 422 | FU-06 |
 | `PATCH /api/study-items/{id}` | `{blocked}` → oculta o recupera un ítem propio | 404, 422 | DU-03 |
+| `POST /api/reviews/sync` | `{user_id, reviews: [{id, card_id, grade, age_s}]}` (1 a 50) → `{results: [{id, status: guardada\|descartada, interval_days, reason}]}`; reenviar el mismo `id` no duplica ([rendimiento_offline.md](rendimiento_offline.md)) | 401, 409 (otra cuenta), 422, 503 | DU-11 |
+| `GET /api/offline?user_id=` | tarjetas de los próximos 7 días para el dispositivo; con `check=1` solo confirma la cuenta (204) | 401, 409, 503 | DU-11 |
 | `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha y `reason` (normal\|olvido\|memoria\|examen); la calcula `record_review()` en la base (SM-2 con ajuste personal, ver [aprendizaje.md](aprendizaje.md)) | 404, 422 | DU-03 |
 | `POST /api/study-items/{id}/answers` | `{answer}` en opción múltiple (corrige la base) o `{self: 0\|0.5\|1}` en las demás, con `confidence?: seguro\|duda`; lo que no sale bien entra al cuaderno de errores | 404, 422 | DU-05 |
 | `PATCH /api/study-items/{id}/answers` | `{answer_id, cause: no_sabia\|confundi\|procedimiento\|distraccion}` → anota por qué falló | 404, 422 | DU-09 |

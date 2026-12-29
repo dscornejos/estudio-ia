@@ -125,8 +125,9 @@ begin
   end if;
   for e in
     select x.id, x.card_id, x.grade, greatest(0, least(coalesce(x.age_s, 0), 315360000)) as age_s
-    from jsonb_to_recordset(p_reviews) as x(id uuid, card_id uuid, grade integer, age_s double precision)
-    order by 4 desc
+    from rows from (jsonb_to_recordset(p_reviews) as (id uuid, card_id uuid, grade integer, age_s double precision))
+         with ordinality as x(id, card_id, grade, age_s, n)
+    order by 4 desc, x.n -- con la misma antigüedad (reloj adelantado), en el orden en que se respondieron
   loop
     if e.id is null then raise exception 'datos inválidos' using errcode = 'EI422'; end if;
     begin

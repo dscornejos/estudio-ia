@@ -1,7 +1,7 @@
 import { schedule } from "@/lib/study/scheduler";
 import type { Grade } from "@/lib/study/types";
 import { pending } from "./outbox";
-import { deviceStore, type Store } from "./store";
+import { deviceStore, everyStore, type Store } from "./store";
 
 /** Tarjeta guardada para repasar sin conexión (función offline_cards de la base). */
 export type OfflineCard = {
@@ -19,7 +19,7 @@ export type OfflineCard = {
 export type OfflineDeck = { id: string; name: string; cards: OfflineCard[] };
 type StoredDeck = OfflineDeck & { userId: string; savedAt: number };
 /** De quién es el dispositivo. Un solo registro: activar el guardado con otra cuenta lo reemplaza. */
-export type Device = { id: "dispositivo"; userId: string; on: boolean; savedAt: number | null; /** Cuántas veces se borró: una descarga empezada antes de borrar no se guarda. */ wipes: number };
+export type Device = { id: "dispositivo"; userId: string; on: boolean; savedAt: number | null; /** Sube al borrar o responder: una descarga empezada antes no se guarda. */ rev: number };
 
 const get = async (s?: Store) => s ?? (await deviceStore());
 
@@ -29,18 +29,28 @@ export async function device(store?: Store): Promise<Device | null> {
 
 /** Borra las tarjetas del dispositivo. Las respuestas por enviar se quedan: no tienen contenido. */
 export async function wipeDecks(store?: Store): Promise<void> {
-  const s = await get(store);
-  await s.clear("mazos");
-  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, savedAt: null, wipes: d.wipes + 1 } : null));
+  for (const s of store ? [store] : await everyStore()) {
+    await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, savedAt: null, rev: d.rev + 1 } : null));
+    await s.clear("mazos");
+  }
 }
 
 export async function turnOff(store?: Store): Promise<void> {
-  const s = await get(store);
-  await s.clear("mazos");
-  await s.clear("ajustes");
+  for (const s of store ? [store] : await everyStore()) {
+    await s.clear("ajustes");
+    await s.clear("mazos");
+  }
 }
 
-export type DownloadResult = "ok" | "sin-red" | "sesion" | "otra-cuenta" | "pendientes";
+export type DownloadResult = "ok" | "sin-red" | "sesion" | "otra-cuenta" | "pendientes" | "cambio";
+
+/** Pregunta si la sesión sigue siendo de la cuenta guardada; si no, borra sus tarjetas. */
+export async function verify(userId: string, store?: Store, load: typeof fetch = fetch): Promise<boolean> {
+  const res = await load(`/api/offline?check=1&user_id=${userId}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (res?.status !== 401 && res?.status !== 409) return true;
+  await wipeDecks(store);
+  return false;
+}
 
 /**
  * Baja las tarjetas de los próximos días. Si la sesión terminó o es de otra cuenta, borra lo que hubiera.
@@ -49,7 +59,7 @@ export type DownloadResult = "ok" | "sin-red" | "sesion" | "otra-cuenta" | "pend
 export async function download(userId: string, store?: Store, load: typeof fetch = fetch): Promise<DownloadResult> {
   const s = await get(store);
   if ((await pending(userId, s)).length > 0) return "pendientes";
-  const wipes = (await device(s))?.wipes;
+  const rev = (await device(s))?.rev;
   let res: Response;
   try {
     res = await load(`/api/offline?user_id=${userId}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
@@ -57,14 +67,14 @@ export async function download(userId: string, store?: Store, load: typeof fetch
     return "sin-red";
   }
   if (res.status === 401 || res.status === 409) {
-    await wipeDecks(s);
+    await wipeDecks(store);
     return res.status === 401 ? "sesion" : "otra-cuenta";
   }
   const body = res.ok ? ((await res.json().catch(() => null)) as { decks?: OfflineDeck[] } | null) : null;
   if (!body?.decks) return "sin-red";
-  // Si mientras bajaba se cerró sesión o se apagó el guardado, no se vuelve a escribir.
+  // Si mientras bajaba se cerró sesión, se apagó o se respondió algo, esta copia ya es vieja.
   const now = await device(s);
-  if (!now?.on || now.userId !== userId || now.wipes !== wipes) return "sesion";
+  if (!now?.on || now.userId !== userId || now.rev !== rev) return "cambio";
   const savedAt = Date.now();
   const keep = new Set(body.decks.map((d) => d.id));
   await s.remove("mazos", (await s.all<StoredDeck>("mazos")).filter((d) => !keep.has(d.id)).map((d) => d.id));
@@ -77,7 +87,7 @@ export async function turnOn(userId: string, store?: Store, load: typeof fetch =
   const s = await get(store);
   const before = await device(s);
   if (before && before.userId !== userId) await s.clear("mazos");
-  await s.update<Device>("ajustes", "dispositivo", (d) => ({ id: "dispositivo", userId, on: true, savedAt: d?.userId === userId ? d.savedAt : null, wipes: d?.wipes ?? 0 }));
+  await s.update<Device>("ajustes", "dispositivo", (d) => ({ id: "dispositivo", userId, on: true, savedAt: d?.userId === userId ? d.savedAt : null, rev: (d?.rev ?? 0) + 1 }));
   return download(userId, s, load);
 }
 
@@ -100,7 +110,9 @@ export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userI
  * estimación: la definitiva la pone el servidor al sincronizar y llega con la siguiente descarga.
  */
 export async function markAnswered(courseId: string, cardId: string, grade: Grade, store?: Store, now = Date.now()): Promise<void> {
-  await (await get(store)).update<StoredDeck>("mazos", courseId, (deck) => {
+  const s = await get(store);
+  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, rev: d.rev + 1 } : null));
+  await s.update<StoredDeck>("mazos", courseId, (deck) => {
     if (!deck?.cards.some((c) => c.id === cardId)) return null;
     return {
       ...deck,
