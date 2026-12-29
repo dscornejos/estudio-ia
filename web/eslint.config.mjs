@@ -7,13 +7,14 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
-    "public/pdfjs/**", // copiado de pdfjs-dist
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
     "dist/**",
     "next-env.d.ts",
+    // Copia de pdfjs-dist que hace scripts/pdf-assets.mjs.
+    "public/pdfjs/**",
   ]),
 ]);
 

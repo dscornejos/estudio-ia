@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T09:06:29Z }
+generated: { by: process:abm-tokens, at: 2026-12-29T09:11:07Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 1,724,764 tokens (entrada 1,293,573 · salida 431,191) en 17 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 17 eventos.
+- **Total:** 1,923,816 tokens (entrada 1,442,862 · salida 480,954) en 18 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 18 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 17 | 1,293,573 | 431,191 | n/d |
+| build | 18 | 1,442,862 | 480,954 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -26,6 +26,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T09:06:29Z }
 |---|---|---|---|---|
 | DU-04 | 2 | 249,069 | 83,023 | n/d |
 | GEN-2812 | 1 | 208,740 | 69,580 | n/d |
+| TEC-2912B | 1 | 149,289 | 49,763 | n/d |
 | QA-2912 | 1 | 140,658 | 46,886 | n/d |
 | TEC-2912 | 1 | 117,453 | 39,151 | n/d |
 | SEG-2812 | 1 | 110,283 | 36,761 | n/d |
@@ -44,13 +45,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T09:06:29Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 17 | 1,293,573 | 431,191 | n/d |
+| — | 18 | 1,442,862 | 480,954 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 1,724,764 | 3000000 | 6000000 | ok |
+| total | 1,923,816 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -65,4 +66,5 @@ generated: { by: process:abm-tokens, at: 2026-12-29T09:06:29Z }
 | unit:GEN-2812 | 278,320 | 200000 | 800000 | soft |
 | unit:DU-09 | 93,932 | 200000 | 800000 | ok |
 | unit:TEC-2912 | 156,604 | 200000 | 800000 | ok |
+| unit:TEC-2912B | 199,052 | 200000 | 800000 | ok |
 | unit:QA-2912 | 187,544 | 200000 | 800000 | ok |

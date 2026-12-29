@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const STAGING_BUCKET = "material-staging";
 export const MATERIAL_BUCKET = "material";
+export const DIAGRAM_BUCKET = "laminas";
 
 /**
  * Cliente con la clave secreta (salta RLS). Solo para el almacenamiento privado y el worker:

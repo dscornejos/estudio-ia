@@ -290,6 +290,14 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, tipos, pruebas y build; recorrido en navegador (390 y 1280 px, claro y oscuro) con datos simulados: curso vacío, con material en proceso, con material y en uso; siete técnicas (audio solo hasta el reproductor).
 - No verificado: ficha del tema en curso, voces, Supabase real, teléfono físico ni lector de pantalla.
 
+## 2026-12-29 — Tapar partes de imágenes y mapas conceptuales
+
+- Plan y decisiones: `planning/tecnicas.md`. Migración `20261229110000_laminas_mapas.sql`, con reversión. Sin llamadas a la IA.
+- Láminas: desde una foto, una imagen o una página de PDF; recorte, rótulos del PDF encontrados solos, editor con dedo, ratón y teclado, guardado automático y práctica con corrección.
+- Mapas: relaciones escritas que se dibujan solas, sugerencias desde tarjetas y ficha, arrastrar, y reconstruir con conceptos borrados.
+- Verificado: lint, tipos, pruebas, build y tests SQL con reversión y reaplicación; recorrido en navegador con Supabase local completo (390 y 1280 px, claro y oscuro, dedo simulado, sin red, otra cuenta, borrado del PDF de origen); revisión independiente con once hallazgos corregidos (guardado al salir, respuestas tardías, topes, deshacer, teclado y lector de pantalla).
+- No verificado: teléfono físico, lector de pantalla real, fotos HEIC ni PDF escaneados reales. La migración no está aplicada en línea ni en la laptop.
+
 ## 2026-12-29 — Recorrido completo con Supabase local
 
 - Se recorrió la app entera (cuenta, material, plan, tarjetas, ejercicios, siete técnicas, simulacros, tutor, progreso, perfil, borrar) con Supabase completo en local, el worker y un Gemini simulado.

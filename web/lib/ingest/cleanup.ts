@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MATERIAL_BUCKET, STAGING_BUCKET } from "./supabase-port";
+import { DIAGRAM_BUCKET, MATERIAL_BUCKET, STAGING_BUCKET } from "./supabase-port";
 
 /**
  * Limpieza periódica del almacenamiento de staging:
@@ -43,7 +43,7 @@ export async function cleanupStaging(db: SupabaseClient, now = new Date()): Prom
       removed += rows.length;
     }
   }
-  for (const bucket of [STAGING_BUCKET, MATERIAL_BUCKET]) {
+  for (const bucket of [STAGING_BUCKET, MATERIAL_BUCKET, DIAGRAM_BUCKET]) {
     const { data } = await db.rpc("orphan_objects", { p_bucket: bucket });
     const names = (data ?? []) as string[];
     if (names.length && !(await db.storage.from(bucket).remove(names)).error) removed += names.length;

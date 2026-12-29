@@ -229,9 +229,9 @@ export function CourseView({ courseId }: { courseId: string }) {
         onCancel={closeDialogs}
       >
         {delCourse ? (
-          <p>Se borrará la materia «{course?.name}» con todos sus archivos, tus subrayados y notas, y sus citas. No se puede deshacer.</p>
+          <p>Se borrará la materia «{course?.name}» con todos sus archivos, tus subrayados, notas, láminas y mapas, y sus citas. No se puede deshacer.</p>
         ) : (
-          <p>Se borrará el archivo con tus subrayados y notas, su texto y sus citas. No se puede deshacer.</p>
+          <p>Se borrará el archivo con tus subrayados y notas, su texto, sus citas y las láminas que sacaste de él. No se puede deshacer.</p>
         )}
       </ConfirmDialog>
     </>

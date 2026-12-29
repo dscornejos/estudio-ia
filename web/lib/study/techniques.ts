@@ -4,7 +4,7 @@
  */
 import type { Domain } from "./core/methodology";
 
-export const TECHNIQUE_IDS = ["recuerdo-libre", "sesion-mixta", "ejemplos-guiados", "caso-por-etapas", "completar", "repaso-expres", "audio", "ficha"] as const;
+export const TECHNIQUE_IDS = ["recuerdo-libre", "sesion-mixta", "ejemplos-guiados", "caso-por-etapas", "completar", "repaso-expres", "audio", "ficha", "imagenes", "mapa"] as const;
 export type TechniqueId = (typeof TECHNIQUE_IDS)[number];
 export type Trains = "recordar" | "comprender" | "aplicar" | "distinguir";
 
@@ -34,6 +34,8 @@ export type Technique = {
   fit: Record<Domain, 0 | 1 | 2 | 3>;
   /** Mínimos para poder hacerla. */
   needs: Partial<TechniqueCounts>;
+  /** Se practica con lo que crea el estudiante (láminas, mapas): siempre se puede empezar, pero no se recomienda sola. */
+  own?: true;
   /** Solo la ficha gasta IA, y una sola vez por tema. */
   usesAi: boolean;
 };
@@ -132,6 +134,30 @@ export const TECHNIQUES: Record<TechniqueId, Technique> = {
     trains: ["recordar"],
     fit: fit(2, 0, 0, 0, 2, 2, 1, 1),
     needs: { cards: 3 },
+    usesAi: false,
+  },
+  imagenes: {
+    id: "imagenes",
+    name: "Tapar partes de una imagen",
+    what: "Cubres los rótulos de una lámina, un esquema o un mapa, y dices de memoria qué hay debajo de cada uno.",
+    why: "Recordar cada parte en su sitio fija también la ubicación, que es lo que se pierde al leer una lista de nombres.",
+    minutes: 8,
+    trains: ["recordar", "distinguir"],
+    fit: fit(3, 1, 2, 1, 2, 1, 1, 2),
+    needs: {},
+    own: true,
+    usesAi: false,
+  },
+  mapa: {
+    id: "mapa",
+    name: "Mapa conceptual",
+    what: "Unes los conceptos de un tema con frases cortas y luego reconstruyes el mapa con partes borradas.",
+    why: "Decir con palabras cómo se relacionan dos ideas obliga a entenderlas, y rehacer el mapa de memoria las fija.",
+    minutes: 15,
+    trains: ["comprender", "recordar"],
+    fit: fit(2, 1, 2, 1, 1, 3, 2, 2),
+    needs: {},
+    own: true,
     usesAi: false,
   },
 };
