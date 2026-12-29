@@ -358,5 +358,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Alcance: cómo encajan velocidad, sin conexión, seguridad y camino al examen con el resto. Sin migraciones nuevas.
 - Corregido: «Progreso» sugería algo distinto del camino; sin conexión se ignoraba la meta diaria; el primer simulacro del camino obligaba a usar la IA aunque ya hubiera preguntas; el repaso no avisaba que la meta del día estaba cumplida; error interno al preparar «Simulacros» (hora actual leída antes de la conexión).
 - Producido: `npm run e2e` (`web/e2e/`), 15 recorridos con navegador, base local y Gemini falso. No corre en CI. Uso en `web/README.md`.
-- Verificado: lint, tipos, 624 tests, build y los 15 recorridos (1,1 min). La orden se niega a correr con una base remota, con un worker abierto o con trabajos en cola, y no deja cuentas de prueba.
+- Verificado: lint, tipos, 638 tests, build y los 15 recorridos (1,1 min), también con los topes de datos del PR 41. La orden se niega a correr con una base remota, con un worker abierto o con trabajos en cola, y no deja cuentas de prueba.
 - No verificado: `npm run e2e` en Windows, Gemini real, teléfono físico, Safari, lector de pantalla.
+## 2026-12-29 · Antivirus en la nube y topes de datos por cuenta
+
+- Antivirus: ClamAV en una máquina aislada del plan gratuito, con la red limitada al servidor de firmas (`web/lib/ingest/scan-cloud.ts`). Se activa con `ANTIVIRUS=vercel-sandbox`, que guarda `npm run nube`; sin ella nada cambia. Opciones descartadas y mediciones en `design_docs/antivirus.md`. No se contrató nada.
+- Topes: migración `20261229180000_topes.sql` (+ reversión y tests): texto extraído por archivo y por cuenta, filas por día y de por vida. Encontrado de paso y cerrado: el método del plan y las respuestas de un simulacro no tenían tamaño máximo, y `login_failed` admitía textos de cualquier largo sin sesión.
+- Verificado: los guiones reales en máquinas de prueba (virus suelto y dentro de un DOCX, 50 MB, dos a la vez, reanudar, fallos); 636 tests, lint, tipos, build, SQL con reversión y reaplicación; recorrido con dos cuentas sin ningún 500; app compilada contra un proveedor simulado: sin antivirus disponible el archivo espera y no se procesa.
+- No verificado: la app publicada con la variable activa.
+- Riesgos residuales: el cupo gratuito da para unos 1800 archivos al mes; el espacio gratuito de la base y de los archivos es de todo el proyecto (P-055); la extracción no tiene aislamiento de red propio (P-053).
+- La migración debe aplicarse antes de usar este código: sin ella, los archivos nuevos no terminan de procesarse.

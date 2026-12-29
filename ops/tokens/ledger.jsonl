@@ -21,3 +21,4 @@
 {"input_tokens": 90978, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 30326, "phase": "build", "source": "estimate", "ts": "2026-12-29T14:24:38Z", "unit": "SEG-2912"}
 {"actor": "claude", "input_tokens": 70074, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 23358, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-29T14:30:10Z", "unit": "DU-12"}
 {"input_tokens": 32832, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 10944, "phase": "build", "source": "estimate", "ts": "2026-12-29T14:52:13Z", "unit": "E2E-2912"}
+{"input_tokens": 11661, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 3887, "phase": "build", "source": "estimate", "ts": "2026-12-29T14:49:31Z", "unit": "SEG-3"}

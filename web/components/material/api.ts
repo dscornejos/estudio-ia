@@ -33,6 +33,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   no_text: "No encontramos texto en el archivo.",
   too_many_pages: "El archivo tiene demasiadas páginas.",
   decompression_limit: "El archivo está dañado o no se puede leer.",
+  too_much_text: "El archivo tiene demasiado texto. Divídelo en partes y súbelas por separado.",
+  text_quota: "Tu cuenta llegó al máximo de texto guardado. Borra material que ya no uses para subir más.",
   corrupt: "El archivo está dañado o no se puede leer.",
   timeout: "El archivo es demasiado complejo para procesarlo.",
   out_of_memory: "El archivo es demasiado complejo para procesarlo.",

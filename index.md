@@ -261,6 +261,7 @@ okf_version: "0.2"
 # design_docs
 
 * [design_docs/](/design_docs/README.md) - Documentos de diseño que exige el perfil activo, con su nivel de detalle.
+* [Antivirus en la nube y topes de datos por cuenta](/design_docs/antivirus.md) - ClamAV en una máquina aislada del plan gratuito, opciones descartadas, mediciones, topes por cuenta y qué falta para abrir el registro.
 * [Contratos de API — Estudio IA](/design_docs/api_contracts.md) - Endpoints de la app de estudio, esquemas, autenticación y errores problem+json.
 * [Aprender del estudiante — Estudio IA](/design_docs/aprendizaje.md) - Qué deduce la app de cada estudiante, con cuántos datos, y qué cambia en sus repasos, práctica y semana.
 * [Arquitectura — Estudio IA](/design_docs/architecture.md) - Componentes, flujos de ingesta y generación, integraciones y superficie agéntica de la app de estudio.
