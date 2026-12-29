@@ -27,7 +27,8 @@ export function splitMath(text: string): { math: boolean; display: boolean; valu
 
 function Formula({ tex, display }: { tex: string; display: boolean }) {
   // trust: false (por defecto) impide \href, \includegraphics y similares; el HTML lo genera KaTeX.
-  const html = useMemo(() => katex.renderToString(tex, { displayMode: display, throwOnError: false, output: "htmlAndMathml" }), [tex, display]);
+  // maxSize: una fórmula de un mazo ajeno no puede dibujar cajas gigantes.
+  const html = useMemo(() => katex.renderToString(tex, { displayMode: display, throwOnError: false, output: "htmlAndMathml", maxSize: 20 }), [tex, display]);
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

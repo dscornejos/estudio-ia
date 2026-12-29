@@ -28,7 +28,7 @@ export function CourseTabs({ cursoId }: { cursoId: string }) {
   const more = useRef<HTMLDivElement>(null);
   const tabs = TABS.map((t) => {
     const href = `/estudio/${cursoId}/${t.slug}`;
-    return { ...t, href, current: pathname === href || (t.slug === "tecnicas" && pathname.startsWith(`${href}/`)) || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
+    return { ...t, href, current: pathname === href || ((t.slug === "tecnicas" || t.slug === "flashcards") && pathname.startsWith(`${href}/`)) || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
   });
   const rest = tabs.filter((t) => !t.bar);
   return (

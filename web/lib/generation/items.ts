@@ -39,7 +39,8 @@ export function itemJson(r: ItemDb, fileNames: Map<string, string>, opts: { hide
     option_notes: opts.hideAnswer ? [] : (r.body.option_notes ?? []),
     difficulty: r.body.difficulty ?? null,
     // En un simulacro sin entregar la cita revelaría la respuesta: se oculta entera.
-    source: opts.hideAnswer
+    // Las tarjetas escritas a mano o importadas no salen del material: no hay cita.
+    source: opts.hideAnswer || r.origin === "propio" || r.origin === "importado"
       ? null
       : r.source_deleted
       ? { deleted: true as const }
