@@ -97,6 +97,8 @@
   --foreground: #0f2533;
   --surface: #ffffff;
   --mark: #ffe267;
+  --sub-dato: #aeeccd;
+  --sub-duda: #fbc4d8;
   /* Alto de la barra fija del celular: lo pegado abajo se apoya encima de ella. */
   --barra: calc(3.5rem + env(safe-area-inset-bottom));
 }
@@ -125,6 +127,8 @@
   --foreground: #e6f0f2;
   --surface: #122f40;
   --mark: #6d6220;
+  --sub-dato: #14614a;
+  --sub-duda: #7a2f50;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -134,6 +138,8 @@
     --foreground: #e6f0f2;
     --surface: #122f40;
     --mark: #6d6220;
+    --sub-dato: #14614a;
+    --sub-duda: #7a2f50;
   }
 }
 
@@ -211,6 +217,52 @@
 
 :focus-visible {
   outline-color: var(--color-blue-500);
+}
+
+/*
+ * Subrayados del lector. El tipo no depende solo del color: «para memorizar» lleva línea y «no lo entiendo»,
+ * línea ondulada. --sub-* se definen junto a --mark.
+ */
+.sub {
+  --tinta: var(--mark);
+  background: linear-gradient(transparent 12%, var(--tinta) 12% 90%, transparent 90%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  text-underline-offset: 0.3em;
+}
+.sub-dato {
+  --tinta: var(--sub-dato);
+  text-decoration: underline 1.5px;
+}
+.sub-duda {
+  --tinta: var(--sub-duda);
+  text-decoration: underline wavy 1px;
+}
+.sub[role="button"], .sub-frase {
+  cursor: pointer;
+}
+.sub[role="button"]:focus-visible, .sub-frase:focus-visible {
+  outline: 2px solid var(--color-blue-500);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.sub-activo, .sub-elegido {
+  box-shadow: 0 2px 0 var(--color-blue-500);
+}
+.sub-elegido {
+  background: rgb(69 205 150 / 0.35);
+}
+/* Frase que se vino a ver desde una cita. */
+.sub-cita {
+  background: linear-gradient(transparent 12%, var(--mark) 12% 90%, transparent 90%);
+  box-shadow: 0 2px 0 var(--color-franja);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+@media (hover: hover) {
+  .sub-frase:hover {
+    background: rgb(96 118 128 / 0.18);
+  }
 }
 
 /* Cuaderno forrado: lomo más oscuro a la izquierda y tapa del color de la materia (--tapa). */

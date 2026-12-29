@@ -161,7 +161,7 @@ export function CourseView({ courseId }: { courseId: string }) {
                   {u.status === "listo" && (
                     <>
                       <a href={`/estudio/${courseId}/archivos/${u.id}`} className={linkBtn}>
-                        Ver texto<span className="sr-only"> de {u.file_name}</span>
+                        Leer y subrayar<span className="sr-only"> {u.file_name}</span>
                       </a>
                       <button type="button" onClick={() => void download(u)} className={linkBtn}>
                         Descargar<span className="sr-only"> {u.file_name}</span>

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { btnSecondary, EmptyState, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
+import { tutorDraft } from "@/lib/reader/anchor";
+import { MAX_MESSAGE_CHARS } from "@/lib/tutor/types";
 import { sessionOrRedirect } from "../../session";
 import { TutorChat, type FocusItem } from "./tutor-chat";
 
@@ -19,10 +21,12 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
   const itemId = one(q.item);
   const threadId = one(q.hilo);
   const sb = await sessionOrRedirect();
-  const [ready, threads, item] = await Promise.all([
+  const highlightId = one(q.subrayado);
+  const [ready, threads, item, highlight] = await Promise.all([
     sb.from("uploads").select("id", { count: "exact", head: true }).eq("course_id", cursoId).eq("status", "listo"),
     sb.from("tutor_threads").select("id", { count: "exact", head: true }).eq("course_id", cursoId),
     isUuid(itemId) ? sb.from("study_items").select("id, type, body").eq("id", itemId).eq("course_id", cursoId).maybeSingle() : null,
+    isUuid(highlightId) ? sb.from("highlights").select("quote, note, page, uploads(file_name)").eq("id", highlightId).eq("course_id", cursoId).maybeSingle() : null,
   ]);
   const noMaterial = !ready.error && !ready.count;
   if (noMaterial && !threads.count) {
@@ -39,7 +43,10 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
     const chosen = /^\d$/.test(one(q.opcion)) ? (options[Number(one(q.opcion))] ?? null) : null;
     focus = { id: item.data.id, type: item.data.type, front: body.front ?? "", chosen: chosen === null ? null : { text: chosen, right: chosen === body.back } };
   }
-  return <TutorChat key={`${itemId}-${threadId}`} courseId={cursoId} canAsk={!noMaterial} focus={focus} initialThread={isUuid(threadId) ? threadId : null} />;
+  // Desde un subrayado del lector: el mensaje queda escrito, sin enviar.
+  const h = highlight?.data as unknown as { quote: string; note: string; page: number; uploads: { file_name: string } | null } | null | undefined;
+  const draft = h ? tutorDraft(h, h.uploads?.file_name ?? "mi material", MAX_MESSAGE_CHARS) : "";
+  return <TutorChat key={`${itemId}-${threadId}-${highlightId}`} draft={draft} courseId={cursoId} canAsk={!noMaterial} focus={focus} initialThread={isUuid(threadId) ? threadId : null} />;
 }
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/tutor">) {

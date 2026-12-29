@@ -10,7 +10,7 @@ do $$
 declare v_owner uuid := '9a9a9a9a-9a9a-4a9a-8a9a-9a9a9a9a9a9a'; v_c uuid; v_u uuid; v_t uuid;
 begin
   insert into public.courses (owner_id, name) values (v_owner, 'Cálculo') returning id into v_c;
-  insert into public.topics (owner_id, course_id, name) values (v_owner, v_c, 'Límites') returning id into v_t;
+  insert into public.topics (owner_id, course_id, name) values (v_owner, v_c, 'Laterales') returning id into v_t;
   insert into public.uploads (owner_id, course_id, file_name, object_key, bytes, kind, status, pages)
   values (v_owner, v_c, 'limites.pdf', 'lk1', 10, 'apuntes', 'listo', 2) returning id into v_u;
   insert into public.upload_texts (upload_id, page, owner_id, content) values

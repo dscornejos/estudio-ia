@@ -8,6 +8,7 @@ import { Icon, type IconName } from "@/components/icons";
 /** Secciones del curso, en el orden del menú. bar: va directo en la barra del celular; las demás, en «Más». */
 const TABS: { slug: string; label: string; icon: IconName; bar?: true }[] = [
   { slug: "material", label: "Material", icon: "material" },
+  { slug: "subrayados", label: "Subrayados", icon: "subrayados" },
   { slug: "plan", label: "Plan", icon: "plan" },
   { slug: "flashcards", label: "Flashcards", icon: "flashcards", bar: true },
   { slug: "ejercicios", label: "Ejercicios", icon: "ejercicios", bar: true },
