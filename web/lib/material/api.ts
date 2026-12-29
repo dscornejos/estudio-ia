@@ -36,10 +36,10 @@ export async function requireDeviceSession(): Promise<Session | Response> {
 export const notFound = () => problem(404, "No encontrado");
 
 /**
- * La base no admite el valor: carácter imposible, número o fecha fuera de rango, formato. Es un dato de quien
+ * La base no admite el valor: carácter imposible, número o fecha fuera de rango, formato, tamaño (check). Es un dato de quien
  * llama, no un fallo nuestro. El resto de la clase 22 (división por cero, por ejemplo) sí sería un error propio.
  */
-const BAD_VALUE = new Set(["22P02", "22P05", "22003", "22007", "22008", "22021"]);
+const BAD_VALUE = new Set(["22P02", "22P05", "22003", "22007", "22008", "22021", "23514"]);
 
 /** Traduce los SQLSTATE propios de las funciones de la migración (EIxxx) a problem+json. */
 export function fromDbError(err: { code?: string } | null, route: string, userId?: string): Response {
@@ -68,6 +68,8 @@ export function fromDbError(err: { code?: string } | null, route: string, userId
       return problem(429, "Demasiados archivos a la vez", "Espera a que terminen de procesarse algunos y sube el resto.");
     case "EI432":
       return problem(429, "Llegaste al máximo de tu cuenta", "Borra lo que ya no uses para agregar más.");
+    case "EI433":
+      return problem(429, "Llegaste al máximo por hoy", "Mañana podrás seguir. Lo que ya guardaste no se pierde.");
     default:
       log("error", { event: "db_error", route, user_id: userId, error_code: err?.code ?? "unknown" });
       return problem(500, "Error interno");

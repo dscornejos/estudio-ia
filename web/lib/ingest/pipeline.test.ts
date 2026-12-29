@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runIngestJob, type IngestPort, type UploadRow } from "./pipeline";
 import { makePdf, MZ_EXE } from "./test-fixtures";
-import type { Chunk, PageText } from "./types";
+import { MAX_ACCOUNT_TEXT, MAX_FILE_TEXT, type Chunk, type PageText } from "./types";
 
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
@@ -18,6 +18,7 @@ function memoryPort(file: Uint8Array | null, over: Partial<UploadRow> = {}) {
     texts: [] as PageText[],
     chunks: [] as Chunk[],
     job: {} as Record<string, unknown>,
+    accountText: 0,
     otherHashes: new Set<string>(),
     deleteDuringProcessing: false,
   };
@@ -36,6 +37,7 @@ function memoryPort(file: Uint8Array | null, over: Partial<UploadRow> = {}) {
     },
     removeMaterial: async (k) => void state.material.delete(k),
     hasDuplicate: async (_o, sha) => state.otherHashes.has(sha),
+    textUsed: async () => state.accountText,
     replaceText: async (_u, pages, chunks) => {
       state.texts = pages;
       state.chunks = chunks;
@@ -58,6 +60,21 @@ describe("runIngestJob", () => {
     expect(state.staging.size).toBe(0);
     expect(state.job).toMatchObject({ status: "hecho", progress: 100 });
   }, 30_000);
+
+  it("topes de texto por archivo y por cuenta: se rechaza sin guardar nada", async () => {
+    const big = (n: number) => async () => ({ ok: true as const, mime: "text/plain" as const, pages: [{ page: 1, text: "a".repeat(n), needsOcr: false }] });
+    const one = memoryPort(new TextEncoder().encode("hola"));
+    expect(await runIngestJob(one.port, one.job, { extract: big(MAX_FILE_TEXT + 1) })).toEqual({ status: "error", errorCode: "too_much_text" });
+    const full = memoryPort(new TextEncoder().encode("hola"));
+    full.state.accountText = MAX_ACCOUNT_TEXT - 5;
+    expect(await runIngestJob(full.port, full.job, { extract: big(6) })).toEqual({ status: "error", errorCode: "text_quota" });
+    expect(full.state.texts).toEqual([]);
+    expect(full.state.staging.size + full.state.material.size).toBe(0);
+    const fits = memoryPort(new TextEncoder().encode("hola"));
+    fits.state.accountText = MAX_ACCOUNT_TEXT - 5;
+    expect(await runIngestJob(fits.port, fits.job, { extract: big(5) })).toMatchObject({ status: "listo" });
+    expect(fits.state.uploads.get("u1")).toMatchObject({ text_chars: 5 });
+  });
 
   it("EICAR → cuarentena sin extraer (test_eicar_quarantined)", async () => {
     const { port, state, job } = memoryPort(new TextEncoder().encode(EICAR));

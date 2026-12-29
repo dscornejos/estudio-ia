@@ -61,6 +61,11 @@ export function supabasePort(db: SupabaseClient): IngestPort {
       check(error);
       return (count ?? 0) > 0;
     },
+    async textUsed(ownerId, exceptUploadId) {
+      const { data, error } = await db.rpc("text_used", { p_owner: ownerId, p_except: exceptUploadId });
+      check(error);
+      return Number(data ?? 0);
+    },
     async replaceText(upload: UploadRow, pages: PageText[], chunks: Chunk[]) {
       check((await db.from("chunks").delete().eq("upload_id", upload.id)).error);
       check((await db.from("upload_texts").delete().eq("upload_id", upload.id)).error);
