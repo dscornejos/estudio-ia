@@ -20,7 +20,7 @@ const PROJECT = process.env.NUBE_VERCEL_PROJECT ?? "estudiora";
 const SCOPE = process.env.NUBE_VERCEL_SCOPE ?? "dscornejos-7547";
 const SITE = process.env.NUBE_SITE_URL ?? "https://estudiora-kappa.vercel.app";
 const CLOUD_URL = `https://${REF}.supabase.co`;
-const BUCKET = "material";
+const BUCKETS = { material: "material", laminas: "laminas" };
 /** No se copian: la auditoría y los intentos de entrada son de cada base; lo demás es interno. */
 const SKIP = new Set(["audit_log", "login_attempts", "signup_allowlist", "job_llm_responses"]);
 const BATCH_BYTES = 400_000;
@@ -235,17 +235,20 @@ function copyRows(ids) {
 }
 
 async function copyFiles(local, cloud, ids) {
-  const files = json(`select object_key, mime from public.uploads where status = 'listo' and owner_id in (${list(ids)})`);
+  const files = [
+    ...json(`select object_key, mime from public.uploads where status = 'listo' and owner_id in (${list(ids)})`).map((f) => ({ ...f, bucket: BUCKETS.material })),
+    ...json(`select object_key, 'image/jpeg' as mime from public.diagrams where owner_id in (${list(ids)})`).map((f) => ({ ...f, bucket: BUCKETS.laminas })),
+  ];
   let copied = 0;
   let missing = 0;
   for (const f of files) {
-    if ((await cloud.storage.from(BUCKET).exists(f.object_key)).data) continue;
-    const { data, error } = await local.storage.from(BUCKET).download(f.object_key);
+    if ((await cloud.storage.from(f.bucket).exists(f.object_key)).data) continue;
+    const { data, error } = await local.storage.from(f.bucket).download(f.object_key);
     if (error) {
       missing++;
       continue;
     }
-    const up = await cloud.storage.from(BUCKET).upload(f.object_key, Buffer.from(await data.arrayBuffer()), { contentType: f.mime ?? data.type });
+    const up = await cloud.storage.from(f.bucket).upload(f.object_key, Buffer.from(await data.arrayBuffer()), { contentType: f.mime ?? data.type });
     if (up.error) throw new Stop("No pude subir un archivo a la nube.");
     copied++;
   }
