@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { RichText } from "@/components/practice/rich-text";
-import { SessionEnd, StepCount, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
+import { SessionEnd, SessionBar, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
 import { btnPrimary, btnSecondary, card, EmptyState, field, muted } from "@/components/study-ui";
 import { matchesAnswer, orderCases } from "@/lib/study/session-plan";
 import { splitCase, type TechniqueItem } from "@/lib/study/technique-material";
@@ -105,7 +105,7 @@ function OneCase({ item, courseId, failed, onRetry, onAnswer, onAgain }: {
 
   if (choice !== null) {
     return (
-      <SessionEnd title={choice === item.back ? "¡Correcto!" : "No era esa"} courseId={courseId} failed={failed} onRetry={onRetry} onAgain={onAgain} again="Otro caso">
+      <SessionEnd title={choice === item.back ? "¡Correcto!" : "No era esa"} values={choice === item.back ? stages.map(() => 1) : []} courseId={courseId} failed={failed} onRetry={onRetry} onAgain={onAgain} again="Otro caso">
         <details>
           <summary className="py-2 font-medium">Volver a leer el caso</summary>
           <div className="mt-1 font-serif text-lg leading-relaxed"><RichText text={item.front} /></div>
@@ -119,8 +119,9 @@ function OneCase({ item, courseId, failed, onRetry, onAnswer, onAgain }: {
   }
 
   return (
+    <>
+    <SessionBar at={Math.min(stage + 1, stages.length)} total={stages.length} what="Parte" courseId={courseId} />
     <div className={`${card} flex flex-col gap-5 p-5 sm:p-7`}>
-      <StepCount at={Math.min(stage + 1, stages.length)} total={stages.length} what="Parte" />
       {vignette}
       {asking ? (
         <>
@@ -167,6 +168,7 @@ function OneCase({ item, courseId, failed, onRetry, onAnswer, onAgain }: {
         </div>
       )}
     </div>
+    </>
   );
 }
 

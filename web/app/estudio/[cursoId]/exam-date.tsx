@@ -33,7 +33,7 @@ export function ExamDate({ courseId, date, days }: { courseId: string; date: str
         {days !== null && <span className="hidden font-bold text-foreground lg:inline">{examLabel(days)}</span>}
         <button type="button" className={`${linkBtn} py-2 text-left lg:py-1`} onClick={() => setEditing(true)}>
           {/* En el celular la cuenta regresiva es el propio botón. */}
-          {days !== null ? <><span className="font-bold lg:hidden">{days > 1 ? `Examen en ${days} días` : examLabel(days)}<span className="sr-only">, cambiar fecha</span></span><span className="hidden lg:inline">Cambiar fecha</span></> : "Añadir fecha de examen"}
+          {days !== null ? <><span className="font-bold lg:hidden">{days > 1 ? `Examen en ${days} días` : examLabel(days)}<span className="sr-only">, cambiar fecha</span></span><span className="hidden lg:inline">Cambiar fecha</span></> : <><span className="lg:hidden">Fecha de examen</span><span className="hidden lg:inline">Añadir fecha de examen</span></>}
         </button>
       </p>
     );

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { RichText } from "@/components/practice/rich-text";
 import { btnPrimary, btnSecondary, card, EmptyState, field, muted } from "@/components/study-ui";
-import { SessionEnd, StepCount, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
+import { SessionEnd, SessionBar, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
 import { markIdea, MIN_IDEAS, recallIdeas, recallTopics, type Mark } from "@/lib/study/recall";
 import type { TechniqueItem } from "@/lib/study/technique-material";
 import { techniqueHref } from "@/lib/study/techniques";
@@ -190,7 +190,9 @@ function Recall({ courseId, topicId, name, ideas }: { courseId: string; topicId:
             </li>
           ))}
         </ol>
-        <button type="button" className={`${btnPrimary} self-start`} onClick={done}>Ver mi resultado</button>
+        <div className="sticky bottom-(--barra) z-10 -mx-4 border-t border-zinc-300 bg-background px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0 dark:border-zinc-700">
+          <button type="button" className={`${btnPrimary} w-full sm:w-auto`} onClick={done}>Ver mi resultado</button>
+        </div>
       </section>
     );
   }
@@ -205,6 +207,7 @@ function Recall({ courseId, topicId, name, ideas }: { courseId: string; topicId:
   return (
     <SessionEnd
       title={reviewed ? "Repasaste lo que te faltó" : `Recordaste ${full} de ${rows.length} ideas`}
+      values={reviewed ? rows.map(() => 1) : rows.map((r) => r.mark)}
       courseId={courseId}
       failed={failed}
       onRetry={retry}
@@ -246,8 +249,9 @@ function Cued({ items, courseId, onDone }: { items: TechniqueItem[]; courseId: s
   }
 
   return (
+    <div className="flex flex-col gap-4">
+    <SessionBar at={at + 1} total={queue.length} what="Idea" courseId={courseId} onExit={onDone} />
     <section aria-labelledby="pista" className={`${card} flex flex-col gap-5 p-5 sm:p-7`}>
-      <StepCount at={at + 1} total={queue.length} what="Idea" />
       <h3 id="pista" ref={question} tabIndex={-1} className="font-serif text-xl font-semibold focus:outline-none"><RichText text={item.front} /></h3>
       {shown ? (
         <>
@@ -267,5 +271,6 @@ function Cued({ items, courseId, onDone }: { items: TechniqueItem[]; courseId: s
         </>
       )}
     </section>
+    </div>
   );
 }
