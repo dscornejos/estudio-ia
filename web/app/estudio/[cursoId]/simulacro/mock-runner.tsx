@@ -14,21 +14,23 @@ function fmt(s: number) {
   return `${h > 0 ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
 }
 
+const secondsLeft = (endsAt: number) => Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+
 type Props = {
   mock: ApiMock;
   attemptId: string;
-  /** Milisegundos que quedaban al montar. */
-  leftMs: number;
+  /** Hora límite (ms de este reloj). Es fija: al volver a la pantalla el tiempo no se reinicia. */
+  endsAt: number;
   onDone: (correction: ApiCorrection, timedOut: boolean) => void;
   /** Salir sin entregar: el borrador queda guardado y el tiempo sigue. */
   onExit: () => void;
 };
 
 /** Simulacro en curso: cronómetro, mapa de preguntas, marcas para revisar y borrador guardado. */
-export function MockRunner({ mock, attemptId, leftMs, onDone, onExit }: Props) {
+export function MockRunner({ mock, attemptId, endsAt, onDone, onExit }: Props) {
   useFocusChrome(true);
   const [draft, setDraft] = useState(() => readDraft(attemptId));
-  const [left, setLeft] = useState(Math.ceil(leftMs / 1000));
+  const [left, setLeft] = useState(() => secondsLeft(endsAt));
   const [confirming, setConfirming] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [error, setError] = useState("");
@@ -67,11 +69,9 @@ export function MockRunner({ mock, attemptId, leftMs, onDone, onExit }: Props) {
   // Un solo temporizador que mide contra una hora límite: si la pestaña se duerme, no se atrasa.
   // Avisos solo a 5 y 1 minutos. Al agotarse el tiempo se envía lo respondido; el servidor también
   // controla el plazo (intento marcado "fuera de tiempo").
-  const deadline = useRef(0);
   useEffect(() => {
-    deadline.current = Date.now() + leftMs;
     const id = setInterval(() => {
-      const next = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      const next = secondsLeft(endsAt);
       setLeft((prev) => {
         for (const mark of [300, 60]) {
           if (prev > mark && next <= mark && next > 0) setAnnounce(`Quedan ${mark / 60} minuto${mark === 60 ? "" : "s"}.`);
@@ -80,7 +80,7 @@ export function MockRunner({ mock, attemptId, leftMs, onDone, onExit }: Props) {
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [leftMs]);
+  }, [endsAt]);
   const expired = left <= 0;
   const autoSent = useRef(false);
   useEffect(() => {

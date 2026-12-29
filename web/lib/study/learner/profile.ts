@@ -316,7 +316,7 @@ export function sessionCards(dailyCards: number, session: Finding<SessionLength>
     : { cards: dailyCards, reason: null };
 }
 
-export type DueRow = { study_item_id: string; topic_id: string | null; due_at: string; interval_days: number; ease: number; reps: number };
+export type DueRow = { study_item_id: string; topic_id: string | null; due_at: string; interval_days: number; ease: number; last_reviewed_at: string | null };
 
 /**
  * Qué tarjetas entran primero cuando no caben todas: las de más riesgo (atraso respecto a su intervalo,
@@ -325,7 +325,7 @@ export type DueRow = { study_item_id: string; topic_id: string | null; due_at: s
 export function orderDue<T extends DueRow>(rows: T[], strength: Map<string, number>, limit: number, now = Date.now()): T[] {
   const risk = (r: T) =>
     Math.min(3, (now - Date.parse(r.due_at)) / DAY / Math.max(1, r.interval_days)) + 1.5 * (1 - (r.topic_id ? (strength.get(r.topic_id) ?? 0.7) : 0.7)) + (2.5 - Math.min(2.5, r.ease)) * 0.5;
-  const top = rows.map((r) => ({ r, v: risk(r) })).sort((a, b) => Number(b.r.reps > 0) - Number(a.r.reps > 0) || b.v - a.v || a.r.study_item_id.localeCompare(b.r.study_item_id)).slice(0, limit);
+  const top = rows.map((r) => ({ r, v: risk(r) })).sort((a, b) => Number(!!b.r.last_reviewed_at) - Number(!!a.r.last_reviewed_at) || b.v - a.v || a.r.study_item_id.localeCompare(b.r.study_item_id)).slice(0, limit);
   const byTopic = new Map<string, T[]>();
   for (const { r } of top) byTopic.set(r.topic_id ?? "", [...(byTopic.get(r.topic_id ?? "") ?? []), r]);
   const out: T[] = [];

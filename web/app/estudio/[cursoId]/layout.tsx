@@ -17,7 +17,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
   if (!UUID.test(cursoId)) notFound();
   const supabase = await createClient();
-  const [{ data: course }, { data: plan }] = await Promise.all([
+  const [{ data: course }, { data: plan }, { data: ready }] = await Promise.all([
     supabase.from("courses").select("id, name, subject_area, exam_date").eq("id", cursoId).maybeSingle(),
     supabase
       .from("study_plans")
@@ -26,6 +26,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase.from("uploads").select("id").eq("course_id", cursoId).eq("status", "listo").limit(1),
   ]);
   // Curso ajeno o inexistente: igual que si no existiera (RLS).
   if (!course) notFound();
@@ -45,7 +46,7 @@ async function Header({ params }: { params: Promise<{ cursoId: string }> }) {
         {plan ? (
           <p className="hidden lg:block">Método: {methodName ?? "por definir"}.</p>
         ) : (
-          <p className="basis-full"><Link href={`/estudio/${cursoId}/material`} className={linkBtn}>Sube tu material</Link> y genera el plan para que la IA elija cómo estudiar.</p>
+          <p className="basis-full">{(ready ?? []).length > 0 ? <><Link href={`/estudio/${cursoId}/plan`} className={linkBtn}>Genera tu plan</Link> para que la IA elija cómo estudiar con tu material.</> : <><Link href={`/estudio/${cursoId}/material`} className={linkBtn}>Sube tu material</Link> y genera el plan para que la IA elija cómo estudiar.</>}</p>
         )}
       </div>
     </div>

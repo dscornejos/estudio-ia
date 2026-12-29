@@ -270,7 +270,10 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
     void send(mode, text);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    // Con teclado físico Enter envía, como en cualquier chat. En el celular y al explicar un tema, salta de línea.
+    const quick = mode !== "feynman" && !e.shiftKey && !e.altKey && window.matchMedia("(pointer: fine)").matches;
+    if (quick || e.ctrlKey || e.metaKey) {
       e.preventDefault();
       void send(mode, text);
     }
@@ -411,7 +414,7 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
           </button>
         </div>
         {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
-        {(!canAsk || messages.length === 0) && <p className={`text-sm ${muted}`}>{canAsk ? "Cada mensaje usa una petición a la IA." : "Sube material a este curso para volver a preguntar."}</p>}
+        {(!canAsk || messages.length === 0) && <p className={`text-sm ${muted}`}>{canAsk ? <>Cada mensaje usa una petición a la IA.<span className="hidden pointer-fine:inline"> {mode === "feynman" ? "Ctrl + Enter envía." : "Enter envía y Mayús + Enter salta de línea."}</span></> : "Sube material a este curso para volver a preguntar."}</p>}
       </form>
     </div>
   );

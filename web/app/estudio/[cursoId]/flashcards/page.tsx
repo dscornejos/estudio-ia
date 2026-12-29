@@ -41,7 +41,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
       </>
     );
   }
-  const { count: owned } = await sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).eq("course_id", cursoId);
+  const { count: owned } = r.cards.length > 0 ? { count: r.total } : await sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).eq("course_id", cursoId);
   const cards: ReviewCard[] = r.cards.map((c) => ({
     id: c.id,
     front: c.front,

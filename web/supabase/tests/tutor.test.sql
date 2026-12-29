@@ -160,7 +160,23 @@ begin
 end $$;
 reset role;
 
--- test_save_card: con cita, idempotente y visible en los repasos.
+-- test_save_card: con cita, tema heredado de la misma página, idempotente y visible en los repasos.
+do $$
+declare v_o uuid := '77777777-7777-7777-7777-777777777777'; v_c uuid := current_setting('test.tc')::uuid; v_t uuid; v_other uuid; v_item uuid;
+begin
+  insert into public.topics (owner_id, course_id, name) values (v_o, v_c, 'Cavidades') returning id into v_t;
+  insert into public.topics (owner_id, course_id, name) values (v_o, v_c, 'Sangre') returning id into v_other;
+  perform set_config('test.topic', v_t::text, false);
+  insert into public.study_items (owner_id, course_id, topic_id, type, origin, body, source_chunk_id, source_upload_id, source_page, source_quote)
+  select v_o, v_c, x.t, 'open', 'inspirado', '{"front":"¿Qué tiene el corazón?","back":"Cavidades"}', c.id, c.upload_id, x.p, 'El corazón tiene cuatro cavidades'
+  from (values (v_t, 2), (v_t, 2), (v_other, 2), (v_other, 3), (v_other, 3), (v_other, 3)) x(t, p)
+  join public.chunks c on c.upload_id = current_setting('test.tu')::uuid and c.page_start = x.p;
+  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 2) = v_t, 'no eligió el tema más frecuente de la página';
+  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 1) is null, 'inventó un tema';
+  select id into v_item from public.study_items where topic_id = v_other limit 1;
+  assert public.tutor_card_topic(v_c, v_item, current_setting('test.tu')::uuid, 2) = v_other, 'no usó el tema de la pregunta de partida';
+  assert not has_function_privilege('authenticated', 'public.tutor_card_topic(uuid, uuid, uuid, integer)', 'execute'), 'función interna expuesta';
+end $$;
 set role authenticated;
 do $$ begin perform set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false); end $$;
 do $$
@@ -171,6 +187,7 @@ begin
   assert v_a = v_b, 'duplicó la tarjeta';
   assert (select source_page = 2 and source_quote is not null and body ->> 'back' = 'Cuatro' from public.study_items where id = v_a), 'tarjeta sin cita';
   assert exists (select 1 from public.card_schedule where study_item_id = v_a), 'no entra en los repasos';
+  assert (select topic_id from public.study_items where id = v_a) = current_setting('test.topic')::uuid, 'tarjeta sin tema';
   begin
     perform public.retry_tutor_message(current_setting('test.tm')::uuid);
     raise exception 'reintentó una respuesta terminada';

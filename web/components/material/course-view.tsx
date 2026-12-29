@@ -32,6 +32,7 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
   const router = useRouter();
+  const wasPolling = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadUploads = useCallback(async () => {
@@ -59,12 +60,18 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   const polling = uploads?.some((u) => isActive(u.status)) ?? false;
   useEffect(() => {
-    if (!polling) return;
+    if (!polling) {
+      // Al quedar listo un archivo, el encabezado del curso pasa a ofrecer el siguiente paso.
+      if (wasPolling.current) router.refresh();
+      wasPolling.current = false;
+      return;
+    }
+    wasPolling.current = true;
     timer.current = setTimeout(() => void loadUploads(), 3000);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [polling, uploads, loadUploads]);
+  }, [polling, uploads, loadUploads, router]);
 
   async function download(u: Upload) {
     setActionError(null);

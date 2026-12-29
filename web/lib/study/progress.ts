@@ -5,7 +5,7 @@ export const MASTERED_DAYS = 21;
 export const UPCOMING_DAYS = 7;
 export const NO_TOPIC = "sin_tema";
 
-export type CardRow = { topic_id: string | null; due_at: string; interval_days: number; reps: number };
+export type CardRow = { topic_id: string | null; due_at: string; interval_days: number; reps: number; last_reviewed_at: string | null };
 /** Una pregunta de opción múltiple ya corregida en un simulacro. */
 export type MockAnswer = { topic_id: string | null; correct: boolean };
 export type TopicRef = { id: string; name: string };
@@ -57,7 +57,8 @@ export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]
     const a = get(key(c.topic_id));
     a.cards++;
     a.mastery += Math.min(1, c.interval_days / MASTERED_DAYS);
-    if (c.reps === 0) a.fresh++;
+    // «Otra vez» devuelve reps a 0: nueva es solo la que nunca se repasó.
+    if (!c.last_reviewed_at) a.fresh++;
     else if (c.interval_days >= MASTERED_DAYS) {
       a.mastered++;
       totalMastered++;

@@ -113,7 +113,7 @@ describe("temas", () => {
 
 describe("orderDue", () => {
   const now = Date.parse("2026-12-20T00:00:00Z");
-  const row = (id: string, topic: string, late = 1, interval = 10) => ({ study_item_id: id, topic_id: topic, due_at: new Date(now - late * 86_400_000).toISOString(), interval_days: interval, ease: 2.5, reps: interval ? 3 : 0 });
+  const row = (id: string, topic: string, late = 1, interval = 10) => ({ study_item_id: id, topic_id: topic, due_at: new Date(now - late * 86_400_000).toISOString(), interval_days: interval, ease: 2.5, last_reviewed_at: interval ? new Date(now - (late + interval) * 86_400_000).toISOString() : null });
   it("si no caben todas, entran las de más riesgo", () => {
     const rows = [row("1", "fuerte"), row("2", "flojo"), row("3", "fuerte", 20), row("4", "fuerte")];
     const r = orderDue(rows, new Map([["fuerte", 1], ["flojo", 0.2]]), 2, now).map((x) => x.study_item_id).sort();
@@ -127,7 +127,11 @@ describe("orderDue", () => {
   });
   it("las nunca vistas no desplazan a los repasos vencidos: solo completan el cupo", () => {
     const rows = [row("n1", "flojo", 9, 0), row("n2", "flojo", 9, 0), row("r1", "fuerte", 1), row("r2", "fuerte", 1)];
-    expect(orderDue(rows, new Map([["flojo", 0]]), 3, now).filter((x) => x.reps > 0)).toHaveLength(2);
+    expect(orderDue(rows, new Map([["flojo", 0]]), 3, now).filter((x) => x.last_reviewed_at)).toHaveLength(2);
+  });
+  it("una tarjeta fallada (intervalo 0) entra antes que las nunca vistas", () => {
+    const failed = { ...row("f", "t", 0.1, 0), last_reviewed_at: new Date(now - 86_400_000).toISOString() };
+    expect(orderDue([row("n1", "t", 9, 0), row("n2", "t", 9, 0), failed], new Map(), 1, now).map((x) => x.study_item_id)).toEqual(["f"]);
   });
   it("un solo tema y cero tarjetas", () => {
     expect(orderDue([row("a", "x"), row("b", "x")], new Map(), 5, now)).toHaveLength(2);

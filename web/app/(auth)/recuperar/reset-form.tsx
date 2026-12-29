@@ -11,7 +11,7 @@ export function ResetForm() {
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {state.message && <Notice>{state.message}</Notice>}
-      <Field label="Correo de tu cuenta" name="email" type="email" autoComplete="email" error={state.errors?.email} />
+      <Field label="Correo de tu cuenta" name="email" type="email" autoComplete="email" defaultValue={state.values?.email} error={state.errors?.email} />
       <Submit pending={pending}>Enviar enlace</Submit>
     </form>
   );

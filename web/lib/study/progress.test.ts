@@ -17,9 +17,9 @@ describe("computeProgress", () => {
     const p = computeProgress({
       topics: [{ id: T1, name: "Ciclo cardíaco" }],
       cards: [
-        { topic_id: T1, due_at: iso(-1), interval_days: 0, reps: 0 }, // nueva y vencida
-        { topic_id: T1, due_at: iso(3), interval_days: 3, reps: 2 }, // aprendiendo
-        { topic_id: T1, due_at: iso(30), interval_days: 30, reps: 4 }, // dominada
+        { topic_id: T1, due_at: iso(-1), interval_days: 0, reps: 0, last_reviewed_at: null }, // nueva y vencida
+        { topic_id: T1, due_at: iso(3), interval_days: 3, reps: 2, last_reviewed_at: iso(-1) }, // aprendiendo
+        { topic_id: T1, due_at: iso(30), interval_days: 30, reps: 4, last_reviewed_at: iso(-1) }, // dominada
       ],
       answers: [],
       now,
@@ -30,10 +30,15 @@ describe("computeProgress", () => {
     expect(p.totals).toEqual({ cards: 3, mastered: 1, due: 1 });
   });
 
+  it("una tarjeta fallada está aprendiéndose, no es nueva", () => {
+    const p = computeProgress({ topics: [{ id: T1, name: "A" }], cards: [{ topic_id: T1, due_at: iso(0), interval_days: 0, reps: 0, last_reviewed_at: iso(-1) }], answers: [], now });
+    expect(p.topics[0]).toMatchObject({ new: 0, learning: 1 });
+  });
+
   it("promedia tarjetas y simulacros; tema desconocido va a «Sin tema»", () => {
     const p = computeProgress({
       topics: [{ id: T1, name: "A" }],
-      cards: [{ topic_id: T1, due_at: iso(40), interval_days: 40, reps: 5 }],
+      cards: [{ topic_id: T1, due_at: iso(40), interval_days: 40, reps: 5, last_reviewed_at: iso(-1) }],
       answers: [
         { topic_id: T1, correct: true },
         { topic_id: T1, correct: false },
@@ -52,10 +57,10 @@ describe("computeProgress", () => {
     const p = computeProgress({
       topics: [],
       cards: [
-        { topic_id: null, due_at: iso(-5), interval_days: 1, reps: 1 },
-        { topic_id: null, due_at: iso(0.5), interval_days: 1, reps: 1 },
-        { topic_id: null, due_at: iso(2.2), interval_days: 3, reps: 2 },
-        { topic_id: null, due_at: iso(20), interval_days: 20, reps: 3 },
+        { topic_id: null, due_at: iso(-5), interval_days: 1, reps: 1, last_reviewed_at: iso(-1) },
+        { topic_id: null, due_at: iso(0.5), interval_days: 1, reps: 1, last_reviewed_at: iso(-1) },
+        { topic_id: null, due_at: iso(2.2), interval_days: 3, reps: 2, last_reviewed_at: iso(-1) },
+        { topic_id: null, due_at: iso(20), interval_days: 20, reps: 3, last_reviewed_at: iso(-1) },
       ],
       answers: [],
       now,
