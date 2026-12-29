@@ -42,7 +42,7 @@ export function itemJson(r: ItemDb, fileNames: Map<string, string>, opts: { hide
     source: opts.hideAnswer
       ? null
       : r.source_deleted
-      ? { deleted: true }
+      ? { deleted: true as const }
       : {
           chunk_id: r.source_chunk_id,
           upload_id: r.source_upload_id,

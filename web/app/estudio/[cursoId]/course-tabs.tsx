@@ -11,6 +11,7 @@ const TABS: { slug: string; label: string; icon: IconName; bar?: true }[] = [
   { slug: "plan", label: "Plan", icon: "plan" },
   { slug: "flashcards", label: "Flashcards", icon: "flashcards", bar: true },
   { slug: "ejercicios", label: "Ejercicios", icon: "ejercicios", bar: true },
+  { slug: "tecnicas", label: "Técnicas", icon: "tecnicas" },
   { slug: "simulacro", label: "Simulacros", icon: "simulacro", bar: true },
   { slug: "tutor", label: "Tutor", icon: "tutor", bar: true },
   { slug: "progreso", label: "Progreso", icon: "progreso" },
@@ -26,7 +27,7 @@ export function CourseTabs({ cursoId }: { cursoId: string }) {
   const more = useRef<HTMLDivElement>(null);
   const tabs = TABS.map((t) => {
     const href = `/estudio/${cursoId}/${t.slug}`;
-    return { ...t, href, current: pathname === href || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
+    return { ...t, href, current: pathname === href || (t.slug === "tecnicas" && pathname.startsWith(`${href}/`)) || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
   });
   const rest = tabs.filter((t) => !t.bar);
   return (

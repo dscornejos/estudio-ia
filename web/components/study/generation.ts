@@ -18,6 +18,7 @@ export type JobState = {
 const JOB_ERRORS: Record<string, string> = {
   sin_texto: "Tu material no tiene texto que la IA pueda leer. Sube apuntes o PDF con texto seleccionable.",
   sin_items: "La IA no encontró en tu material frases que respalden las preguntas. Prueba con más material.",
+  sin_tema: "Ese tema ya no existe. Elige otro.",
   llm_budget_exceeded: "Alcanzaste el tope mensual de generación con IA. Se renueva el primer día del mes.",
   llm_not_configured: "La generación con IA aún no está activada en este servidor.",
   llm_quota_day: "La IA alcanzó su límite de uso de hoy. Se renueva cada madrugada; mientras tanto puedes repasar lo que ya tienes.",
@@ -97,5 +98,10 @@ export function useGeneration(onDone: (job: JobState) => void, resume?: { course
     }
   }, []);
 
-  return { job, running: running || starting, error, start };
+  /** Sigue un trabajo que ya estaba en marcha. */
+  const follow = useCallback((id: string) => {
+    setJob((cur) => cur ?? { id, kind: "", status: "en_curso", result_ref: null, result: null, error_code: null });
+  }, []);
+
+  return { job, running: running || starting, error, start, follow };
 }
