@@ -52,6 +52,8 @@ export type TodayCourse = {
   waiting: number;
   cards: number;
   materials: number;
+  /** Sin ningún archivo listo: qué pasa con lo que ya subió. */
+  upload?: "leyendo" | "fallido";
   /** Días hasta el examen; null si no hay fecha o ya pasó. */
   examDays: number | null;
 };
@@ -82,8 +84,16 @@ export function pickToday(courses: TodayCourse[]): TodayAction | null {
   }
   const pending = [...courses].sort(byExam).find((c) => c.cards === 0);
   if (pending) {
+    const material = `/estudio/${pending.id}/material`;
+    if (pending.materials === 0 && pending.upload === "leyendo") {
+      const next = pending.examDays === null ? { label: "poner la fecha de tu examen", href: `/estudio/${pending.id}/plan` } : undefined;
+      return { courseId: pending.id, title: `Estamos leyendo tu material de ${pending.name}`, why: "Suele tardar unos minutos. No hace falta que esperes aquí.", href: material, cta: "Ver cómo va", next };
+    }
+    if (pending.materials === 0 && pending.upload === "fallido") {
+      return { courseId: pending.id, title: `No pudimos usar tu archivo de ${pending.name}`, why: "En Material verás el motivo y puedes subir otro.", href: material, cta: "Ver mi material" };
+    }
     return pending.materials === 0
-      ? { courseId: pending.id, title: `Sube material de ${pending.name}`, why: "Todo lo que generamos sale de tus apuntes, libros y exámenes.", href: `/estudio/${pending.id}/material`, cta: "Subir material" }
+      ? { courseId: pending.id, title: `Sube material de ${pending.name}`, why: "Todo lo que generamos sale de tus apuntes, libros y exámenes.", href: material, cta: "Subir material" }
       : { courseId: pending.id, title: `Crea las flashcards de ${pending.name}`, why: "Recordar sin mirar funciona mejor que releer.", href: `/estudio/${pending.id}/flashcards`, cta: "Crear flashcards" };
   }
   const ahead = [...courses].sort(byExam).find((c) => c.waiting > 0);

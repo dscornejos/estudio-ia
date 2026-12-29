@@ -369,3 +369,9 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: la app publicada con la variable activa.
 - Riesgos residuales: el cupo gratuito da para unos 1800 archivos al mes; el espacio gratuito de la base y de los archivos es de todo el proyecto (P-055); la extracción no tiene aislamiento de red propio (P-053).
 - La migración debe aplicarse antes de usar este código: sin ella, los archivos nuevos no terminan de procesarse.
+
+## 2026-12-29 · Empezar un curso nuevo más fácil
+
+- Cambios: en una cuenta vacía va primero el formulario, con fecha de examen opcional; el inicio dice «Estamos leyendo tu material» (o que el archivo falló) en vez de pedir que subas material otra vez; al subir se cierra el formulario y se ve el archivo, con aviso si tarda más de 10 minutos; con la IA apagada la generación lo dice al momento y, si no sale, ofrece escribir o importar tarjetas; «Borrar materia» queda como un enlace. Sin migraciones.
+- Verificado: lint, tipos, 640 tests, build, los 15 recorridos y `./abm check`; capturas a 390 y 1280 px con base local y Gemini falso.
+- No verificado: teléfono físico, lector de pantalla, Gemini real, cuota agotada vista en pantalla.

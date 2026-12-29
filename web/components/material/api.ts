@@ -1,4 +1,4 @@
-export type Course = { id: string; name: string; subject_area: string | null; language: string | null; created_at: string };
+export type Course = { id: string; name: string; subject_area: string | null; language: string | null; created_at: string; exam_date: string | null };
 import { UPLOAD_EXTENSIONS, type UploadKind } from "@/lib/material/kinds";
 export { KIND_LABELS, type UploadKind } from "@/lib/material/kinds";
 export type UploadStatus = "pendiente" | "recibido" | "procesando" | "listo" | "error" | "cuarentena" | "bloqueado";

@@ -19,13 +19,14 @@ export function NewCourseForm() {
     setFieldError(undefined);
     setFormError(null);
     const trimmed = name.trim();
+    const examDate = String(new FormData(e.currentTarget).get("exam_date") ?? "") || undefined;
     if (trimmed.length < 1 || trimmed.length > 120) {
       setFieldError("Escribe un nombre de entre 1 y 120 caracteres.");
       return;
     }
     setPending(true);
     try {
-      const r = await api<{ course: Course }>("/api/courses", { method: "POST", body: JSON.stringify({ name: trimmed }) });
+      const r = await api<{ course: Course }>("/api/courses", { method: "POST", body: JSON.stringify({ name: trimmed, exam_date: examDate }) });
       router.push(`/estudio/${r.course.id}/material`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No pudimos crear el curso.");
@@ -37,6 +38,7 @@ export function NewCourseForm() {
     <form onSubmit={onSubmit} noValidate aria-labelledby="nuevo" className={`${card} flex max-w-xl flex-col items-start gap-4 p-5 *:w-full sm:p-7`}>
       <h2 id="nuevo" className="text-xl font-bold">Crear un curso</h2>
       <Field label="Nombre del curso" name="name" error={fieldError} hint="Por ejemplo: Farmacología I" />
+      <Field label="Fecha del examen (opcional)" name="exam_date" type="date" hint="Con ella te decimos qué estudiar cada día. Puedes ponerla después." />
       {formError && <Notice>{formError}</Notice>}
       <Submit pending={pending}>Crear curso</Submit>
     </form>

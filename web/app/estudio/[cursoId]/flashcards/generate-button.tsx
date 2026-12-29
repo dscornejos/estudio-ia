@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GenerationProgress } from "@/components/generation/progress";
@@ -158,6 +159,12 @@ export function GenerateButton({ courseId, label = "Generar flashcards", reviewi
       <p role={message?.ok === false ? "alert" : "status"} className="text-sm">
         {busy ? "" : (message?.text ?? "")}
       </p>
+      {!busy && message?.ok === false && (
+        <p className="text-sm">
+          Para no quedarte sin estudiar: <Link href={`/estudio/${courseId}/flashcards/mazo`} className={linkBtn}>escribe tarjetas</Link>{" o "}
+          <Link href={`/estudio/${courseId}/flashcards/importar`} className={linkBtn}>impórtalas</Link>.
+        </p>
+      )}
       {cards.length > 0 && (busy || fresh) && (
         <section aria-labelledby="nuevas" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

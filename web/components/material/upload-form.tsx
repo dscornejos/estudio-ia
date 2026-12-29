@@ -26,7 +26,7 @@ function putFile(url: string, file: File, onProgress: (pct: number) => void): Pr
   });
 }
 
-export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploaded: () => void }) {
+export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploaded: (sent?: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<UploadKind>("apuntes");
   const [picked, setPicked] = useState<string | null>(null);
@@ -34,7 +34,6 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
   const [rights, setRights] = useState(false);
   const [errors, setErrors] = useState<{ file?: string; rights?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [okMsg, setOkMsg] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const needsRights = kind === "libro" || kind === "examen";
   const busy = progress !== null;
@@ -42,7 +41,6 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    setOkMsg(null);
     const file = fileRef.current?.files?.[0];
     const next: { file?: string; rights?: string } = {};
     if (!file) next.file = "Elige un archivo para subir.";
@@ -67,11 +65,10 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
         throw err;
       }
       await completeUpload(uploadId);
-      setOkMsg(`«${file.name}» se subió y quedó en cola para procesarse.`);
       if (fileRef.current) fileRef.current.value = "";
       setPicked(null);
       setRights(false);
-      onUploaded();
+      onUploaded(file.name);
     } catch (err) {
       setFormError(err instanceof ApiError || err instanceof Error ? err.message : "No se pudo subir el archivo.");
       onUploaded();
@@ -83,7 +80,6 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
   return (
     <form onSubmit={onSubmit} noValidate className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
       {formError && <Notice>{formError}</Notice>}
-      <div role="status" className="empty:hidden">{okMsg && <Notice ok>{okMsg}</Notice>}</div>
       <div className="flex flex-col gap-1">
         <label
           htmlFor="file"
@@ -149,9 +145,6 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
           <p id="rights-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{errors.rights}</p>
         </div>
       )}
-      <p className={`text-[0.95rem] ${muted}`}>
-        Si son apuntes de medicina, no incluyas nombres ni datos que identifiquen a pacientes.
-      </p>
       {busy && (
         <div>
           <label htmlFor="upload-progress" className="text-sm">Subiendo… {progress}%</label>
@@ -162,7 +155,7 @@ export function UploadForm({ courseId, onUploaded }: { courseId: string; onUploa
         <Submit pending={busy}>Subir material</Submit>
       </div>
       <p className={`text-[0.95rem] ${muted}`}>
-        Tu material es privado: solo tú lo ves y nunca se usa para entrenar modelos.
+        Tu material es privado: solo tú lo ves y nunca se usa para entrenar modelos. Si son apuntes de medicina, quita los nombres y datos de pacientes.
       </p>
     </form>
   );

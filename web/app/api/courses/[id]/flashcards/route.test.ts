@@ -25,6 +25,8 @@ const call = (body: unknown, id = COURSE) =>
   POST(new Request("http://x/api", { method: "POST", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 
 beforeEach(() => {
+  vi.stubEnv("LLM_PROVIDER", "");
+  vi.stubEnv("ANTHROPIC_API_KEY", "de-mentira");
   state.sub = "11111111-1111-1111-1111-111111111111";
   state.rpcError = null;
   state.used = 0;
@@ -32,6 +34,12 @@ beforeEach(() => {
 });
 
 describe("POST /api/courses/{id}/flashcards", () => {
+  it("sin credencial de IA → 503 y no encola nada", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    expect((await call({ count: 5 })).status).toBe(503);
+    expect(state.calls.filter((c) => c.fn === "enqueue_generation")).toHaveLength(0);
+  });
+
   it("sin sesión → 401; id inválido → 404", async () => {
     expect((await call({ count: 5 }, "x")).status).toBe(404);
     state.sub = null;

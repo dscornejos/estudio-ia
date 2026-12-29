@@ -36,6 +36,12 @@ describe("dailyGoal", () => {
 describe("pickToday", () => {
   const c = (id: string, over: Partial<TodayCourse> = {}): TodayCourse => ({ id, name: id, due: 0, waiting: 0, cards: 10, materials: 1, examDays: null, ...over });
   it("sin cursos no propone nada", () => expect(pickToday([])).toBeNull());
+  it("no pide subir material que ya se está leyendo o que falló", () => {
+    const reading = pickToday([c("a", { cards: 0, materials: 0, upload: "leyendo" })])!;
+    expect([reading.cta, reading.next?.href]).toEqual(["Ver cómo va", "/estudio/a/plan"]);
+    expect(pickToday([c("a", { cards: 0, materials: 0, upload: "leyendo", examDays: 5 })])!.next).toBeUndefined();
+    expect(pickToday([c("a", { cards: 0, materials: 0, upload: "fallido" })])!.cta).toBe("Ver mi material");
+  });
   it("primero lo vencido con el examen más cercano", () => {
     const r = pickToday([c("a", { due: 50 }), c("b", { due: 2, examDays: 3 })]);
     expect(r?.courseId).toBe("b");
