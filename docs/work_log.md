@@ -289,3 +289,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Material: primero los archivos y la subida plegada cuando ya hay alguno. «Cómo aprendes» separa lo que ya sabe de lo que falta. Menú del curso en tres grupos y títulos iguales en todas las secciones.
 - Verificado: lint, tipos, pruebas y build; recorrido en navegador (390 y 1280 px, claro y oscuro) con datos simulados: curso vacío, con material en proceso, con material y en uso; siete técnicas (audio solo hasta el reproductor).
 - No verificado: ficha del tema en curso, voces, Supabase real, teléfono físico ni lector de pantalla.
+
+## 2026-12-29 — Recorrido completo con Supabase local
+
+- Se recorrió la app entera (cuenta, material, plan, tarjetas, ejercicios, siete técnicas, simulacros, tutor, progreso, perfil, borrar) con Supabase completo en local, el worker y un Gemini simulado.
+- Simulacro: el reloj volvía a empezar al salir y regresar con atrás/adelante (la página oculta repite sus efectos); ahora hay una hora límite fija. Si el tiempo vence con la página cerrada, se puede entregar lo respondido.
+- Progreso y «Cómo aprendes» señalaban temas flojos distintos; ahora usan la misma medida. Las tarjetas falladas ya no cuentan como nuevas ni pierden prioridad en el repaso.
+- Tutor: sus tarjetas heredan tema (migración `20261229120500_tarjeta_tutor_tema.sql`, con reversión); Enter envía con teclado físico.
+- Entrar, registro y recuperar conservan lo escrito tras un error (salvo la contraseña). Generación en pausa por cuota: ya no da falso aviso de demora y cancelar responde enseguida. Menos consultas repetidas por página.
+- Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; axe en 18 pantallas (claro en escritorio, oscuro en celular) sin fallos; una segunda cuenta no ve nada de la primera.
+- No verificado: Gemini real, teléfono físico, lector de pantalla, voces, y las técnicas «caso por etapas» y «ejemplos que se borran» con datos (el Gemini simulado no genera ese material).

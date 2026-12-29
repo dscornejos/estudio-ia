@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { card, EmptyState, ListSkeleton, muted, ProgressBar } from "@/components/study-ui";
+import { card, EmptyState, linkBtn, ListSkeleton, muted, ProgressBar } from "@/components/study-ui";
 import { NeedsMaterial } from "@/components/study/first-material";
 import { isUuid } from "@/lib/material/api";
 import { NextSteps } from "@/components/study/next-steps";
@@ -13,6 +14,8 @@ export const metadata: Metadata = { title: "Progreso · Estudiora" };
 /** Día de la semana corto, en hora de Lima. */
 const dayLabel = (n: number) =>
   n === 0 ? "Hoy" : new Date(Date.now() + n * 86_400_000).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "short" }).replace(".", "");
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
   const { cursoId } = await params;
@@ -41,6 +44,7 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
 
       <section aria-labelledby="dom" className="flex flex-col gap-3">
         <h3 id="dom" className="text-xl font-bold">Dominio por tema</h3>
+        <p className={`max-w-prose ${muted}`}>Sube cuando tus tarjetas aguantan más días sin repaso y cuando aciertas en simulacros. Los ejercicios sueltos cuentan en <Link href={`/estudio/${cursoId}/perfil`} className={linkBtn}>Cómo aprendes</Link>.</p>
         <ul className="flex flex-col gap-6">
           {p.topics.map((t) => (
             <li key={t.topic_id ?? "sin-tema"} className="flex flex-col gap-2">
@@ -50,8 +54,8 @@ async function Progress({ params }: { params: Promise<{ cursoId: string }> }) {
               </div>
               <ProgressBar value={t.domain ?? 0} max={100} label={`Dominio de ${t.name}`} />
               <p className={`text-[0.95rem] ${muted}`}>
-                {t.cards} tarjetas ({t.mastered} dominadas, {t.learning} aprendiendo, {t.new} nuevas)
-                {t.mock_accuracy !== null && `. En simulacros, ${Math.round(t.mock_accuracy * 100)}% de acierto en ${t.mock_questions} preguntas.`}
+                {t.cards > 0 && `${count(t.cards, "tarjeta", "tarjetas")}: ${count(t.mastered, "dominada", "dominadas")}, ${t.learning} aprendiendo, ${count(t.new, "nueva", "nuevas")}. `}
+                {t.mock_accuracy !== null && `En simulacros, ${Math.round(t.mock_accuracy * 100)}% de acierto en ${count(t.mock_questions, "pregunta", "preguntas")}.`}
               </p>
             </li>
           ))}

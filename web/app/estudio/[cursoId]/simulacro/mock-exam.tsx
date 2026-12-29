@@ -6,14 +6,14 @@ import { PracticeGenerator } from "@/components/practice/practice-generator";
 import { usePractice } from "@/components/practice/use-practice";
 import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted, warning } from "@/components/study-ui";
 import { apiJson, postJson, type ApiAttempt, type ApiCorrection, type ApiMock, type ApiMockSummary } from "@/lib/generation/client";
-import { openAttempt } from "./draft";
+import { clearDraft, expiredAttempt, openAttempt, readDraft } from "./draft";
 import { MockResults } from "./mock-results";
 import { MockRunner } from "./mock-runner";
 
 type View =
   | { kind: "loading" }
   | { kind: "intro" }
-  | { kind: "running"; attemptId: string; leftMs: number }
+  | { kind: "running"; attemptId: string; endsAt: number }
   | { kind: "done"; correction: ApiCorrection; timedOut: boolean };
 
 type History = { attempts: ApiAttempt[]; now: string };
@@ -91,7 +91,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   const start = (m: ApiMock) =>
     act("No se pudo empezar el simulacro.", async () => {
       const a = await apiJson<{ id: string }>(`/api/mocks/${m.id}/attempts`, { method: "POST" });
-      setView({ kind: "running", attemptId: a.id, leftMs: m.time_limit_min * 60_000 });
+      setView({ kind: "running", attemptId: a.id, endsAt: Date.now() + m.time_limit_min * 60_000 });
     });
 
   // Al retomar se vuelve a preguntar la hora al servidor: la página pudo quedar abierta un buen rato.
@@ -100,8 +100,16 @@ export function MockExam({ cursoId }: { cursoId: string }) {
       const h = await apiJson<History>(`/api/mocks/${m.id}/attempts`);
       setHistory(h);
       const a = openAttempt(h.attempts, m.time_limit_min, h.now);
-      if (!a) throw new Error("A ese intento se le acabó el tiempo. Empieza uno nuevo.");
-      setView({ kind: "running", attemptId: a.id, leftMs: a.leftMs });
+      if (!a) throw new Error("A ese intento se le acabó el tiempo.");
+      setView({ kind: "running", attemptId: a.id, endsAt: Date.now() + a.leftMs });
+    });
+
+  /** Se cerró la página y venció el plazo: las respuestas siguen en este navegador y aún se pueden entregar. */
+  const submitLate = (attemptId: string) =>
+    act("No se pudieron enviar tus respuestas.", async () => {
+      const correction = await postJson<ApiCorrection>(`/api/attempts/${attemptId}`, { answers: readDraft(attemptId).answers }, "PUT");
+      clearDraft(attemptId);
+      setView({ kind: "done", correction, timedOut: true });
     });
 
   const review = (attemptId: string) =>
@@ -118,7 +126,7 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   const finish = useCallback((correction: ApiCorrection, timedOut: boolean) => setView({ kind: "done", correction, timedOut }), []);
 
   if (view.kind === "loading") return <ListSkeleton label="Cargando simulacro…" rows={1} />;
-  if (view.kind === "running" && mock) return <MockRunner mock={mock} attemptId={view.attemptId} leftMs={view.leftMs} onDone={finish} onExit={() => { setView({ kind: "intro" }); void load(mock.id); }} />;
+  if (view.kind === "running" && mock) return <MockRunner mock={mock} attemptId={view.attemptId} endsAt={view.endsAt} onDone={finish} onExit={() => { setView({ kind: "intro" }); void load(mock.id); }} />;
   if (view.kind === "done") {
     return (
       <MockResults
@@ -138,6 +146,8 @@ export function MockExam({ cursoId }: { cursoId: string }) {
   const generator = (label: string) => <PracticeGenerator cursoId={cursoId} kind="mock" label={label} quiet={!!mock} practice={practice} onDone={() => void load()} />;
   const past = history?.attempts.filter((a) => a.submitted_at) ?? [];
   const pending = mock && history ? openAttempt(history.attempts, mock.time_limit_min, history.now) : null;
+
+  const unsent = mock && history && !pending ? expiredAttempt(history.attempts, mock.time_limit_min, history.now) : null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -171,6 +181,12 @@ export function MockExam({ cursoId }: { cursoId: string }) {
               </button>
               {pending && <p className={`text-sm ${muted}`}>Tus respuestas están guardadas, pero el reloj sigue corriendo.</p>}
             </div>
+            {unsent && (
+              <div role="note" className={`${warning} flex flex-col items-start gap-3`}>
+                <p>Se acabó el tiempo de tu último intento, pero {unsent.answered === 1 ? "la pregunta que respondiste sigue guardada" : `las ${unsent.answered} preguntas que respondiste siguen guardadas`}. Entrégalo para ver la corrección.</p>
+                <button type="button" className={btnSecondary} disabled={busy} onClick={() => void submitLate(unsent.id)}>Entregar lo que respondí</button>
+              </div>
+            )}
             {past.length > 0 && (
               <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
                 <h4 className="font-bold">Tus intentos</h4>

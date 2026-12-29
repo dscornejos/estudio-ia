@@ -1,9 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ITEM_COLUMNS, itemJson, type ItemDb } from "@/lib/generation/items";
-import { orderDue, type DueRow } from "./learner/profile";
+import { orderDue } from "./learner/profile";
 import { DEFAULT_PREFERENCES, PREFERENCE_COLUMNS, preferencesSchema, type StudyPreferences } from "./preferences";
-import { daysUntil, suggest, type Suggestion } from "./suggestions";
+import { daysUntil, suggest, weakestTopic, type TopicStrength, type Suggestion } from "./suggestions";
 import { computeProgress, type CardRow, type MockAnswer, type Progress } from "./progress";
 
 export type DueCard = ReturnType<typeof itemJson> & { due_at: string; reps: number; topic: string | null };
@@ -23,17 +23,14 @@ export async function studyPreferences(sb: SupabaseClient): Promise<StudyPrefere
 
 /** Siguientes pasos sugeridos para un curso, a partir de su progreso. */
 export async function courseSuggestions(sb: SupabaseClient, courseId: string, p: Progress & { mocks: MockSummary[] }): Promise<Suggestion[]> {
-  const [uploads, plan, course, known] = await Promise.all([
+  const [uploads, plan, course, strength] = await Promise.all([
     sb.from("uploads").select("kind").eq("course_id", courseId).eq("status", "listo").limit(500),
     sb.from("study_plans").select("id").eq("course_id", courseId).limit(1),
     sb.from("courses").select("exam_date").eq("id", courseId).maybeSingle(),
-    sb.from("learner_topics").select("topic_id").eq("belief", "dominado"),
+    sb.from("topic_strength").select("name, answers, measured, belief").eq("course_id", courseId),
   ]);
   // Sin estos datos se darían consejos falsos ("sube material"): mejor no sugerir nada.
   if (uploads.error || plan.error || course.error) return [];
-  // Lo que la persona marcó como dominado no se le vuelve a señalar.
-  const mastered = new Set((known.data ?? []).map((t) => t.topic_id as string));
-  const weakest = p.topics.find((t) => t.topic_id !== null && !mastered.has(t.topic_id) && t.domain !== null && t.new < t.cards + t.mock_questions);
   return suggest({
     hasMaterial: (uploads.data ?? []).length > 0,
     hasPlan: (plan.data ?? []).length > 0,
@@ -41,7 +38,8 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
     cards: p.totals.cards,
     due: p.totals.due,
     mocksTaken: p.mocks.length,
-    weakest: weakest && weakest.domain !== null ? { name: weakest.name, domain: weakest.domain } : null,
+    // La misma medida que «Cómo aprendes»: así las dos páginas señalan el mismo tema.
+    weakest: weakestTopic((strength.data ?? []).map((t) => ({ ...t, measured: t.measured === null ? null : Number(t.measured) })) as TopicStrength[]),
     daysToExam: daysUntil(course.data?.exam_date as string | null | undefined),
   });
 }
@@ -73,7 +71,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     // Sin la fuerza por tema se ordena igual, por atraso y dificultad.
     const { data: strength } = await sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId);
     const by = new Map((strength ?? []).filter((s) => s.strength !== null).map((s) => [s.topic_id as string, Number(s.strength)]));
-    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) }) as DueRow), by, limit) as typeof rows;
+    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) })), by, limit);
   }
   rows = rows.slice(0, limit);
   if (rows.length === 0) return { cards: [], total: count };
@@ -81,17 +79,13 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
   if (e2) return { error: e2 };
   const byId = new Map(((items ?? []) as ItemDb[]).map((i) => [i.id, i]));
   const uploadIds = [...new Set([...byId.values()].map((i) => i.source_upload_id).filter((v): v is string => !!v))];
-  const names = new Map<string, string>();
-  if (uploadIds.length) {
-    const { data: ups } = await sb.from("uploads").select("id, file_name").in("id", uploadIds);
-    for (const u of ups ?? []) names.set(u.id, u.file_name);
-  }
   const topicIds = [...new Set([...byId.values()].map((i) => i.topic_id).filter((v): v is string => !!v))];
-  const topicNames = new Map<string, string>();
-  if (topicIds.length) {
-    const { data: ts } = await sb.from("topics").select("id, name").in("id", topicIds);
-    for (const t of ts ?? []) topicNames.set(t.id, t.name);
-  }
+  const [ups, ts] = await Promise.all([
+    uploadIds.length ? sb.from("uploads").select("id, file_name").in("id", uploadIds) : null,
+    topicIds.length ? sb.from("topics").select("id, name").in("id", topicIds) : null,
+  ]);
+  const names = new Map((ups?.data ?? []).map((u) => [u.id as string, u.file_name as string]));
+  const topicNames = new Map((ts?.data ?? []).map((t) => [t.id as string, t.name as string]));
   const cards: DueCard[] = [];
   for (const r of rows) {
     const it = byId.get(r.study_item_id);
@@ -117,7 +111,7 @@ async function allRows<T>(
 export async function courseProgress(sb: SupabaseClient, courseId: string): Promise<(Progress & { mocks: MockSummary[] }) | { error: { code?: string } }> {
   const [sched, topics, exams] = await Promise.all([
     allRows<CardRow>((from, to) =>
-      sb.from("card_schedule").select("topic_id, due_at, interval_days, reps").eq("course_id", courseId).order("study_item_id").range(from, to),
+      sb.from("card_schedule").select("topic_id, due_at, interval_days, reps, last_reviewed_at").eq("course_id", courseId).order("study_item_id").range(from, to),
     ),
     sb.from("topics").select("id, name").eq("course_id", courseId),
     sb.from("mock_exams").select("id, title, based_on:blueprint->>based_on").eq("course_id", courseId),

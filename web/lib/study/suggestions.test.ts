@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, suggest, type SuggestionInput } from "./suggestions";
+import { daysUntil, suggest, weakestTopic, type SuggestionInput } from "./suggestions";
 
 const base: SuggestionInput = { hasMaterial: true, hasPlan: true, hasPastExam: true, cards: 10, due: 0, mocksTaken: 1, weakest: null, daysToExam: null };
 const ids = (i: Partial<SuggestionInput>) => suggest({ ...base, ...i }).map((s) => s.id);
@@ -9,10 +9,23 @@ describe("suggest", () => {
   it("curso nuevo: plan, tarjetas y examen pasado", () =>
     expect(ids({ hasPlan: false, cards: 0, mocksTaken: 0, hasPastExam: false })).toEqual(["plan", "tarjetas", "examen"]));
   it("con el examen cerca prioriza repaso y simulacro", () =>
-    expect(ids({ due: 4, daysToExam: 3, weakest: { name: "IECA", domain: 20 } })).toEqual(["repaso", "simulacro", "debil"]));
-  it("un tema con buen dominio no se sugiere", () => expect(ids({ weakest: { name: "IECA", domain: 60 } })).toEqual(["aldia"]));
+    expect(ids({ due: 4, daysToExam: 3, weakest: { name: "IECA", pct: 20 } })).toEqual(["repaso", "simulacro", "debil"]));
+  it("al día si no hay tema flojo", () => expect(ids({})).toEqual(["aldia"]));
   it("nunca pasa de tres", () =>
-    expect(ids({ hasPlan: false, due: 1, mocksTaken: 0, hasPastExam: false, weakest: { name: "x", domain: 1 } })).toHaveLength(3));
+    expect(ids({ hasPlan: false, due: 1, mocksTaken: 0, hasPastExam: false, weakest: { name: "x", pct: 1 } })).toHaveLength(3));
+});
+
+describe("weakestTopic", () => {
+  const t = (name: string, measured: number | null, answers = 4, belief: "flojo" | "dominado" | null = null) => ({ name, measured, answers, belief });
+  it("elige el de menos aciertos con respuestas suficientes", () => {
+    expect(weakestTopic([t("A", 0.5), t("B", 0.2), t("C", 0, 3)])).toEqual({ name: "B", pct: 20 });
+  });
+  it("no señala lo que va bien ni lo marcado como dominado", () => {
+    expect(weakestTopic([t("A", 0.9), t("B", 0, 9, "dominado")])).toBeNull();
+  });
+  it("respeta lo marcado como flojo aunque falten respuestas", () => {
+    expect(weakestTopic([t("A", null, 0, "flojo"), t("B", 0.9)])).toEqual({ name: "A", pct: null });
+  });
 });
 
 describe("daysUntil", () => {
