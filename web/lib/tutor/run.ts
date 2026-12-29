@@ -3,7 +3,7 @@
  * LlmClient para poder probarla sin base ni modelo. Sin "server-only": la importa el worker.
  */
 import { LlmError, type LlmClient } from "../llm/types";
-import type { StudyPreferences } from "../study/preferences";
+import type { PromptPreferences } from "../study/preferences";
 import { buildPassages, pagesToLoad, prioritize, type PageRef, type PageText, type TutorChunk } from "./passages";
 import { buildRequest, replySchema, type FocusItem, type HistoryTurn } from "./prompt";
 import type { TutorMode, TutorReply } from "./types";
@@ -19,7 +19,7 @@ export type TutorContext = {
   item: (FocusItem & { source: PageRef | null }) | null;
   subject: string;
   level: string;
-  preferences: StudyPreferences | null;
+  preferences: PromptPreferences | null;
 };
 
 export interface TutorPort {

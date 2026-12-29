@@ -1,0 +1,109 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { log } from "@/lib/log";
+import type { TechniqueCounts } from "../techniques";
+import { buildProfile, type Bucket, type LearnerEvent, type MemoryRow, type Profile, type StrengthRow } from "./profile";
+import { recommendTechniques, techniqueGains, type Recommendation, type TechniqueSession } from "./recommend";
+
+export type LearnerSettings = { adapt_intervals: boolean; adapt_practice: boolean; adapt_session: boolean; best_time: Bucket | null; learn_since: string | null };
+export const DEFAULT_SETTINGS: LearnerSettings = { adapt_intervals: true, adapt_practice: true, adapt_session: true, best_time: null, learn_since: null };
+
+const EVENT_COLUMNS = "course_id, topic_id, kind, score, at, confidence, cause, difficulty";
+const PAGE = 1000; // tope de filas por respuesta de PostgREST
+const MAX_PAGES = 4;
+
+/** Ajustes del perfil (RLS); los de por defecto si nunca los tocó. null si no se pudieron leer. */
+export async function learnerSettings(sb: SupabaseClient): Promise<LearnerSettings | null> {
+  const { data, error } = await sb.from("learner_settings").select("adapt_intervals, adapt_practice, adapt_session, best_time, learn_since").maybeSingle();
+  if (error) return null;
+  return (data as LearnerSettings | null) ?? DEFAULT_SETTINGS;
+}
+
+/** Lo respondido en los últimos 180 días, hasta 4000 respuestas, de lo más nuevo a lo más antiguo. */
+export async function learnerEvents(sb: SupabaseClient): Promise<LearnerEvent[] | null> {
+  const since = new Date(Date.now() - 180 * 86_400_000).toISOString();
+  const out: LearnerEvent[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await sb
+      .from("learner_events")
+      .select(EVENT_COLUMNS)
+      .gte("at", since)
+      .order("at", { ascending: false })
+      .order("study_item_id")
+      .range(page * PAGE, (page + 1) * PAGE - 1);
+    if (error) return null;
+    out.push(...((data ?? []) as LearnerEvent[]).map((e) => ({ ...e, score: Number(e.score) })));
+    if ((data ?? []).length < PAGE) break;
+  }
+  return out;
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+export type CourseProfile = { profile: Profile; settings: LearnerSettings; events: LearnerEvent[] };
+
+/** Perfil del estudiante en una materia. null si algo no se pudo leer: mejor nada que un perfil a medias. */
+export async function courseProfile(sb: SupabaseClient, courseId: string): Promise<CourseProfile | null> {
+  const [settings, events, topics, strength, memory] = await Promise.all([
+    learnerSettings(sb),
+    learnerEvents(sb),
+    sb.from("topics").select("id, name").eq("course_id", courseId).order("position").limit(100),
+    sb.from("topic_strength").select("topic_id, name, strength, answers, measured, belief").eq("course_id", courseId),
+    sb.rpc("learner_memory", { p_course_id: courseId }),
+  ]);
+  const error = topics.error ?? strength.error ?? memory.error;
+  if (!settings || !events || error) {
+    log("error", { event: "learner_profile_failed", error_code: error?.code ?? "unknown" });
+    return null;
+  }
+  const profile = buildProfile(courseId, {
+    events,
+    topics: topics.data ?? [],
+    strength: (strength.data ?? []).map((s) => ({ ...s, strength: num(s.strength), measured: num(s.measured) })) as StrengthRow[],
+    memory: ((memory.data ?? []) as MemoryRow[]).map((m) => ({ ...m, factor: Number(m.factor) })),
+  });
+  return { profile, settings, events };
+}
+
+/** Lo ya generado en el curso que sirve para las técnicas. null si falla. */
+async function techniqueCounts(sb: SupabaseClient, courseId: string): Promise<TechniqueCounts | null> {
+  const head = { count: "exact", head: true } as const;
+  const items = () => sb.from("study_items").select("id", head).eq("course_id", courseId).eq("blocked", false);
+  const practice = () => items().eq("in_mock", false).neq("type", "flashcard");
+  const [cards, questions, stepped, cases, gaps, topics] = await Promise.all([
+    items().eq("type", "flashcard"),
+    practice(),
+    practice().not("body->solution_steps->1", "is", null),
+    practice().eq("format", "caso_clinico"),
+    items().eq("type", "flashcard").not("source_quote", "is", null),
+    sb.from("topics").select("id", head).eq("course_id", courseId),
+  ]);
+  const all = [cards, questions, stepped, cases, gaps, topics];
+  if (all.some((r) => r.error)) return null;
+  const [c, q, s, k, g, t] = all.map((r) => r.count ?? 0);
+  return { cards: c, questions: q, stepped: s, cases: k, gaps: g, topics: t };
+}
+
+/** Recomendaciones a partir de un perfil ya cargado. [] si lo apagó o faltan datos. */
+export async function recommendationsFor(sb: SupabaseClient, courseId: string, p: CourseProfile): Promise<Recommendation[]> {
+  if (!p.settings.adapt_practice) return [];
+  const [counts, plan, course, sessions] = await Promise.all([
+    techniqueCounts(sb, courseId),
+    sb.from("study_plans").select("domain").eq("course_id", courseId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("courses").select("subject_area").eq("id", courseId).maybeSingle(),
+    sb.from("technique_sessions").select("technique, topic_id, created_at").order("created_at", { ascending: false }).limit(300),
+  ]);
+  if (!counts) return [];
+  return recommendTechniques({
+    profile: p.profile,
+    domain: plan.data?.domain ?? course.data?.subject_area,
+    counts,
+    gains: techniqueGains((sessions.data ?? []) as TechniqueSession[], p.events),
+  });
+}
+
+/** Técnicas que convienen ahora en la materia, de mayor a menor. [] si no hay datos suficientes. */
+export async function courseRecommendations(sb: SupabaseClient, courseId: string): Promise<Recommendation[]> {
+  const p = await courseProfile(sb, courseId);
+  return p ? recommendationsFor(sb, courseId, p) : [];
+}

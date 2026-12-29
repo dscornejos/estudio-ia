@@ -53,7 +53,15 @@ export type TodayCourse = {
   examDays: number | null;
 };
 
-export type TodayAction = { courseId: string; title: string; why: string; href: string; cta: string };
+export type TodayAction = {
+  courseId: string;
+  title: string;
+  why: string;
+  href: string;
+  cta: string;
+  /** Un segundo paso, después del principal. */
+  next?: { label: string; href: string };
+};
 
 const byExam = (a: TodayCourse, b: TodayCourse) => (a.examDays ?? Infinity) - (b.examDays ?? Infinity);
 const cardsWord = (n: number) => (n === 1 ? "tarjeta" : "tarjetas");

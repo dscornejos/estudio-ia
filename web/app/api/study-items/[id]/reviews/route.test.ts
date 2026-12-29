@@ -24,7 +24,7 @@ const call = (body: unknown, id = ITEM) =>
 
 beforeEach(() => {
   state.sub = "11111111-1111-1111-1111-111111111111";
-  state.rpc = { data: { due_at: "2026-12-15T10:00:00Z", interval_days: 1, ease: "2.50", reps: 1 }, error: null };
+  state.rpc = { data: { due_at: "2026-12-15T10:00:00Z", interval_days: 1, ease: "2.50", reps: 1, reason: "olvido" }, error: null };
   state.calls = [];
 });
 
@@ -45,7 +45,7 @@ describe("POST /api/study-items/{id}/reviews", () => {
   it("registra con record_review y devuelve la próxima fecha", async () => {
     const res = await call({ grade: 3 });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ due_at: "2026-12-15T10:00:00Z", interval_days: 1, ease: 2.5, reps: 1 });
+    expect(await res.json()).toEqual({ due_at: "2026-12-15T10:00:00Z", interval_days: 1, ease: 2.5, reps: 1, reason: "olvido" });
     expect(state.calls).toEqual([{ fn: "record_review", args: { p_item_id: ITEM, p_grade: 3 } }]);
   });
 

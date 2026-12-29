@@ -6,7 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UsageSink } from "../llm/metered";
 import { LlmError, type LlmUsage } from "../llm/types";
 import { toCoreKind, type UploadKind } from "../material/kinds";
-import { PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
+import { learnerHint } from "../study/learner/hint";
+import { DEFAULT_PREFERENCES, PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
 import { stripInvisible } from "../text/invisible";
 import { newTopics, topicKey } from "../study/core/topics";
 import type { StudyPlan } from "../study/core/pipeline";
@@ -133,11 +134,15 @@ export function generationPort(db: SupabaseClient): GenerationPort {
       return (data ?? []).map((t) => t.name as string);
     },
 
-    async preferences(ownerId) {
-      const { data, error } = await db.from("study_preferences").select(PREFERENCE_COLUMNS).eq("owner_id", ownerId).maybeSingle();
+    async preferences(ownerId, courseId) {
+      const [{ data, error }, hint] = await Promise.all([
+        db.from("study_preferences").select(PREFERENCE_COLUMNS).eq("owner_id", ownerId).maybeSingle(),
+        learnerHint(db, ownerId, courseId),
+      ]);
       if (error) throw new DbError("db");
       const parsed = preferencesSchema.safeParse(data);
-      return parsed.success ? parsed.data : null;
+      if (!parsed.success && !hint) return null;
+      return { ...(parsed.success ? parsed.data : DEFAULT_PREFERENCES), hint };
     },
 
     async savePlan(job: GenerationJob, plan: StudyPlan, model: string) {

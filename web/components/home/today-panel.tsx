@@ -21,6 +21,11 @@ export function TodayPanel({ action, activity, goal }: { action: TodayAction; ac
         >
           {action.cta}
         </Link>
+        {action.next && (
+          <p className="mt-4 text-[0.95rem] text-[#c4dbe2]">
+            Después: <Link href={action.next.href} className="rounded-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{action.next.label}</Link>
+          </p>
+        )}
         <p className="mt-5 text-[0.95rem] text-[#c4dbe2]">
           {goal > 0 ? (
             today >= goal ? `Meta de hoy cumplida: ${today} tarjetas.` : <>Hoy llevas <strong className="text-white">{today} de {goal}</strong> tarjetas.</>

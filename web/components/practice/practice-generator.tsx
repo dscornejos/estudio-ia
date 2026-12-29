@@ -5,6 +5,7 @@ import { GenerateButton } from "@/components/generation/generate-button";
 import type { ApiPractice } from "@/lib/generation/client";
 import { field, muted } from "@/components/styles";
 import { callsFor } from "@/lib/study/core/cost";
+import { DIFFICULTY_NAMES } from "@/lib/study/learner/labels";
 
 /** Igual que en la base (create_bank_mock y practiceContext). */
 const WEAK_BELOW = 0.7;
@@ -27,6 +28,8 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
   const mock = kind === "mock";
   const canCopy = mock && !!practice?.has_past_exam;
   const copying = canCopy && likeExam;
+  // Con examen pasado manda la dificultad del examen; sin él, la que le conviene al estudiante.
+  const level = canCopy ? null : (practice?.level ?? null);
   const weak = (practice?.topics ?? []).some((t) => t.strength !== null && t.strength < WEAK_BELOW);
 
   return (
@@ -40,7 +43,7 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
       params={{
         focus: focus === "flojos" ? "flojos" : undefined,
         topic_id: focus && focus !== "flojos" ? focus : undefined,
-        difficulty: difficulty || undefined,
+        difficulty: difficulty || level?.difficulty,
         like_exam: copying || undefined,
       }}
       options={({ count, busy }) => (
@@ -57,13 +60,18 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
             <label className="flex items-center gap-2">
               Dificultad
               <select value={difficulty} disabled={busy} onChange={(e) => setDifficulty(e.target.value)} className={selectCls}>
-                <option value="">{canCopy ? "La del examen" : "Automática"}</option>
+                <option value="">{canCopy ? "La del examen" : level ? `Automática: ${DIFFICULTY_NAMES[level.difficulty]}` : "Automática"}</option>
                 <option value="basico">Fácil</option>
                 <option value="intermedio">Media</option>
                 <option value="avanzado">Difícil</option>
               </select>
             </label>
           </div>
+          {level && !difficulty && (
+            <p className={`text-sm ${muted}`}>
+              Te conviene {DIFFICULTY_NAMES[level.difficulty]}: aciertas {Math.round(level.accuracy * 100)}% en tus últimas {level.answers} respuestas.
+            </p>
+          )}
           {canCopy && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={likeExam} disabled={busy} onChange={(e) => setLikeExam(e.target.checked)} />

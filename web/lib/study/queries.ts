@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ITEM_COLUMNS, itemJson, type ItemDb } from "@/lib/generation/items";
+import { orderDue, type DueRow } from "./learner/profile";
 import { DEFAULT_PREFERENCES, PREFERENCE_COLUMNS, preferencesSchema, type StudyPreferences } from "./preferences";
 import { daysUntil, suggest, type Suggestion } from "./suggestions";
 import { computeProgress, type CardRow, type MockAnswer, type Progress } from "./progress";
@@ -22,14 +23,17 @@ export async function studyPreferences(sb: SupabaseClient): Promise<StudyPrefere
 
 /** Siguientes pasos sugeridos para un curso, a partir de su progreso. */
 export async function courseSuggestions(sb: SupabaseClient, courseId: string, p: Progress & { mocks: MockSummary[] }): Promise<Suggestion[]> {
-  const [uploads, plan, course] = await Promise.all([
+  const [uploads, plan, course, known] = await Promise.all([
     sb.from("uploads").select("kind").eq("course_id", courseId).eq("status", "listo").limit(500),
     sb.from("study_plans").select("id").eq("course_id", courseId).limit(1),
     sb.from("courses").select("exam_date").eq("id", courseId).maybeSingle(),
+    sb.from("learner_topics").select("topic_id").eq("belief", "dominado"),
   ]);
   // Sin estos datos se darían consejos falsos ("sube material"): mejor no sugerir nada.
   if (uploads.error || plan.error || course.error) return [];
-  const weakest = p.topics.find((t) => t.topic_id !== null && t.domain !== null && t.new < t.cards + t.mock_questions);
+  // Lo que la persona marcó como dominado no se le vuelve a señalar.
+  const mastered = new Set((known.data ?? []).map((t) => t.topic_id as string));
+  const weakest = p.topics.find((t) => t.topic_id !== null && !mastered.has(t.topic_id) && t.domain !== null && t.new < t.cards + t.mock_questions);
   return suggest({
     hasMaterial: (uploads.data ?? []).length > 0,
     hasPlan: (plan.data ?? []).length > 0,
@@ -44,18 +48,25 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
 
 /**
  * Tarjetas con repaso vencido (due_at ≤ ahora), las más atrasadas primero. Con practice, en cambio,
- * las menos afianzadas del curso aunque no toque repasarlas todavía.
+ * las menos afianzadas del curso aunque no toque repasarlas todavía. Con personal, entran primero las que
+ * corren más riesgo de olvidarse y los temas salen alternados (orderDue).
  */
-export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
+export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
   const nowIso = new Date().toISOString();
-  const base = sb.from("card_schedule").select("study_item_id, due_at, reps", { count: "exact" }).eq("course_id", courseId);
+  const base = sb.from("card_schedule").select("study_item_id, topic_id, due_at, interval_days, ease, reps", { count: "exact" }).eq("course_id", courseId);
   const { data: sched, error, count } = await (practice
     ? base.order("interval_days", { ascending: true }).order("ease", { ascending: true })
     : base.lte("due_at", nowIso).order("due_at", { ascending: true }))
     .order("study_item_id", { ascending: true })
-    .limit(limit);
+    .limit(personal && !practice ? Math.max(limit, 500) : limit);
   if (error) return { error };
-  const rows = sched ?? [];
+  let rows = sched ?? [];
+  if (personal && !practice && rows.length > 1) {
+    // Sin la fuerza por tema se ordena igual, por atraso y dificultad.
+    const { data: strength } = await sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId);
+    const by = new Map((strength ?? []).filter((s) => s.strength !== null).map((s) => [s.topic_id as string, Number(s.strength)]));
+    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) }) as DueRow & { reps: number }), by, limit);
+  }
   if (rows.length === 0) return { cards: [], total: count ?? 0 };
   const { data: items, error: e2 } = await sb.from("study_items").select(ITEM_COLUMNS).in("id", rows.map((r) => r.study_item_id));
   if (e2) return { error: e2 };

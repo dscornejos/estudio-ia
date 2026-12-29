@@ -7,6 +7,8 @@ import { ItemTags, letter, ReviewedOptions, SelfGrade, SolutionSteps } from "@/c
 import { RichText } from "@/components/practice/rich-text";
 import { btnSecondary, card, field, linkBtn, muted } from "@/components/study-ui";
 import { postJson, type ApiItem, type SelfScore } from "@/lib/generation/client";
+import { CAUSE_LABELS } from "@/lib/study/learner/labels";
+import { CAUSES, type Cause, type Confidence } from "@/lib/study/learner/profile";
 import { tutorHref } from "@/lib/tutor/client";
 
 type Props = {
@@ -20,10 +22,15 @@ type Props = {
   onAnswered?: (score: number) => void;
 };
 
+type Answer = { answer: string } | { self: SelfScore };
+const CONFIDENCE_LABELS: Record<Confidence, string> = { seguro: "Estoy seguro", duda: "Tengo dudas" };
+const chip = `${btnSecondary} text-sm aria-pressed:border-blue-600 aria-pressed:bg-blue-100 dark:aria-pressed:border-blue-400 dark:aria-pressed:bg-blue-900`;
+
 /**
  * Un ejercicio para intentar antes de mirar: los de opción múltiple se corrigen al elegir; los demás
  * dan la solución de a un paso, como pista, y al final la persona dice cómo le fue. La cita sale con
- * la respuesta, no antes. Lo fallado va al cuaderno de errores.
+ * la respuesta, no antes. Lo fallado va al cuaderno de errores. Qué tan seguro estaba y por qué falló son
+ * opcionales: con eso la app aprende cómo falla.
  */
 export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered }: Props) {
   const [choice, setChoice] = useState<string | null>(null);
@@ -32,24 +39,44 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
   const [draft, setDraft] = useState("");
   const [self, setSelf] = useState<SelfScore | null>(null);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<{ answer: string } | { self: SelfScore } | null>(null);
-  const [saved, setSaved] = useState<number | null>(null);
+  const [failed, setFailed] = useState<Answer | null>(null);
+  const [saved, setSaved] = useState<{ id: number; score: number } | null>(null);
+  const [confidence, setConfidence] = useState<Confidence | null>(null);
+  const [cause, setCause] = useState<Cause | null>(null);
+  const [causeError, setCauseError] = useState(false);
   const mcq = item.type === "mcq" && item.options.length > 0;
   const total = item.solution_steps.length;
   const open = solved || choice !== null;
 
-  async function record(body: { answer: string } | { self: SelfScore }) {
+  async function record(body: Answer) {
     setSaving(true);
     setFailed(null);
     try {
-      const { score } = await postJson<{ score: number }>(`/api/study-items/${item.id}/answers`, body);
-      setSaved(score);
+      const r = await postJson<{ id: number; score: number }>(`/api/study-items/${item.id}/answers`, { ...body, ...(confidence ? { confidence } : {}) });
+      setSaved(r);
+      setCause(null);
       if ("self" in body) setSelf(body.self);
-      onAnswered?.(score);
+      onAnswered?.(r.score);
     } catch {
       setFailed(body);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function explain(c: Cause) {
+    if (!saved) return;
+    const before = cause;
+    setCause(c);
+    setCauseError(false);
+    const res = await fetch(`/api/study-items/${item.id}/answers`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ answer_id: saved.id, cause: c }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setCause(before);
+      setCauseError(true);
     }
   }
 
@@ -70,6 +97,14 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
       {note && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{note}</p>}
       <div className="font-serif text-lg leading-relaxed"><RichText text={item.front} /></div>
 
+      {!open && (
+        <div role="group" aria-label="¿Qué tan seguro estás? (opcional)" className="flex flex-wrap items-center gap-2">
+          <span className={`text-sm ${muted}`}>Antes de responder, si quieres:</span>
+          {(["seguro", "duda"] as const).map((c) => (
+            <button key={c} type="button" aria-pressed={confidence === c} onClick={() => setConfidence(confidence === c ? null : c)} className={chip}>{CONFIDENCE_LABELS[c]}</button>
+          ))}
+        </div>
+      )}
       {mcq && !open && (
         <div role="group" aria-label={`Opciones del ejercicio ${number}`} className="flex flex-col gap-2">
           {item.options.map((o, i) => (
@@ -104,7 +139,19 @@ export function ExerciseCard({ item, courseId, number, note, onHide, onAnswered 
           </Link>
         )}
         {solved && !mcq && <SelfGrade value={self} busy={saving} about={`el ejercicio ${number}`} onGrade={(s) => void record({ self: s })} />}
-        {saved !== null && saved < 1 && <p className={`text-sm ${muted}`}>Está en tu cuaderno de errores para que lo repitas.</p>}
+        {saved !== null && saved.score < 1 && (
+          <div className="flex flex-col gap-2">
+            {confidence === "seguro" && <p>Estabas seguro. Corregir justo esto, ahora que te sorprendió, es lo que más se recuerda.</p>}
+            <div role="group" aria-label={`Qué pasó en el ejercicio ${number}`} className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">¿Qué pasó?</span>
+              {CAUSES.map((c) => (
+                <button key={c} type="button" aria-pressed={cause === c} onClick={() => void explain(c)} className={chip}>{CAUSE_LABELS[c]}</button>
+              ))}
+            </div>
+            {causeError && <p role="alert" className="text-red-800 dark:text-red-300">No pudimos guardar el motivo. Tócalo otra vez.</p>}
+            <p className={`text-sm ${muted}`}>Está en tu cuaderno de errores para que lo repitas.</p>
+          </div>
+        )}
         {failed && (
           <p role="alert" className="text-red-800 dark:text-red-300">
             No pudimos guardar tu respuesta.{" "}

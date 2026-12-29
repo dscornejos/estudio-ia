@@ -13,7 +13,7 @@ import type { TopicWeight } from "../study/core/select";
 import type { StudyPlan } from "../study/core/pipeline";
 import { generateCards, type KnownCard } from "../study/core/cards";
 import type { SourcePage, StudyItem } from "../study/core/types";
-import type { StudyPreferences } from "../study/preferences";
+import type { PromptPreferences } from "../study/preferences";
 import { chooseMethodology } from "../study/core/methodology";
 import { newTopics } from "../study/core/topics";
 
@@ -100,8 +100,8 @@ export interface GenerationPort {
   latestPlan(ownerId: string, courseId: string): Promise<SavedPlan | null>;
   /** Nombres de los temas del curso. */
   topicNames(ownerId: string, courseId: string): Promise<string[]>;
-  /** Preferencias de estudio de la cuenta, o null si no eligió ninguna. */
-  preferences(ownerId: string): Promise<StudyPreferences | null>;
+  /** Preferencias de la cuenta más lo aprendido de cómo falla en esta materia; null si no hay nada. */
+  preferences(ownerId: string, courseId: string): Promise<PromptPreferences | null>;
   savePlan(job: GenerationJob, plan: StudyPlan, model: string): Promise<string>;
   saveItems(job: GenerationJob, items: ItemRow[], model: string): Promise<string[]>;
   saveMock(
@@ -305,7 +305,7 @@ export async function runGenerationJob(
     }
 
     // Las preferencias mejoran el resultado pero no son imprescindibles: si no se leen, se sigue sin ellas.
-    plan.preferences = await port.preferences(job.owner_id).catch(() => null);
+    plan.preferences = await port.preferences(job.owner_id, job.course_id).catch(() => null);
     // Temas con contenido primero; luego los que detectó el plan y aún no tienen nada.
     const names = await port.topicNames(job.owner_id, job.course_id).catch(() => []);
     plan.topics = [...names, ...newTopics(plan.topics ?? [], names)];

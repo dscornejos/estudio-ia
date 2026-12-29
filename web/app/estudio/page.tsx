@@ -6,13 +6,34 @@ import { CourseCover } from "@/components/home/course-cover";
 import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
+import { bucketOf } from "@/lib/study/learner/profile";
+import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
+import { personalizeToday } from "@/lib/study/learner/today";
 import { studyPreferences } from "@/lib/study/queries";
 import { daysUntil, examLabel } from "@/lib/study/suggestions";
-import { activity, dailyGoal, pickToday, type TodayCourse } from "@/lib/study/today";
+import { activity, dailyGoal, pickToday, type TodayAction, type TodayCourse } from "@/lib/study/today";
 import { courseCounts, recentReviews } from "@/lib/study/today-queries";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { sessionOrRedirect } from "./session";
 
 export const metadata: Metadata = { title: "Mis cursos · Estudiora" };
+
+/** Ajusta el siguiente paso a lo que la app aprendió; si no se puede leer el perfil, queda el general. */
+async function personalized(sb: SupabaseClient, action: TodayAction, course: TodayCourse): Promise<TodayAction> {
+  if (course.cards === 0) return action;
+  const p = await courseProfile(sb, course.id);
+  if (!p?.settings.adapt_session) return action;
+  const measured = p.profile.time.known ? p.profile.time.value.best : null;
+  return personalizeToday(action, {
+    due: course.due,
+    cards: course.cards,
+    courseName: course.name,
+    profile: p.profile,
+    recommendations: await recommendationsFor(sb, course.id, p),
+    bestTime: p.settings.best_time ?? measured,
+    now: bucketOf(new Date().toISOString()),
+  });
+}
 
 async function Courses() {
   const sb = await sessionOrRedirect();
@@ -33,7 +54,8 @@ async function Courses() {
   ]);
   // Sin los conteos no se inventa un "qué toca": la lista igual se muestra.
   const list: TodayCourse[] | null = counts && courses.data.map((c) => ({ id: c.id, name: c.name, examDays: daysUntil(c.exam_date), ...counts.get(c.id)! }));
-  const action = list && pickToday(list);
+  const general = list && pickToday(list);
+  const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!));
   const act = reviews && activity(reviews);
   // La guía de arranque es para quien nunca repasó, no para quien vuelve tras meses.
   const ever = reviews && reviews.length === 0 ? await sb.from("reviews").select("id", { count: "exact", head: true }) : null;

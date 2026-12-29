@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { JsonRequest } from "../llm/types";
 import { docAliases, neutralizeTags, renderPages } from "../study/core/pages";
 import type { SourcePage } from "../study/core/types";
-import { preferencePrompt, type StudyPreferences } from "../study/preferences";
+import { preferencePrompt, type PromptPreferences } from "../study/preferences";
 import { GAP_KINDS, type TutorMode } from "./types";
 
 export type FocusItem = { type: string; front: string; back: string; options: string[]; solution_steps: string[] };
@@ -56,7 +56,7 @@ export type TutorPromptInput = {
   item: FocusItem | null;
   subject: string;
   level: string;
-  preferences: StudyPreferences | null;
+  preferences: PromptPreferences | null;
 };
 
 const citeJson = {

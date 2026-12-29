@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, EmptyState, linkBtn, ProgressBar } from "@/components/study-ui";
 import { setHidden } from "@/lib/generation/client";
-import { intervalLabel } from "@/lib/study/scheduler";
+import { nextReviewNote } from "@/lib/study/scheduler";
 import { swipeResult } from "@/lib/study/swipe";
 import type { Grade } from "@/lib/study/types";
 import { tutorHref } from "@/lib/tutor/client";
@@ -67,8 +67,8 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         throw new Error("auth");
       }
       if (!res.ok) throw new Error("save");
-      const r = (await res.json()) as { interval_days: number };
-      setLast(`Próximo repaso ${intervalLabel(r.interval_days)}.`);
+      const r = (await res.json()) as { interval_days: number; reason?: string };
+      setLast(nextReviewNote(r.interval_days, r.reason));
       if (slot !== null) setLog((l) => l.map((x, i) => (i === slot ? { ...x, days: r.interval_days } : x)));
       setFailed((f) => f.filter((x) => x.cardId !== p.cardId));
     } catch {

@@ -1,7 +1,8 @@
 /** Puerto del tutor con la clave de servicio (solo el worker): cada consulta filtra por owner_id. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toCoreKind, type UploadKind } from "../material/kinds";
-import { PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
+import { learnerHint } from "../study/learner/hint";
+import { DEFAULT_PREFERENCES, PREFERENCE_COLUMNS, preferencesSchema } from "../study/preferences";
 import type { PageRef, TutorChunk } from "./passages";
 import { TutorDbError, type TutorContext, type TutorPort } from "./run";
 import type { TutorReply } from "./types";
@@ -41,13 +42,14 @@ export function tutorPort(db: SupabaseClient): TutorPort {
       const [question, ...older] = rows ?? [];
       if (!question?.content || question.role !== "estudiante") throw new TutorDbError("question");
 
-      const [course, plan, prefs, item] = await Promise.all([
+      const [course, plan, prefs, item, hint] = await Promise.all([
         db.from("courses").select("name").eq("id", thread.course_id).eq("owner_id", job.owner_id).maybeSingle(),
         db.from("study_plans").select("subject, level").eq("course_id", thread.course_id).eq("owner_id", job.owner_id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         db.from("study_preferences").select(PREFERENCE_COLUMNS).eq("owner_id", job.owner_id).maybeSingle(),
         thread.study_item_id
           ? db.from("study_items").select("type, body, source_upload_id, source_page").eq("id", thread.study_item_id).eq("owner_id", job.owner_id).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
+        learnerHint(db, job.owner_id, thread.course_id),
       ]);
       const it = must(item) as ItemDb | null;
       // Plan, nombre y preferencias mejoran la respuesta pero no son imprescindibles.
@@ -66,7 +68,7 @@ export function tutorPort(db: SupabaseClient): TutorPort {
         },
         subject: plan.data?.subject ?? course.data?.name ?? "",
         level: plan.data?.level ?? "",
-        preferences: parsed.success ? parsed.data : null,
+        preferences: parsed.success || hint ? { ...(parsed.success ? parsed.data : DEFAULT_PREFERENCES), hint } : null,
       };
     },
 

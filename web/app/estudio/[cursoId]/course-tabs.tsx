@@ -14,6 +14,7 @@ const TABS: { slug: string; label: string; icon: IconName; bar?: true }[] = [
   { slug: "ejercicios", label: "Ejercicios", icon: "ejercicios", bar: true },
   { slug: "simulacro", label: "Simulacros", icon: "simulacro", bar: true },
   { slug: "progreso", label: "Progreso", icon: "progreso" },
+  { slug: "perfil", label: "Cómo aprendes", icon: "perfil" },
 ];
 
 const barItem = "flex w-full flex-col items-center gap-0.5 rounded-lg px-1 pt-2 pb-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500";
