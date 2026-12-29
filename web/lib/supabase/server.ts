@@ -44,8 +44,16 @@ export async function currentUser(supabase?: Awaited<ReturnType<typeof createCli
   return userOf(supabase ?? (await createClient()));
 }
 
+/** Auth no contestó bien (caída, límite de peticiones): no se sabe si hay sesión. */
+export async function authUnavailable(): Promise<boolean> {
+  const { error } = await authOf(await createClient());
+  return !!error && (error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500 || error.status === 429);
+}
+
+const authOf = cache((client: Awaited<ReturnType<typeof createClient>>) => client.auth.getUser());
+
 const userOf = cache(async (client: Awaited<ReturnType<typeof createClient>>): Promise<SessionUser | null> => {
-  const { data, error } = await client.auth.getUser();
+  const { data, error } = await authOf(client);
   if (error || !data?.user) return null;
   return { id: data.user.id, email: data.user.email ?? null };
 });

@@ -55,16 +55,18 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
 export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false, daily?: number): Promise<{ cards: DueCard[]; total: number; /** Nunca vistas que no entran en esta tanda. */ freshLeft: number } | { error: { code?: string } }> {
   const nowIso = new Date().toISOString();
   const base = () => sb.from("card_schedule").select("study_item_id, topic_id, due_at, interval_days, ease, reps, last_reviewed_at", { count: "exact" }).eq("course_id", courseId);
-  const doneToday = daily === undefined || practice ? null : sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).gte("last_reviewed_at", dayStart());
+  const doneToday = daily === undefined || practice ? null : sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).gte("last_reviewed_at", dayStart()).then((x) => x);
   const size = personal && !practice ? Math.max(limit, 500) : limit;
   // Lo ya repasado y vencido va antes que lo nunca visto: un mazo recién importado no puede dejarlo fuera.
-  const found = practice
-    ? [await base().order("interval_days", { ascending: true }).order("ease", { ascending: true }).order("study_item_id").limit(size)]
-    : await Promise.all(
-        [base().not("last_reviewed_at", "is", null), base().is("last_reviewed_at", null)].map((q) =>
+  // Con la fuerza por tema a la vez: sin ella se ordena igual, por atraso y dificultad.
+  const [strength, ...found] = await Promise.all([
+    personal && !practice ? sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId) : null,
+    ...(practice
+      ? [base().order("interval_days", { ascending: true }).order("ease", { ascending: true }).order("study_item_id").limit(size)]
+      : [base().not("last_reviewed_at", "is", null), base().is("last_reviewed_at", null)].map((q) =>
           q.lte("due_at", nowIso).order("due_at", { ascending: true }).order("study_item_id").limit(size),
-        ),
-      );
+        )),
+  ]);
   const error = found.find((f) => f.error)?.error;
   if (error) return { error };
   if (doneToday && daily !== undefined) {
@@ -79,9 +81,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
   // Sin personalizar, el cupo se llena en ese orden; personalizando, orderDue elige entre todas.
   if (!(personal && !practice)) rows = rows.slice(0, limit);
   if (personal && !practice && rows.length > 1) {
-    // Sin la fuerza por tema se ordena igual, por atraso y dificultad.
-    const { data: strength } = await sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId);
-    const by = new Map((strength ?? []).filter((s) => s.strength !== null).map((s) => [s.topic_id as string, Number(s.strength)]));
+    const by = new Map((strength?.data ?? []).filter((s) => s.strength !== null).map((s) => [s.topic_id as string, Number(s.strength)]));
     rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) })), by, limit);
   }
   rows = rows.slice(0, limit);

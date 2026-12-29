@@ -13,7 +13,7 @@ import { studyPreferences } from "@/lib/study/queries";
 import { daysUntil, examLabel } from "@/lib/study/suggestions";
 import { newToday } from "@/lib/study/pace";
 import { activity, dailyGoal, pickToday, type TodayAction, type TodayCourse } from "@/lib/study/today";
-import { courseCounts, recentReviews } from "@/lib/study/today-queries";
+import { courseCounts, reviewDays } from "@/lib/study/today-queries";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sessionOrRedirect } from "./session";
 
@@ -38,7 +38,12 @@ async function personalized(sb: SupabaseClient, action: TodayAction, course: Tod
 
 async function Courses() {
   const sb = await sessionOrRedirect();
-  const courses = await sb.from("courses").select("id, name, subject_area, exam_date").order("created_at", { ascending: false });
+  const [courses, counts, reviews, prefs] = await Promise.all([
+    sb.from("courses").select("id, name, subject_area, exam_date").order("created_at", { ascending: false }),
+    courseCounts(sb),
+    reviewDays(sb),
+    studyPreferences(sb),
+  ]);
   if (courses.error) return <EmptyState title="No pudimos cargar tus cursos">Inténtalo de nuevo en un momento.</EmptyState>;
   if (!courses.data?.length) {
     return (
@@ -48,15 +53,10 @@ async function Courses() {
       </>
     );
   }
-  const [counts, reviews, prefs] = await Promise.all([
-    courseCounts(sb, courses.data.map((c) => c.id)),
-    recentReviews(sb),
-    studyPreferences(sb),
-  ]);
   // Sin los conteos no se inventa un "qué toca": la lista igual se muestra.
   const act = reviews && activity(reviews);
   const list: TodayCourse[] | null = counts && courses.data.map((c) => {
-    const n = counts.get(c.id)!;
+    const n = counts.get(c.id) ?? { reviews: 0, fresh: 0, cards: 0, materials: 0 };
     const entering = newToday({ daily: prefs.daily_cards, done: act?.today ?? 0, reviews: n.reviews, fresh: n.fresh });
     return { id: c.id, name: c.name, examDays: daysUntil(c.exam_date), cards: n.cards, materials: n.materials, due: n.reviews + entering, waiting: n.fresh - entering };
   });

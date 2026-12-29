@@ -3,7 +3,7 @@ import { activity, dailyGoal, dayStart, pickToday, type TodayCourse } from "./to
 
 // 15:00 UTC = 10:00 en Lima del 20 de diciembre.
 const now = new Date("2026-12-20T15:00:00Z");
-const review = (iso: string, id = "a") => ({ reviewed_at: iso, study_item_id: id });
+const on = (day: string, cards = 1) => ({ day, cards });
 
 describe("activity", () => {
   it("sin repasos: cero y semana vacía", () => {
@@ -13,15 +13,15 @@ describe("activity", () => {
     expect(a.week.every((d) => !d.active)).toBe(true);
     expect(a.week[6]).toMatchObject({ key: "2026-12-20", initial: "D" });
   });
-  it("usa el día de Lima y cuenta tarjetas distintas", () => {
+  it("usa el día de Lima", () => {
+    const a = activity([on("2026-12-20", 2), on("2026-12-19")], now);
+    expect([a.today, a.streak]).toEqual([2, 2]);
     // 03:00 UTC del 20 todavía es 19 en Lima.
-    const a = activity([review("2026-12-20T03:00:00Z"), review("2026-12-20T14:00:00Z"), review("2026-12-20T14:05:00Z"), review("2026-12-20T14:06:00Z", "b")], now);
-    expect(a.today).toBe(2);
-    expect(a.streak).toBe(2);
+    expect(activity([on("2026-12-19", 5)], new Date("2026-12-20T03:00:00Z")).today).toBe(5);
   });
   it("la racha sigue viva hasta que termina el día", () => {
-    expect(activity([review("2026-12-19T15:00:00Z"), review("2026-12-18T15:00:00Z")], now).streak).toBe(2);
-    expect(activity([review("2026-12-18T15:00:00Z")], now).streak).toBe(0);
+    expect(activity([on("2026-12-19"), on("2026-12-18")], now).streak).toBe(2);
+    expect(activity([on("2026-12-18")], now).streak).toBe(0);
   });
 });
 

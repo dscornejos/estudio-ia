@@ -22,23 +22,20 @@ export type Activity = {
 
 const INITIALS = ["D", "L", "M", "X", "J", "V", "S"];
 
-export function activity(reviews: { reviewed_at: string; study_item_id: string }[], now = new Date()): Activity {
-  const byDay = new Map<string, Set<string>>();
-  for (const r of reviews) {
-    const k = dayKey(new Date(r.reviewed_at));
-    let set = byDay.get(k);
-    if (!set) byDay.set(k, (set = new Set()));
-    set.add(r.study_item_id);
-  }
+/** Un día de Lima (AAAA-MM-DD) y cuántas tarjetas distintas se repasaron. Función review_days() de la base. */
+export type ReviewDay = { day: string; cards: number };
+
+export function activity(days: ReviewDay[], now = new Date()): Activity {
+  const byDay = new Map(days.map((d) => [d.day, d.cards]));
   // Perú no tiene horario de verano: restar 24 h siempre cambia de día.
   const key = (back: number) => dayKey(new Date(now.getTime() - back * DAY));
   let streak = 0;
   for (let back = byDay.has(key(0)) ? 0 : 1; byDay.has(key(back)); back++) streak++;
   const week = Array.from({ length: 7 }, (_, i) => {
     const k = key(6 - i);
-    return { key: k, initial: INITIALS[new Date(`${k}T12:00:00Z`).getUTCDay()], active: byDay.has(k), count: byDay.get(k)?.size ?? 0 };
+    return { key: k, initial: INITIALS[new Date(`${k}T12:00:00Z`).getUTCDay()], active: byDay.has(k), count: byDay.get(k) ?? 0 };
   });
-  return { today: byDay.get(key(0))?.size ?? 0, streak, week };
+  return { today: byDay.get(key(0)) ?? 0, streak, week };
 }
 
 /** Meta del día: el tamaño de sesión elegido, o menos si no hay tanto pendiente. 0 si no toca nada. */

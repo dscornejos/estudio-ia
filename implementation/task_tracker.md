@@ -30,6 +30,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | DU-10 | DU | Lector del material: subrayados, notas, flashcards y citas en su página | M3 Práctica | review |
 | TEC-2912 | DU | Técnicas de estudio por materia | M3 Práctica | review |
 | TEC-2912B | DU | Tapar partes de imágenes y mapas conceptuales | M3 Práctica | review |
+| DU-11 | DU | Velocidad y repaso de flashcards sin conexión | M3 Práctica | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)
 

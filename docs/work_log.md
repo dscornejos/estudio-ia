@@ -326,3 +326,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: «Caso por etapas» y «Ejemplos que se borran» con datos (insertados, no generados por Gemini), de principio a fin; láminas y mapas; borrado de un archivo con subrayados, tarjetas y lámina; una segunda cuenta no ve ni cambia nada (16 llamadas a la API y 6 pantallas); axe en 13 pantallas; lint, tipos, pruebas, build y SQL con reversión.
 - Aviso menor sin corregir: en el celular, el lector oculta el encabezado con el título de nivel 1.
 - No verificado: Gemini real, teléfono físico, lector de pantalla y voces.
+
+## 2026-12-29 · Velocidad y repaso sin conexión (DU-11)
+
+- Producido: migraciones `20261229150000_velocidad.sql` y `20261229160000_sin_conexion.sql` (+ reversión y tests), `web/lib/offline/`, `web/components/offline/`, `web/public/sw.js`, `/sin-conexion`, `/api/offline`, `/api/reviews/sync`. Diseño y mediciones en `design_docs/rendimiento_offline.md`.
+- Verificado: lint, tipos, 578 tests, build, tests SQL y reversión; recorrido con navegador y Supabase local (corte a mitad, contestación perdida, dos pestañas, servidor caído, sesión caducada, cambio de cuenta, cierre de sesión): un repaso por respuesta.
+- Revisión independiente: 11 hallazgos; 10 corregidos y uno documentado como límite (respuestas de la misma tarjeta en dos dispositivos).
+- Riesgos residuales: sin probar en teléfono físico, Safari ni la app publicada. Las dos migraciones deben aplicarse antes de usar este código.
