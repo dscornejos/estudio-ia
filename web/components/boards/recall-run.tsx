@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { btnPrimary, btnSecondary, field, linkBtn, muted } from "@/components/styles";
-import { StepCount } from "@/components/techniques/session";
+import { SessionBar } from "@/components/techniques/session";
 import { checkGap, type GapVerdict } from "@/lib/study/gap-answer";
 
 /** answer null: no hay respuesta escrita (un recuadro sin nombre) y la persona se califica al destapar. */
@@ -14,7 +14,8 @@ export type FigureState = { current: string; open: ReadonlySet<string>; scores: 
  * Preguntar uno por uno lo que está tapado en una figura (lámina o mapa). Lo fallado vuelve una vez al
  * final, como práctica: no cambia el resultado.
  */
-export function RecallRun({ steps, known, what, question, clues, figure, onEnd, onExit }: {
+export function RecallRun({ courseId, steps, known, what, question, clues, figure, onEnd, onExit }: {
+  courseId: string;
   steps: RecallStep[];
   known: ReadonlySet<string>;
   what: string;
@@ -72,11 +73,8 @@ export function RecallRun({ steps, known, what, question, clues, figure, onEnd, 
 
   return (
     <section aria-label={what} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <StepCount at={at + 1} total={queue.length} what={what} />
-        {step.again && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Segunda vuelta, no cuenta para el resultado</p>}
-        <button type="button" className={`${linkBtn} min-h-11 text-sm`} onClick={onExit}>Salir sin terminar</button>
-      </div>
+      <SessionBar at={at + 1} total={queue.length} what={what} courseId={courseId} onExit={onExit} />
+      {step.again && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Segunda vuelta, no cuenta para el resultado</p>}
       {figure({ current: step.id, open, scores: new Map(results.map((r) => [r.id, r.score])) })}
       <form onSubmit={check} className="sticky bottom-(--barra) z-10 -mx-4 flex flex-col gap-3 border-t border-zinc-300 bg-background px-4 py-3 sm:mx-0 sm:px-0 dark:border-zinc-700">
         {hints.length > 0 && (

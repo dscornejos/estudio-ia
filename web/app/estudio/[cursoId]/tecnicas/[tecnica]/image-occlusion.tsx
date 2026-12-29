@@ -7,7 +7,6 @@ import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { api } from "@/components/material/api";
 import { btnPrimary, btnSecondary, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { SessionEnd, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
-import { useFocusChrome } from "@/components/use-focus-chrome";
 import { apiJson, postJson } from "@/lib/generation/client";
 import type { Diagram, Region } from "@/lib/study/boards";
 import { vocabulary } from "@/lib/study/gap-answer";
@@ -139,7 +138,6 @@ function Practice({ diagram, courseId, onSaved, onExit }: { diagram: Diagram; co
   const [done, setDone] = useState<RecallResult[] | null>(null);
   /** Resultado que no se pudo anotar en la lámina. */
   const [unsaved, setUnsaved] = useState<RecallResult[] | null>(null);
-  useFocusChrome(done === null);
   useEffect(() => begin(), [begin, round.n]);
 
   async function note(results: RecallResult[]) {
@@ -162,6 +160,7 @@ function Practice({ diagram, courseId, onSaved, onExit }: { diagram: Diagram; co
     return (
       <SessionEnd
         title={`Recordaste ${done.filter((r) => r.score === 1).length} de ${done.length}`}
+        values={done.map((r) => r.score)}
         courseId={courseId}
         failed={failed || unsaved !== null}
         onRetry={() => {
@@ -182,6 +181,7 @@ function Practice({ diagram, courseId, onSaved, onExit }: { diagram: Diagram; co
   }
   return (
     <RecallRun
+      courseId={courseId}
       key={round.n}
       steps={round.regions.map((r) => ({ id: r.id, answer: r.label || null }))}
       known={vocabulary(diagram.regions.map((r) => r.label))}

@@ -7,7 +7,6 @@ import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { api } from "@/components/material/api";
 import { btnPrimary, btnSecondary, card, EmptyState, field, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { SessionEnd, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
-import { useFocusChrome } from "@/components/use-focus-chrome";
 import { apiJson, postJson } from "@/lib/generation/client";
 import type { ConceptMap, Graph } from "@/lib/study/boards";
 import { hiddenNodes, LEVELS, mapFromSheet, relationsOf, type Level } from "@/lib/study/concept-map";
@@ -201,7 +200,6 @@ function Practice({ map, courseId, onSaved, onExit }: { map: ConceptMap; courseI
   const [hidden, setHidden] = useState<string[] | null>(null);
   const [done, setDone] = useState<RecallResult[] | null>(null);
   const [unsaved, setUnsaved] = useState<number | null>(null);
-  useFocusChrome(hidden !== null && done === null);
   const g = map.graph;
   const text = (id: string) => g.nodes.find((n) => n.id === id)?.text ?? "";
 
@@ -242,6 +240,7 @@ function Practice({ map, courseId, onSaved, onExit }: { map: ConceptMap; courseI
     return (
       <SessionEnd
         title={`Recordaste ${done.filter((r) => r.score === 1).length} de ${done.length} conceptos`}
+        values={done.map((r) => r.score)}
         courseId={courseId}
         failed={failed || unsaved !== null}
         onRetry={() => {
@@ -259,6 +258,7 @@ function Practice({ map, courseId, onSaved, onExit }: { map: ConceptMap; courseI
   const all = new Set(hidden);
   return (
     <RecallRun
+      courseId={courseId}
       steps={hidden.map((id) => ({ id, answer: text(id) }))}
       known={vocabulary(g.nodes.map((n) => n.text))}
       what="Concepto"
