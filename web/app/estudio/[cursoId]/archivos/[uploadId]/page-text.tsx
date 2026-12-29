@@ -66,7 +66,7 @@ export function PageText({
       if (text[i] !== "\n") continue;
       if (breaks.has(i)) {
         flush(i);
-        out.push(<span key={i} className="whitespace-pre">{"\n"}</span>);
+        out.push(<span key={i} className="whitespace-pre">{"\n"}</span>, <span key={`${i}-aire`} className="block h-[0.45em]" />);
         from = i + 1;
       } else if (reflow && text[i - 1] === "-" && i - 1 >= s.start && /\p{L}/u.test(text[i - 2] ?? "") && /\p{Ll}/u.test(text[i + 1] ?? "")) {
         flush(i - 1);

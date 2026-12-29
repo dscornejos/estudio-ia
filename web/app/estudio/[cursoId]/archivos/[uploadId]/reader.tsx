@@ -175,7 +175,9 @@ export function Reader({
     setActiveId(null);
     if (!draft) return setDraft(snap(text!, s));
     if (covers(s, draft)) return setDraft(null);
-    setDraft(snap(text!, covers(draft, { start: s.start, end: Math.min(s.end, draft.end) }) ? s : { start: Math.min(draft.start, s.start), end: Math.max(draft.end, s.end) }));
+    // Dentro de lo elegido, se queda solo con la tocada; fuera, alarga hasta ella.
+    const inside = s.start < draft.end && s.end > draft.start;
+    setDraft(snap(text!, inside ? s : { start: Math.min(draft.start, s.start), end: Math.max(draft.end, s.end) }));
   }
 
   function clearDraft() {
@@ -202,6 +204,15 @@ export function Reader({
     }
   }
 
+  // El panel tapa la parte baja de la pantalla: el subrayado abierto se sube para que quede a la vista.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = activeId && textRef.current?.querySelector(`[data-sub="${CSS.escape(activeId)}"]`);
+    if (!el || !panelRef.current) return;
+    const hidden = el.getBoundingClientRect().bottom + 16 - panelRef.current.getBoundingClientRect().top;
+    if (hidden > 0) window.scrollBy({ top: Math.min(hidden, el.getBoundingClientRect().top - 16) });
+  }, [activeId]);
+
   function close() {
     const id = activeId;
     setActiveId(null);
@@ -220,13 +231,7 @@ export function Reader({
       <div ref={topRef} className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-3">
         {pager}
         <p role="status">Página {page} de {total}</p>
-        <form onSubmit={onGoto} noValidate className="flex items-center gap-2 sm:ml-auto">
-          <label htmlFor="goto">Ir a la página</label>
-          <input id="goto" inputMode="numeric" value={goto} onChange={(e) => setGoto(e.target.value)} aria-invalid={gotoError ? true : undefined} aria-describedby="goto-error" className={`${field} w-18!`} />
-          <button type="submit" className={btnSecondary}>Ir</button>
-        </form>
       </div>
-      <p id="goto-error" role="alert" className="text-sm text-red-800 empty:hidden dark:text-red-300">{gotoError}</p>
       {resumed && page === firstPage && <p className={`text-[0.95rem] ${muted}`}>Sigues donde te quedaste. <button type="button" className={linkBtn} onClick={() => go(1)}>Ir al principio</button></p>}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -310,10 +315,18 @@ export function Reader({
         </section>
       )}
 
-      {pager}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        {pager}
+        <form onSubmit={onGoto} noValidate className="flex items-center gap-2 sm:ml-auto">
+          <label htmlFor="goto">Ir a la página</label>
+          <input id="goto" inputMode="numeric" value={goto} onChange={(e) => setGoto(e.target.value)} aria-invalid={gotoError ? true : undefined} aria-describedby="goto-error" className={`${field} w-18!`} />
+          <button type="submit" className={btnSecondary}>Ir</button>
+        </form>
+      </div>
+      <p id="goto-error" role="alert" className="text-sm text-red-800 empty:hidden dark:text-red-300">{gotoError}</p>
 
       {(draft || active) && (
-        <div className="sticky bottom-(--barra) z-20 -mx-4 max-h-[60svh] overflow-y-auto border-t border-zinc-300 bg-background px-4 py-3 shadow-[0_-10px_24px_-14px_rgb(10_31_45/0.35)] sm:mx-0 sm:rounded-t-xl sm:border sm:px-5 dark:border-zinc-600">
+        <div ref={panelRef} className="sticky bottom-(--barra) z-20 -mx-4 max-h-[60svh] overflow-y-auto border-t border-zinc-300 bg-background px-4 py-3 shadow-[0_-10px_24px_-14px_rgb(10_31_45/0.35)] sm:mx-0 sm:rounded-t-xl sm:border sm:px-5 dark:border-zinc-600">
           {draft ? (
             <div
               role="group"
