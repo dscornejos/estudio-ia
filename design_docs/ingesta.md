@@ -54,7 +54,7 @@ La ingesta marca `needsOcr` en una página con menos de 20 caracteres, con poco 
 2. **IA, solo si la persona la pide.** El botón «Leer con IA» (`POST /api/uploads/{id}/ocr`) manda esas páginas al modelo con visión, 8 por llamada. Lo que no se entiende se marca `[ilegible]`: de ese texto salen tarjetas. Sin cuota, el trabajo se pausa y sigue cuando se renueva.
 3. **Por tramos.** `save_ocr` guarda cada 8 páginas y el trabajo vuelve a la cola a los 45 s, así un libro escaneado no retiene a los demás.
 
-Un archivo está `listo` antes de leerse: para estudiar cuenta cuando `text_chars > 0` (`course_counts`, `materialStatuses`).
+Un archivo está `listo` antes de leerse: para estudiar cuenta cuando `text_chars > 0` (`course_counts`, `materialStatuses`). Un sello de menos de 20 caracteres no basta mientras queden todas las páginas por leer (`hasText`).
 
 En el navegador, las fotos se pasan a JPEG y se juntan en un PDF, una página por foto. HEIC usa libheif sin WebAssembly (la CSP lo prohíbe) cuando el navegador no lo abre.
 

@@ -110,6 +110,8 @@ function readItem(raw: string, mode: NumberMode): Item | null {
   const name = named ? parts[0].replace(/\s/g, "") : null;
   if (parts.length === 2 && !named) {
     const [left, right] = parts.map((p) => tryParse(p, mode));
+    // "70 × 72 = 5040 mL/min": una cuenta con su resultado, no una ecuación con las letras de la unidad.
+    if (left && variables(left).size === 0 && readAmount(parts[1], mode)) return asItem([readValue(parts[1], null, mode, approx)]);
     return left && right && variables(left).size + variables(right).size > 0 ? { kind: "equation", name: null, left, right } : left && right ? asItem([readValue(parts[1], null, mode, approx)]) : null;
   }
   // 5/2 = 2,5: cualquiera de las formas intermedias vale.
@@ -327,6 +329,16 @@ function compareReadings(e: Reading, g: Reading): Verdict {
 
 const worst = (vs: Verdict[]) => vs.reduce((a, b) => (ORDER[b.status] > ORDER[a.status] ? b : a));
 
+/** "pH 7.4" o "PAM: 93" cuando la respuesta es "pH = 7.4": el nombre sin signo = no son letras de más. */
+function withoutName(expected: string, given: string): string {
+  const [only, ...more] = read(expected)[0]?.items ?? [];
+  const name = only?.kind === "value" && only.value.amount && more.length === 0 ? only.value.name : null;
+  const s = given.trim();
+  if (!name || s.slice(0, name.length).toLowerCase() !== name.toLowerCase()) return given;
+  const rest = /^(?:\s*:\s*|\s+)(-?\d.*)$/.exec(s.slice(name.length));
+  return rest ? rest[1] : given;
+}
+
 /** ¿Se puede corregir sola? Un texto, una desigualdad o una matriz no. */
 export function checkable(expected: string | null | undefined): boolean {
   if (!expected) return false;
@@ -338,7 +350,8 @@ export function checkable(expected: string | null | undefined): boolean {
   return read(expected).some((r) => r.items.every((i) => i.kind === "equation" || (i.value.amount ? Number.isFinite(evaluate(i.value.amount)) : i.value.whole !== null)));
 }
 
-export function checkAnswer(expected: string, given: string): Verdict {
+export function checkAnswer(expected: string, givenRaw: string): Verdict {
+  const given = withoutName(expected, givenRaw);
   const e = read(expected);
   const g = read(given, true);
   if (e.length === 0 || g.length === 0) return { status: "ilegible" };

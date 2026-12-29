@@ -393,3 +393,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Corregido de paso: el recorrido del mazo enorme fallaba a veces por no esperar a que se guardara la última respuesta.
 - No verificado: Gemini real con letra a mano, teléfono físico, Safari, la app publicada.
 - La migración debe aplicarse antes de usar este código: sin ella no se termina de procesar material nuevo ni se ve bien el estado de los cursos.
+
+## 2026-12-29 · Cuarta prueba completa: una base antigua recibe todo de golpe
+
+- Alcance: encaje de los PR 43, 44 y 45, y una base con datos creada con el código del 14 de diciembre, usada con el del PR 29 y actualizada de una vez con las 10 migraciones siguientes.
+- Resultado: se aplican todas y se conservan las filas; las pantallas, los repasos, un simulacro a medias, el tutor y el cierre del examen funcionan sobre esos datos.
+- Corregido, migración `20261229200000_escaneos_con_sello.sql`: las páginas escaneadas que traían un sello («CamScanner») o un número se daban por leídas y nunca se leían. Además, un archivo con todas sus páginas por leer ya no cuenta como material listo por traer un sello.
+- Corregido, `npm run nube`: con la base local sin actualizar habría copiado el material sin su cuenta de texto (la app lo vería vacío); ahora se detiene antes. Los escaneos por leer sin IA se copian con su trabajo pendiente.
+- Corregido, corrector de resultados: «pH 7.4» se marcaba mal si la respuesta era «pH = 7.4», y «70 × 72 = 5040 mL/min» se tomaba por una ecuación.
+- Verificado: lint, tipos, tests, build, tests SQL con ida y vuelta de la migración y los 20 recorridos de `npm run e2e`.
+- No verificado: la laptop y la nube reales (`npm run nube` solo se probó hasta el punto en que se detiene), Gemini real, teléfono físico.

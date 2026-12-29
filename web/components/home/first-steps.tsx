@@ -5,7 +5,7 @@ import { card, muted } from "@/components/study-ui";
 export function FirstSteps({ done }: { done: { course: boolean; material: boolean; cards: boolean; review: boolean } }) {
   const steps = [
     { ok: done.course, title: "Crea un curso", text: "Uno por materia: Farmacología, Cálculo…" },
-    { ok: done.material, title: "Sube tu material", text: "PDF, Word o diapositivas: apuntes, libros, sílabo o exámenes pasados." },
+    { ok: done.material, title: "Sube tu material", text: "PDF, Word, diapositivas o fotos: apuntes, libros, sílabo o exámenes pasados." },
     { ok: done.cards, title: "Genera tus flashcards", text: "Cada una cita la página de donde sale." },
     { ok: done.review, title: "Haz tu primer repaso", text: "Unos minutos bastan. Mañana vuelve lo que más te costó." },
   ];

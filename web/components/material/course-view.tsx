@@ -9,6 +9,7 @@ import { api, errorMessage, formatBytes, isActive, KIND_LABELS, readingStatus, S
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { SectionTitle } from "@/components/study/section-title";
 import { SearchPanel } from "@/components/material/search-panel";
+import { hasText } from "@/lib/study/material-status";
 import { btnPrimary, btnSecondary, card, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { UploadForm } from "@/components/material/upload-form";
 
@@ -85,7 +86,7 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   const any = (uploads?.length ?? 0) > 0;
   // Una foto o un escaneo está listo antes de leerse: sirve para estudiar cuando ya tiene texto.
-  const ready = uploads?.some((u) => u.status === "listo" && u.text_chars > 0) ?? false;
+  const ready = uploads?.some((u) => u.status === "listo" && hasText(u)) ?? false;
   // Al quedar listo el primer archivo, el menú del curso deja de pedir material.
   const hadReady = useRef<boolean | null>(null);
   useEffect(() => {

@@ -19,6 +19,7 @@ describe("checkAnswer: lo equivalente vale", () => {
     ["$0$", "0"], ["$\\left(\\frac{2}{3}\\right)^{2}$", "4/9"], ["La respuesta es $5$.", "5"], ["$-8$", "(-2)^3"], ["$\\cos^{-1}(x)$", "arccos(x)"], ["$\\theta = 0.5$ rad", "0.5 rad"], ["10 A", "10a"],
     ["$x=2$ y $x=5$", "2,5"], ["$x\\in\\{1,2\\}$", "1,2"], ["$x=1$, $y=2$, $z=3$", "1,2,3"], ["120 mmHg", "120 mmhg"], ["98 kcal", "98 Kcal"], ["37 °C", "37 C"], ["75 lpm", "75"], ["S/ 25 000", "25000"], ["S/ 25,000.50", "25000.50"],
     ["$\\bar{x} = 12.4$", "12.4"], ["$P(A\\cap B) = 0.12$", "0.12"], ["$\\vec{F}=(3,4)$", "(3,4)"], ["$|\\vec{v}| = 5$", "5"], ["$\\binom{5}{2} = 10$", "10"], ["$x = \\frac{-1\\pm\\sqrt{5}}{2}$", "0.618, -1.618"], ["$\\sec^2 x$", "1/cos^2(x)"], ["0.5 M", "0.5 mol/L"],
+    ["70 × 72 = 5040 mL/min", "5040 mL/min"], ["70 × 72 = 5040 mL/min", "5.04 L/min"], ["pH = 7.4", "pH 7.4"], ["PAM = 93 mmHg", "pam: 93 mmHg"], ["$x = -4$", "x -4"],
   ])("%s ≡ %s", (a, b) => expect(checkAnswer(a, b).status).toBe("bien"));
 
   it("acepta otro redondeo y avisa si está cerca", () => {
@@ -33,7 +34,7 @@ describe("checkAnswer: lo distinto no vale, y dice por qué si lo sabe", () => {
   it.each([
     ["5", "-5", "mal:signo"], ["$\\frac{2}{3}$", "3/2", "mal:inverso"], ["1.5 m", "150 m", "mal:decimal"], ["1000", "1001", "mal"], ["10 N", "10", "casi:falta_unidad"], ["10 N", "10 J", "mal:unidad"], ["10 N", "12", "mal"],
     ["$x^2+C$", "x^2", "casi:constante"], ["$2x$", "-2x", "mal:signo"], ["$x^2$", "2x", "mal"], ["$x^2$", "x^2 + t", "mal:letras"], ["$x=2$ y $x=-3$", "2", "casi:faltan"], ["$x=2$ y $x=-3$", "2, 3", "mal"], ["$x=2$", "2, 3", "mal:sobran"],
-    ["$(2,3)$", "(3,2)", "mal"], ["$2x+3y=6$", "6", "casi:igualdad"], ["$2x+3y=6$", "2x+3y=5", "mal"], ["$\\sqrt{x^2}$", "x", "mal"], ["$x+y$", "x-y", "mal"], ["$\\sin x$", "cos x", "mal"], ["2", "hola mundo", "ilegible"], ["2", "2+", "ilegible"], ["2", "\\toString(2)", "ilegible"], ["2", "no se", "ilegible"], ["$1.2$", "3,4", "mal"], ["2", "", "ilegible"], ["$x$", "x x (", "ilegible"],
+    ["$(2,3)$", "(3,2)", "mal"], ["$2x+3y=6$", "6", "casi:igualdad"], ["$2x+3y=6$", "2x+3y=5", "mal"], ["$\\sqrt{x^2}$", "x", "mal"], ["$x+y$", "x-y", "mal"], ["$\\sin x$", "cos x", "mal"], ["2", "hola mundo", "ilegible"], ["2", "2+", "ilegible"], ["2", "\\toString(2)", "ilegible"], ["2", "no se", "ilegible"], ["$1.2$", "3,4", "mal"], ["2", "", "ilegible"], ["$x$", "x x (", "ilegible"], ["pH = 7.4", "pH 7.1", "mal"], ["70 × 72 = 5040 mL/min", "5040", "casi:falta_unidad"],
   ])("%s ≠ %s → %s", (a, b, r) => expect(v(a, b)).toBe(r));
 });
 
