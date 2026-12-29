@@ -101,7 +101,8 @@ export function AudioReview({ courseId, topicId, items }: TechniqueProps) {
     run.current++;
     if (supported()) window.speechSynthesis.cancel();
   }, []);
-  useEffect(() => stop, [stop]);
+  // Al volver atrás la pantalla puede conservar su estado: que no diga «Pausa» sin sonar.
+  useEffect(() => () => { stop(); setPlaying(false); }, [stop]);
 
   /** Lee un trozo. true si sonó; false si el navegador no pudo o se detuvo. */
   const say = useCallback((text: string, lang: Lang) => new Promise<boolean>((resolve) => {

@@ -323,6 +323,8 @@ export async function runGenerationJob(
         await port.fail(job.id, code, null);
         return { status: "error", errorCode: code, retry: false };
       }
+      // La nueva sustituye a la vigente: si se canceló, no se toca.
+      if (!(await port.isActive(job.id).catch(() => true))) return { status: "error", errorCode: "cancelado", retry: false };
       await progress(PROGRESS.saving);
       const sheetId = await port.saveSheet(job, { body: sheet.body, sources: sheet.sources }, model);
       const result = { created: 1, discarded: sheet.discarded, warnings: [], pages_without_text: pages.length - withText.length };

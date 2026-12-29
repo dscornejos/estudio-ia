@@ -28,13 +28,18 @@ export function GapFill({ courseId, topicId, items }: TechniqueProps) {
   const all = useMemo(() => items.flatMap((item) => { const gap = makeGap(item); return gap ? [{ item, gap }] : []; }), [items]);
   const known = useMemo(() => vocabulary(items.flatMap((i) => [i.front, i.back ?? "", i.source && !("deleted" in i.source) ? (i.source.quote ?? "") : ""])), [items]);
   const [queue, setQueue] = useState<Step[] | null>(null);
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState(0);
   const [results, setResults] = useState<ItemResult[]>([]);
   const { begin, finish, failed, retry } = useTechniqueSession("completar", courseId, topicId);
 
   function start() {
     begin();
-    setQueue(pick(all));
+    // «Hacer otras» trae frases nuevas mientras queden.
+    const fresh = all.filter((s) => !seen.has(quoteOf(s)));
+    const next = pick(fresh.length ? fresh : all);
+    setSeen(new Set([...(fresh.length ? seen : []), ...next.map(quoteOf)]));
+    setQueue(next);
     setAt(0);
     setResults([]);
   }

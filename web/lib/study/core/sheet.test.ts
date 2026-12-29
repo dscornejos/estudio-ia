@@ -3,7 +3,7 @@ import { FakeLlm } from "@/lib/llm/fake";
 import { FARMACO, FARMACO_EXAM } from "./__fixtures__/material";
 import { METHODOLOGIES } from "./methodology";
 import type { StudyPlan } from "./pipeline";
-import { generateSheet, sheetPages, verifySheet } from "./sheet";
+import { dateInText, generateSheet, sheetPages, verifySheet } from "./sheet";
 import type { SourcePage } from "./types";
 import { SourceIndex } from "./verify";
 
@@ -73,6 +73,14 @@ describe("verifySheet", () => {
     const r = verifySheet(sheet({ timeline: [ev("a", { ...BETA, quote: "al bloquear los receptores beta1 adrenérgicos" }), ev("b", FALSE)] }), index())!;
     expect(r.body.timeline).toEqual([]);
     expect(r.sources).toHaveLength(3);
+  });
+
+  it("descarta el suceso cuya fecha no está en la página citada", () => {
+    const ev = (when: string, cite: object) => ({ when, what: `Suceso ${when}`, ...cite });
+    const r = verifySheet(sheet({ timeline: [ev("1", BETA), ev("Etapa 2", ASMA), ev("Año 1492", TOS), ev("3", TOS)] }), index())!;
+    expect(r.body.timeline.map((e) => e.when)).toEqual(["1", "Etapa 2", "3"]);
+    expect(dateInText("28 de julio de 1821", "lima el 28 de julio de 1821 y")).toBe(true);
+    expect(dateInText("48 horas", "a las 72 horas")).toBe(false);
   });
 
   it("una salida que no es una ficha se puede reintentar", () => {

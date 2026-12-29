@@ -4,7 +4,7 @@
  */
 import { significantWords } from "./core/dedupe";
 import { apportion } from "./core/select";
-import { isCard, shuffle, splitCase, type TechniqueItem, type TechniqueTopic } from "./technique-material";
+import { isCard, plain, shuffle, splitCase, type TechniqueItem, type TechniqueTopic } from "./technique-material";
 
 type Random = () => number;
 /** Fuerza que se supone a un tema sin datos: ni flojo ni dominado. */
@@ -24,6 +24,8 @@ export function orderCases(items: TechniqueItem[], random: Random = Math.random)
   return urgentFirst(items.filter((i) => splitCase(i)), random);
 }
 
+const GENERIC = new Set("agudo aguda cronico cronica severo severa grave leve primario primaria secundario secundaria insuficiencia sindrome enfermedad infeccion trastorno lesion tumor cancer crisi dolor falla fallo shock derecho derecha izquierdo izquierda renal cardiaco cardiaca hepatico hepatica pulmonar respiratorio respiratoria cerebral".split(" "));
+
 /**
  * true solo si la hipótesis y la respuesta coinciden con claridad: todas las palabras de la más corta
  * están en la otra. Ante la duda, false: decir "acertaste" sin serlo confunde más que callar.
@@ -32,6 +34,8 @@ export function matchesAnswer(hypothesis: string, answer: string): boolean {
   const a = [...significantWords(hypothesis)];
   const b = [...significantWords(answer)];
   const [short, long] = a.length <= b.length ? [a, new Set(b)] : [b, new Set(a)];
+  // Una sola palabra genérica ("aguda", "insuficiencia") no nombra nada.
+  if (short.length === 1 && GENERIC.has(plain(short[0]))) return false;
   // Una negación cambia el sentido aunque las palabras coincidan.
   const negated = (s: string) => /\b(no|sin|descartar|descarta)\b/i.test(s);
   return short.some((w) => w.length >= 4) && short.every((w) => long.has(w)) && negated(hypothesis) === negated(answer);

@@ -139,6 +139,13 @@ export function sheetPages(pages: SourcePage[], input: SheetInput): SourcePage[]
   return pool.filter((p) => chosen.has(p));
 }
 
+/** Las cifras de una fecha o un plazo deben estar en la página citada; el número de una etapa ("Paso 2") es solo el orden. */
+export function dateInText(when: string, page: string): boolean {
+  if (/^\D*\d{1,2}[.ªº°]?$/.test(when.trim()) || /^\d{1,2}\s?[.ªº°]/.test(when.trim())) return true;
+  const numbers = new Set(page.match(/\d+/g));
+  return (when.match(/\d+/g) ?? []).every((n) => numbers.has(n));
+}
+
 /** Comprueba cada línea contra el material y arma la ficha. null si no quedan apuntes suficientes. */
 export function verifySheet(data: unknown, index: SourceIndex): TopicSheet | null {
   const parsed = sheetSchema.safeParse(data);
@@ -148,7 +155,7 @@ export function verifySheet(data: unknown, index: SourceIndex): TopicSheet | nul
   let discarded = 0;
 
   /** Posición de la cita en sources, o null si la frase no está en el material o el texto copia demasiado. */
-  const locate = (c: { doc: string; page: number; quote: string }, content: string): number | null => {
+  const locate = (c: { doc: string; page: number; quote: string }, content: string, when = ""): number | null => {
     const quote = c.quote.trim();
     const q = normalize(quote);
     const words = q.split(" ").length;
@@ -156,7 +163,7 @@ export function verifySheet(data: unknown, index: SourceIndex): TopicSheet | nul
       words >= MIN_QUOTE_WORDS && words <= MAX_COPIED_WORDS && quote.length <= MAX_QUOTE_CHARS && !index.copiesTooMuch(content)
         ? index.locate(index.aliases.toSource.get(c.doc), c.page, q)
         : undefined;
-    if (!found) {
+    if (!found || !dateInText(when, found.norm)) {
       discarded++;
       return null;
     }
@@ -222,7 +229,7 @@ export function verifySheet(data: unknown, index: SourceIndex): TopicSheet | nul
       discarded++;
       continue;
     }
-    const at = locate(e.data, e.data.what);
+    const at = locate(e.data, e.data.what, e.data.when);
     if (at !== null) timeline.push({ when: repairLatex(e.data.when), what: repairLatex(e.data.what), cite: at });
   }
   if (timeline.length < MIN_EVENTS) {

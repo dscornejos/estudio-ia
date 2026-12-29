@@ -57,7 +57,7 @@ async function Screen({ params, searchParams }: Pick<Props, "params" | "searchPa
           <summary className="font-medium">Por qué funciona</summary>
           <p className="mt-1">{t.why}</p>
         </details>
-        <TopicPicker topics={m.topics} value={topic} />
+        <TopicPicker key={topic} topics={m.topics} value={topic} />
       </div>
       <View key={topic ?? "todos"} courseId={cursoId} topicId={topic} topics={m.topics} items={m.items} />
     </>

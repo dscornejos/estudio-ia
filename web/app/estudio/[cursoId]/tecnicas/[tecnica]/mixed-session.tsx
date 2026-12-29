@@ -14,12 +14,15 @@ type Step = { item: TechniqueItem; choices: string[] };
 export function MixedSession({ courseId, topicId, topics, items }: TechniqueProps) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [index, setIndex] = useState(0);
+  /** Lo que ya salió en esta visita queda para el final de la siguiente mezcla. */
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<ItemResult[]>([]);
   const { begin, finish, failed, retry } = useTechniqueSession("sesion-mixta", courseId, null);
   const answers = useAnswers();
 
   function start() {
-    const plan = planMixed(items, topics);
+    const plan = planMixed(items.map((i) => (seen.has(i.id) ? { ...i, error_due: false, answered: true } : i)), topics);
+    setSeen(new Set([...seen, ...plan.map((i) => i.id)]));
     setSteps(plan.map((item) => ({ item, choices: topicChoices(item, plan) })));
     setIndex(0);
     setResults([]);

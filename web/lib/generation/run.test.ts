@@ -416,6 +416,13 @@ describe("ficha de tema", () => {
     expect(port.sheets).toHaveLength(0);
   });
 
+  it("si se canceló mientras corría, no sustituye la vigente", async () => {
+    const port = new MemoryPort();
+    port.active = false;
+    await runGenerationJob(port, llm({ generate: () => good }), sheetJob(), "m");
+    expect(port.sheets).toHaveLength(0);
+  });
+
   it("se pausa por cuota y por tramo como las demás", async () => {
     const port = new MemoryPort();
     const boom = (e: Error) => () => {

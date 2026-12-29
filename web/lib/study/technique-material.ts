@@ -70,6 +70,11 @@ const STOP = new Set("a al ante bajo con contra cual cuando de del desde donde e
 
 export const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Una cifra va entera, con su signo y sus decimales ("-70", "7,35", "1.000", "10-20"): media cifra sería otra respuesta. */
+const WORD = /[-−]?\p{N}+(?:[.,]\p{N}+)*[\p{L}\p{N}\-/%]*|\p{L}[\p{L}\p{N}\-/]*/gu;
+/** Forma comparable: sin tildes, y 7,35 igual que 7.35. */
+export const gapKey = (s: string) => plain(s).replace(/−/g, "-").replace(/(\d),(?=\d)/g, "$1.");
+
 const MAX_GAP_WORDS = 3;
 const MIN_AROUND = 4;
 
@@ -81,8 +86,8 @@ export function makeGap(it: ApiItem): Gap | null {
   if (!isCard(it) || !it.back || !it.source || "deleted" in it.source || !it.source.quote) return null;
   const quote = it.source.quote;
   if (/[$\\]/.test(quote)) return null;
-  const words = [...quote.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\-/]*/gu)].map((m) => ({ text: m[0], key: plain(m[0]), at: m.index }));
-  const answer = new Set([...it.back.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\-/]*/gu)].map((m) => plain(m[0])));
+  const words = [...quote.matchAll(WORD)].map((m) => ({ text: m[0], key: gapKey(m[0]), at: m.index }));
+  const answer = new Set([...it.back.matchAll(WORD)].map((m) => gapKey(m[0])));
   const useful = (w: { key: string }) => !STOP.has(w.key) && (w.key.length > 2 || /\d/.test(w.key));
   const name = (i: number) => /^\p{Lu}/u.test(words[i]?.text ?? "") && !(i === 0 && STOP.has(words[i].key));
   /** Entre la palabra i y la siguiente hay un nombre propio que no se debe partir ("San | Martín"). */

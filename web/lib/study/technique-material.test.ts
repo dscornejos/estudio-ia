@@ -39,6 +39,12 @@ describe("makeGap", () => {
     expect(g.answer).toBe("enzima convertidora");
     expect(g.before + g.answer + g.after).toBe(q);
   });
+  it("no parte una cifra", () => {
+    expect(makeGap(quoted("El pH arterial normal es de 7,35 a 7,45 en adultos sanos.", "7.35 a 7.45"))!.answer).toBe("7,35 a 7,45");
+    expect(makeGap(quoted("Se administra 0.5 mg de atropina por vía intravenosa.", "0.5 mg"))!.answer).toBe("0.5");
+    expect(makeGap(quoted("El bolo inicial es de 1.000 UI por hora en adultos.", "1.000"))!.answer).toBe("1.000");
+    expect(makeGap(quoted("El potencial de reposo es de -70 mV en la neurona.", "-70 mV"))!.answer).toBe("-70");
+  });
   it("no parte un nombre propio", () => {
     expect(makeGap(quoted("La entrevista de Guayaquil reunió a San Martín y Bolívar en julio de 1822.", "San Martín y Bolívar"))!.answer).toBe("San Martín");
   });

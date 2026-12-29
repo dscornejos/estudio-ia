@@ -22,6 +22,11 @@ describe("checkGap", () => {
     expect(checkGap("hipercalemia", "hipercalcemia", known).ok).toBe(false);
     expect(checkGap("receptor", "receptors", known).ok).toBe(true);
   });
+  it("en cifras vale coma o punto decimal, pero no perder el signo", () => {
+    expect(checkGap("0,5 mg", "0.5 mg")).toEqual({ ok: true, spelling: false });
+    expect(checkGap("-70 mV", "−70 mV").ok).toBe(true);
+    expect(checkGap("70 mV", "-70 mV").ok).toBe(false);
+  });
   it("vacío o con palabras de más no vale", () => {
     expect(checkGap(" ", "sodio").ok).toBe(false);
     expect(checkGap("el sodio", "sodio").ok).toBe(false);

@@ -52,7 +52,8 @@ function SheetScreen({ courseId, topic }: { courseId: string; topic: TechniqueTo
   const url = `/api/courses/${courseId}/sheets`;
   const [sheet, setSheet] = useState<Sheet | null | undefined>(undefined);
   const [loadError, setLoadError] = useState("");
-  const [testing, setTesting] = useState(0);
+  /** Copia de la ficha con la que empezó la prueba: si se rehace a mitad, la prueba no cambia. */
+  const [testing, setTesting] = useState<{ n: number; sheet: Sheet } | null>(null);
   const [redo, setRedo] = useState(false);
   const session = useTechniqueSession("ficha", courseId, topic.id);
 
@@ -87,8 +88,9 @@ function SheetScreen({ courseId, topic }: { courseId: string; topic: TechniqueTo
 
   const create = () => void start(url, { topic_id: topic.id });
   function test() {
+    if (!sheet) return;
     session.begin();
-    setTesting((n) => n + 1);
+    setTesting({ n: (testing?.n ?? 0) + 1, sheet });
   }
 
   if (sheet === undefined) {
@@ -105,7 +107,9 @@ function SheetScreen({ courseId, topic }: { courseId: string; topic: TechniqueTo
 
   if (!sheet) {
     // Recién creada y aún descargándose: que no reaparezca el botón, que gastaría otra consulta.
-    if (job?.status === "hecho" && !loadError) return <ListSkeleton label="Cargando la ficha…" />;
+    if (job?.status === "hecho") {
+      return loadError ? <p role="alert" className="text-red-800 dark:text-red-300">{loadError} <button type="button" className={linkBtn} onClick={() => void load()}>Reintentar</button></p> : <ListSkeleton label="Cargando la ficha…" />;
+    }
     return (
       <div className="flex flex-col gap-4">
         {progress || (
@@ -117,8 +121,8 @@ function SheetScreen({ courseId, topic }: { courseId: string; topic: TechniqueTo
       </div>
     );
   }
-  if (testing > 0) {
-    return <SheetTest key={testing} body={sheet.body} sources={sheet.sources} courseId={courseId} session={session} onRestart={test} onExit={() => setTesting(0)} />;
+  if (testing) {
+    return <SheetTest key={testing.n} body={testing.sheet.body} sources={testing.sheet.sources} courseId={courseId} session={session} onRestart={test} onExit={() => setTesting(null)} />;
   }
   return (
     <div className="flex flex-col gap-6">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { RichText } from "@/components/practice/rich-text";
 import { SessionEnd, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
@@ -23,6 +23,7 @@ export function ExpressReview({ courseId, topicId, items }: TechniqueProps) {
   const [plan, setPlan] = useState<TechniqueItem[]>([]);
   /** Lo que no sabía, para una segunda vuelta al final. */
   const [again, setAgain] = useState<TechniqueItem[]>([]);
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<ItemResult[]>([]);
   const [end, setEnd] = useState<number | null>(null);
@@ -39,9 +40,14 @@ export function ExpressReview({ courseId, topicId, items }: TechniqueProps) {
   }, [end, over]);
 
   function start() {
-    const fits = planExpress(items, minutes);
+    // «Otra ronda» trae lo que aún no salió; cuando se acaba, se vuelve a empezar.
+    const unseen = items.filter((i) => !seen.has(i.id));
+    const rest = planExpress(unseen, 20).length ? unseen : items;
+    const fits = planExpress(rest, minutes);
     // Si solo hay problemas largos, no caben en 5 minutos: se empieza uno igual.
-    setPlan(fits.length ? fits : planExpress(items, 20));
+    const chosen = fits.length ? fits : planExpress(rest, 20);
+    setPlan(chosen);
+    setSeen(new Set([...(rest === items ? [] : seen), ...chosen.map((i) => i.id)]));
     setAgain([]);
     setIndex(0);
     setResults([]);
@@ -150,18 +156,14 @@ export function ExpressReview({ courseId, topicId, items }: TechniqueProps) {
 
 function QuickCard({ item, onGrade }: { item: TechniqueItem; onGrade: (score: number) => void }) {
   const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (!shown) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      const g = GRADES.find((x) => x.key === e.key);
-      if (g) onGrade(g.score);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [shown, onGrade]);
+  /** Atajos solo con el foco dentro de la tarjeta, para no calificar por una tecla suelta. */
+  function onKey(e: KeyboardEvent) {
+    if (!shown || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const g = GRADES.find((x) => x.key === e.key);
+    if (g) onGrade(g.score);
+  }
   return (
-    <div className={`${card} flex min-h-64 flex-col gap-5 p-5 sm:p-7`}>
+    <div onKeyDown={onKey} className={`${card} flex min-h-64 flex-col gap-5 p-5 sm:p-7`}>
       <h3 className="font-serif text-xl leading-relaxed font-semibold"><RichText text={item.front} /></h3>
       {shown ? (
         <>

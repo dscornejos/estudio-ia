@@ -1,5 +1,5 @@
 /** Corrige una palabra escrita en un hueco. Perdona tildes y una errata, nunca cifras ni unidades. */
-import { plain } from "./technique-material";
+import { gapKey, plain } from "./technique-material";
 
 export type GapVerdict = {
   ok: boolean;
@@ -9,7 +9,9 @@ export type GapVerdict = {
 
 const MIN_TYPO_LETTERS = 6;
 const tidy = (s: string) => s.trim().replace(/^[\s"'«»“”.,;:¿?¡!()]+|[\s"'«»“”.,;:¿?¡!()]+$/g, "").replace(/\s+/g, " ");
-const tokens = (s: string) => plain(s).split(/[\s-]+/).filter(Boolean);
+/** El guion entre palabras vale como espacio; el de un número negativo se conserva. */
+const tokens = (s: string) => gapKey(s).replace(/([\p{L}\p{N}])-(?=[\p{L}\p{N}])/gu, "$1 ").split(/\s+/).filter(Boolean);
+const written = (s: string) => s.toLowerCase().replace(/−/g, "-").replace(/(\d),(?=\d)/g, "$1.");
 
 /** Una letra de más, de menos, cambiada o dos vecinas intercambiadas. */
 export function oneTypo(a: string, b: string): boolean {
@@ -39,7 +41,7 @@ export function checkGap(given: string, answer: string, known: ReadonlySet<strin
     if (known.has(gt[i]) && !samePlural(gt[i], at[i])) return wrong;
     if (++typos > 1) return wrong;
   }
-  return { ok: true, spelling: typos > 0 || g.toLowerCase() !== a.toLowerCase() };
+  return { ok: true, spelling: typos > 0 || written(g) !== written(a) };
 }
 
 export function vocabulary(texts: string[]): Set<string> {

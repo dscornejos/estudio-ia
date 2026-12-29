@@ -33,7 +33,7 @@ export function SheetTable({ table, shown, onToggle }: { table: Table; shown?: S
                 return (
                   <td key={j} className="p-1 align-top font-serif">
                     {!cell ? (
-                      <span className={`block p-2 font-sans text-sm ${muted}`}>Tu material no lo dice</span>
+                      <span className={`block p-2 font-sans text-sm ${muted}`}>Sin dato comprobado en tu material</span>
                     ) : !shown ? (
                       <span className="block p-1"><RichText text={cell.text} /></span>
                     ) : (

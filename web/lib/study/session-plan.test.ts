@@ -33,6 +33,7 @@ describe("casos", () => {
     expect(matchesAnswer("neumonía", "Neumonía adquirida en la comunidad")).toBe(true);
     expect(matchesAnswer("Infarto agudo de miocardio", "infarto de miocardio")).toBe(true);
     expect(matchesAnswer("infarto cerebral", "Infarto de miocardio")).toBe(false);
+    expect(matchesAnswer("aguda", "Pancreatitis aguda")).toBe(false);
     expect(matchesAnswer("TEP", "Tromboembolismo pulmonar")).toBe(false);
     expect(matchesAnswer("no neumonía", "Neumonía")).toBe(false);
     expect(matchesAnswer("", "Neumonía")).toBe(false);
