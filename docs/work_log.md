@@ -250,3 +250,11 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Corregido: el filtro tomaba `$1$` y `$-1$` como opciones repetidas y descartaba preguntas válidas; el tiempo del simulacro baja si salen menos preguntas.
 - Verificado: lint, tipos, pruebas, build, tests SQL, reversión y reaplicación; recorrido en navegador (390 px) contra Postgres y PostgREST reales con autenticación simulada: generar, fallar, cuaderno, simulacro de errores, recargar, retomar, enviar y resultados.
 - No verificado: calidad de las preguntas y lectura del examen con el modelo real (se usó uno simulado; no hay clave en el entorno), ni en un teléfono físico.
+
+## 2026-12-28 — Interfaz, segunda ronda: celular y pantallas nuevas
+
+- Celular: cabecera del curso en una línea, Tutor en la barra y botones de calificar siempre a la vista.
+- Simulacro en curso sin menús, con aviso de color al acabarse el tiempo y salida que conserva las respuestas. Corrección con mapa de preguntas y qué repasar primero.
+- Tutor: cuadro para escribir fijo abajo; las respuestas se leen desde el comienzo. Opciones de generación plegadas. Cierre del repaso con la aurora de lo recordado.
+- `darkreader-lock`: la extensión Dark Reader recoloreaba la app y causaba un aviso de hidratación; la app ya tiene tema oscuro en Mi cuenta.
+- Verificado: lint, tipos, 374 pruebas, build; recorrido en navegador (390 y 1280 px, claro y oscuro) con un Supabase simulado: repasar, concentrarse, marcar, salir, retomar y enviar un simulacro, y preguntar al tutor. No verificado: Supabase real, teléfono físico ni Dark Reader instalado.

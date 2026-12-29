@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CountSelect } from "@/components/generation/count-select";
 import { activeJob } from "@/lib/generation/client";
-import { btnPrimary } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, card, linkBtn } from "@/components/study-ui";
 import { GenerationProgress } from "@/components/generation/progress";
 import { isRetrying, jobErrorMessage } from "@/components/study/generation";
 
@@ -19,8 +19,12 @@ type Props = {
   counts: number[];
   /** Opciones que se envían junto con la cantidad (undefined = no se envía). */
   params?: Record<string, unknown>;
-  /** Controles entre el botón y el progreso; reciben la cantidad elegida. */
-  options?: (state: { count: number; busy: boolean }) => ReactNode;
+  /** Controles extra (temas, dificultad), plegados junto con la cantidad. */
+  options?: (state: { busy: boolean }) => ReactNode;
+  /** Línea siempre visible bajo el botón: qué se va a pedir y cuánto cuesta. */
+  note?: (count: number) => ReactNode;
+  /** Botón discreto: en la pantalla ya hay algo más importante que hacer. */
+  quiet?: boolean;
   /** Oculta la cantidad cuando la decide el servidor. */
   hideCount?: boolean;
   /** Se llama cuando el trabajo termina bien. */
@@ -36,13 +40,15 @@ async function problemText(res: Response): Promise<string> {
 }
 
 /** Pide generar con IA y sigue el trabajo (GET /api/jobs/{id}) hasta que termine. */
-export function GenerateButton({ endpoint, label, what = "tu material de estudio", resume, counts, params, options, hideCount = false, onDone }: Props) {
+export function GenerateButton({ endpoint, label, what = "tu material de estudio", resume, counts, params, options, note, quiet = false, hideCount = false, onDone }: Props) {
   const [count, setCount] = useState(counts[0]);
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [job, setJob] = useState<{ id: string; error_code: string | null; resume_at?: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [open, setOpen] = useState(false);
+  const panel = useId();
   const [isError, setIsError] = useState(false);
   const alive = useRef(true);
   const done = useRef(onDone);
@@ -108,12 +114,20 @@ export function GenerateButton({ endpoint, label, what = "tu material de estudio
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={btnPrimary} onClick={() => void run()} disabled={busy} aria-busy={busy}>
+        <button type="button" className={quiet ? btnSecondary : btnPrimary} onClick={() => void run()} disabled={busy} aria-busy={busy}>
           {busy ? "Generando…" : label}
         </button>
-        {!hideCount && <CountSelect value={count} options={counts} disabled={busy} onChange={setCount} />}
+        {!busy && (
+          <button type="button" className={`${linkBtn} min-h-11 px-1`} aria-expanded={open} aria-controls={panel} onClick={() => setOpen((v) => !v)}>
+            {open ? "Ocultar" : "Opciones"}
+          </button>
+        )}
       </div>
-      {options?.({ count, busy })}
+      <div id={panel} hidden={!open || busy} className={`${card} animate-fade-up flex-col items-start gap-3 p-4 not-[[hidden]]:flex`}>
+        {!hideCount && <CountSelect value={count} options={counts} disabled={busy} onChange={setCount} />}
+        {options?.({ busy })}
+      </div>
+      {!busy && note?.(count)}
       {busy && <GenerationProgress progress={progress} what={what} retrying={retrying} job={job} />}
       {msg && (
         <p role={isError ? "alert" : "status"} className={isError ? "text-red-800 dark:text-red-300" : "text-zinc-700 dark:text-zinc-300"}>

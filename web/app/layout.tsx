@@ -33,10 +33,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${ui.variable} ${lectura.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
+        {/* La app ya trae tema oscuro: Dark Reader no debe recolorearla encima (altera colores y la hidratación). */}
+        <meta name="darkreader-lock" />
         {/* Aplica el tema elegido antes del primer pintado (texto fijo, sin datos del usuario). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      {/* Extensiones como Grammarly añaden atributos al body antes de que cargue React. */}
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

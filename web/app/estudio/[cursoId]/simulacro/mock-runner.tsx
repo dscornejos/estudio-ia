@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { letter } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
 import { btnPrimary, field, linkBtn, warning } from "@/components/study-ui";
+import { useFocusChrome } from "@/components/use-focus-chrome";
 import { apiJson, postJson, type ApiCorrection, type ApiMock } from "@/lib/generation/client";
 import { clearDraft, readDraft, saveDraft } from "./draft";
 
@@ -19,10 +20,13 @@ type Props = {
   /** Milisegundos que quedaban al montar. */
   leftMs: number;
   onDone: (correction: ApiCorrection, timedOut: boolean) => void;
+  /** Salir sin entregar: el borrador queda guardado y el tiempo sigue. */
+  onExit: () => void;
 };
 
 /** Simulacro en curso: cronómetro, mapa de preguntas, marcas para revisar y borrador guardado. */
-export function MockRunner({ mock, attemptId, leftMs, onDone }: Props) {
+export function MockRunner({ mock, attemptId, leftMs, onDone, onExit }: Props) {
+  useFocusChrome(true);
   const [draft, setDraft] = useState(() => readDraft(attemptId));
   const [left, setLeft] = useState(Math.ceil(leftMs / 1000));
   const [confirming, setConfirming] = useState(false);
@@ -100,10 +104,17 @@ export function MockRunner({ mock, attemptId, leftMs, onDone }: Props) {
         else void submit(expired);
       }}
     >
-      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 bg-noche px-4 py-3 text-white sm:mx-0 sm:rounded-b-xl sm:px-5">
+      <div className="sticky top-0 z-10 -mx-4 -mt-3 flex flex-col gap-2 bg-noche px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 text-white sm:mx-0 sm:mt-0 sm:rounded-b-xl sm:px-5">
         <div className="flex items-center justify-between gap-3">
-          <p><span className="sr-only">Tiempo restante: </span><span className="text-2xl font-bold tabular-nums">{fmt(Math.max(0, left))}</span></p>
-          <p>{answered} de {mock.questions.length} respondidas</p>
+          <p>
+            <span className="sr-only">Tiempo restante: </span>
+            <span className={`rounded-lg text-2xl font-bold tabular-nums ${left <= 60 ? "bg-franja px-2.5 py-0.5" : left <= 300 ? "bg-resaltador px-2.5 py-0.5 text-zinc-950" : ""}`}>{fmt(Math.max(0, left))}</span>
+          </p>
+          <p className="ml-auto">{answered} de {mock.questions.length}<span className="sr-only sm:not-sr-only"> respondidas</span></p>
+          <button type="button" disabled={busy} onClick={onExit} className="min-h-11 rounded-lg px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">Salir</button>
+        </div>
+        <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full origin-left bg-boreal transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${Math.min(1, Math.max(0, left / (mock.time_limit_min * 60)))})` }} />
         </div>
         <nav aria-label="Ir a una pregunta" className="-mx-1 flex gap-1.5 overflow-x-auto p-1">
           {mock.questions.map(({ item }, i) => {
@@ -121,10 +132,11 @@ export function MockRunner({ mock, attemptId, leftMs, onDone }: Props) {
           })}
         </nav>
       </div>
+      <h3 className="font-serif text-2xl font-semibold">{mock.title}</h3>
       <p role="status" className="sr-only">{announce}</p>
       <fieldset disabled={expired || busy} className="contents">
         {mock.questions.map(({ item }, i) => (
-          <fieldset key={item.id} id={`pregunta-${i + 1}`} className="flex min-w-0 scroll-mt-32 flex-col gap-2.5 border-b border-zinc-300 pb-8 last:border-0 last:pb-0 dark:border-zinc-700">
+          <fieldset key={item.id} id={`pregunta-${i + 1}`} className="flex min-w-0 scroll-mt-36 flex-col gap-2.5 border-b border-zinc-300 pb-8 last:border-0 last:pb-0 dark:border-zinc-700">
             <legend className="mb-3 w-full font-serif text-xl leading-snug font-semibold"><span>{i + 1}. </span><RichText text={item.front} /></legend>
             {item.type === "mcq" && item.options.length > 0 ? (
               item.options.map((opt, oi) => (

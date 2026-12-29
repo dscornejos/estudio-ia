@@ -18,6 +18,10 @@ Idea: estudio + aurora. Un solo elemento llama la atención (la aurora de la sem
 - **Cuadernos** (`components/home/course-cover.tsx`): el color del forro depende del tipo de materia (`lib/study/covers.ts`).
 - **Flashcards:** ficha con el tema arriba y una línea magenta; las calificaciones van en una sola fila al alcance del pulgar.
 - **Navegación del curso:** menú al costado desde 1024 px; barra fija abajo en pantallas menores, con «Más» para lo que no entra. Una sección nueva se agrega en `course-tabs.tsx`.
+- **Pegado abajo:** lo que se usa todo el tiempo (calificar, escribir al tutor) va `sticky bottom-(--barra)` con fondo `bg-background`; `--barra` es el alto de la barra del celular y vale 0 en pantallas anchas.
+- **Sin distracciones:** `useFocusChrome(true)` oculta todo lo marcado con `data-chrome` (concentración y simulacro en curso). Deja siempre una salida visible.
+- **Cierre de una sesión:** `NightPanel` con una luz por tarjeta o pregunta; el resultado va también en texto.
+- **Generar con IA:** `GenerateButton` con `quiet` si la pantalla ya tiene algo que hacer; las opciones van plegadas y el costo, siempre a la vista en `note`.
 - **Movimiento:** la aurora crece una vez al abrir; lo demás solo responde a una acción. Respeta `prefers-reduced-motion`.
 - **Tono:** español neutro, tuteo, frases cortas; los errores dicen qué pasó y qué hacer. Sin etiquetas en mayúsculas ni emojis decorativos.
 - **Accesibilidad:** WCAG 2.2 AA; objetivos táctiles de 44 px en botones y campos; navegación completa por teclado en el repaso (atajos 1 a 4).

@@ -17,11 +17,13 @@ type Props = {
   kind: "exercises" | "mock";
   label: string;
   practice: ApiPractice | null;
+  /** Ya hay algo que practicar en la pantalla: el botón pasa a segundo plano. */
+  quiet?: boolean;
   onDone: () => void;
 };
 
 /** Generar ejercicios o un simulacro eligiendo tema, dificultad y si copia el examen pasado. */
-export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Props) {
+export function PracticeGenerator({ cursoId, kind, label, practice, quiet, onDone }: Props) {
   const [focus, setFocus] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [likeExam, setLikeExam] = useState(false);
@@ -32,10 +34,14 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
   const level = canCopy ? null : (practice?.level ?? null);
   const weak = (practice?.topics ?? []).some((t) => t.strength !== null && t.strength < WEAK_BELOW);
 
+  const chosen = practice?.topics.find((t) => t.id === focus)?.name;
+  const topicName = focus === "flojos" ? "tus temas flojos" : (chosen ?? (canCopy ? "los temas del examen pasado" : "todo el material"));
+
   return (
     <GenerateButton
       endpoint={`/api/courses/${cursoId}/${mock ? "mocks" : "exercises"}`}
       label={label}
+      quiet={quiet}
       what={mock ? "tu simulacro" : "tus ejercicios"}
       resume={{ courseId: cursoId, kind }}
       counts={mock ? [10, 20, 40] : [5, 10, 20]}
@@ -46,7 +52,7 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
         difficulty: difficulty || level?.difficulty,
         like_exam: copying || undefined,
       }}
-      options={({ count, busy }) => (
+      options={({ busy }) => (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex max-w-full items-center gap-2">
@@ -78,10 +84,12 @@ export function PracticeGenerator({ cursoId, kind, label, practice, onDone }: Pr
               Tantas preguntas como el examen pasado
             </label>
           )}
-          <p className={`text-sm ${muted}`}>
-            {copying ? "Usa hasta 7 consultas a la IA, según lo largo que sea el examen." : `Usa ${callsFor(count) === 1 ? "1 consulta" : `${callsFor(count)} consultas`} a la IA${canCopy ? ", y una más la primera vez que lee el examen" : ""}.`}
-          </p>
         </div>
+      )}
+      note={(count) => (
+        <p className={`text-sm ${muted}`}>
+          {copying ? "Tantas preguntas como tu examen pasado. Usa hasta 7 consultas a la IA, según lo largo que sea el examen." : `${count} preguntas de ${topicName}. Usa ${callsFor(count) === 1 ? "1 consulta" : `${callsFor(count)} consultas`} a la IA${canCopy ? ", y una más la primera vez que lee el examen" : ""}.`}
+        </p>
       )}
       onDone={onDone}
     />

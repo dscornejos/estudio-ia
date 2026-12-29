@@ -140,7 +140,7 @@ export function GenerateButton({ courseId, label = "Generar flashcards", reviewi
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={btnPrimary} onClick={start} disabled={busy}>
+        <button type="button" className={reviewing ? btnSecondary : btnPrimary} onClick={start} disabled={busy}>
           {busy ? "Generando…" : label}
         </button>
         <CountSelect value={count} options={COUNTS} disabled={busy} onChange={setCount} />

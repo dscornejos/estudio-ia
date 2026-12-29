@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { btnSecondary, field } from "@/components/study-ui";
+import { useFocusChrome } from "@/components/use-focus-chrome";
 
 const MINUTES = [15, 25, 50];
 
@@ -18,12 +19,7 @@ export function FocusMode() {
   const [left, setLeft] = useState(25 * 60);
   const announced = useRef<HTMLParagraphElement>(null);
 
-  useEffect(() => {
-    if (!on) return;
-    const root = document.documentElement;
-    root.dataset.focus = "on";
-    return () => void delete root.dataset.focus;
-  }, [on]);
+  useFocusChrome(on);
 
   useEffect(() => {
     if (end === null) return;
@@ -54,15 +50,15 @@ export function FocusMode() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${on ? "w-full" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={on} className={btnSecondary} onClick={() => setOn((v) => !v)}>
-          {on ? "Salir de concentración" : "Modo concentración"}
+        <button type="button" aria-pressed={on} className={`${btnSecondary} max-sm:px-3`} onClick={() => setOn((v) => !v)}>
+          {on ? "Salir" : "Concentrarme"}
         </button>
         {on && (
           <>
             <span role="timer" aria-label="Tiempo restante" className="min-w-14 text-center text-2xl font-bold tabular-nums">{clock(left)}</span>
-            <button type="button" className={btnSecondary} onClick={toggle}>{end !== null ? "Pausa" : "Iniciar"}</button>
+            <button type="button" className={`${btnSecondary} max-sm:px-3`} onClick={toggle}>{end !== null ? "Pausa" : "Iniciar"}</button>
             <label className="flex items-center gap-1">
               <span className="sr-only">Duración</span>
               <select value={minutes} onChange={(e) => pick(Number(e.target.value))} className={`${field} w-auto`}>
