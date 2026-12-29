@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { btnPrimary, card, EmptyState, linkBtn, ListSkeleton, muted, ProgressBar } from "@/components/study-ui";
 import { NeedsMaterial } from "@/components/study/first-material";
+import { SectionTitle } from "@/components/study/section-title";
 import { isUuid } from "@/lib/material/api";
 import { BUCKET_LABELS, CAUSE_FINDING, CAUSE_LABELS, DIFFICULTY_NAMES, pct } from "@/lib/study/learner/labels";
 import { CAUSES, MIN_TOPIC_ANSWERS, type Profile, type TopicView } from "@/lib/study/learner/profile";
@@ -214,11 +215,15 @@ async function Gate({ params }: { params: Promise<{ cursoId: string }> }) {
   return <NeedsMaterial section="perfil" courseId={cursoId}><Body params={params} /></NeedsMaterial>;
 }
 
+async function Title({ params }: { params: Promise<{ cursoId: string }> }) {
+  return <SectionTitle courseId={(await params).cursoId} pair="progreso" at="perfil" />;
+}
+
 export default function Page(props: PageProps<"/estudio/[cursoId]/perfil">) {
   return (
     <section aria-labelledby="t" className="flex flex-col gap-5">
-      <h2 id="t" className="text-2xl font-bold">Cómo aprendes</h2>
       <Suspense fallback={<ListSkeleton label="Calculando tu perfil…" />}>
+        <Title params={props.params} />
         <Gate params={props.params} />
       </Suspense>
     </section>

@@ -65,38 +65,7 @@ export function MapEditor({ map, topics, items, onChange, onBack, onPractice }: 
         <button type="button" className={`${linkBtn} min-h-11`} onClick={() => void flush().then((ok) => ok && onBack())}>Mis mapas</button>
         <SaveNote state={state} onRetry={() => void flush()} />
       </div>
-      <form onSubmit={add} className={`${card} flex flex-col gap-4 p-4 sm:p-5`}>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1.5 font-semibold">
-            Concepto
-            <input ref={fromInput} value={from} maxLength={80} list="conceptos" onChange={(e) => setFrom(e.target.value)} placeholder="Corazón" autoComplete="off" className={`${field} font-serif font-normal`} />
-          </label>
-          <label className="flex flex-col gap-1.5 font-semibold">
-            Cómo se relaciona
-            <input ref={linkInput} value={text} maxLength={60} list="enlaces" onChange={(e) => setText(e.target.value)} placeholder="bombea" autoCapitalize="none" autoComplete="off" className={`${field} font-normal`} />
-          </label>
-          <label className="flex flex-col gap-1.5 font-semibold">
-            Otro concepto
-            <input value={to} maxLength={80} list="conceptos" onChange={(e) => setTo(e.target.value)} placeholder="Sangre" autoComplete="off" className={`${field} font-serif font-normal`} />
-          </label>
-        </div>
-        <datalist id="conceptos">{[...g.nodes.map((n) => n.text), ...unused].map((t) => <option key={t} value={t} />)}</datalist>
-        <datalist id="enlaces">{PHRASES.map((t) => <option key={t} value={t} />)}</datalist>
-        {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={btnPrimary}>Agregar al mapa</button>
-          {from && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => { setFrom(""); setText(""); setTo(""); fromInput.current?.focus(); }}>Empezar desde otro concepto</button>}
-        </div>
-        {unused.length > 0 && (
-          <details>
-            <summary className="min-h-8 font-medium">Conceptos de tus flashcards</summary>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {unused.map((t) => <li key={t}><button type="button" className={`${btnSecondary} px-3 font-serif text-sm`} onClick={() => use(t)}>{t}</button></li>)}
-            </ul>
-          </details>
-        )}
-      </form>
-
+      <h3 className="-mt-3 font-serif text-xl font-semibold break-words sm:text-2xl">{map.title}</h3>
       {g.nodes.length > 0 && (
         <>
           <MapFigure
@@ -120,13 +89,45 @@ export function MapEditor({ map, topics, items, onChange, onBack, onPractice }: 
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className={muted}>Toca un concepto para seguir desde él o cambiarlo; arrástralo para moverlo.</p>
+              <p className={muted}>Toca un concepto para seguir desde él; arrástralo para moverlo.</p>
               {undo && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => set(undo)}>Deshacer</button>}
               {moved && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => set({ ...g, nodes: g.nodes.map(({ id, text: t }) => ({ id, text: t })) })}>Ordenar solo</button>}
             </div>
           )}
         </>
       )}
+
+      <form onSubmit={add} className={`${card} flex flex-col gap-4 p-4 sm:p-5`}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <label className="flex flex-col gap-1.5 font-semibold">
+            Concepto
+            <input ref={fromInput} value={from} maxLength={80} list="conceptos" onChange={(e) => setFrom(e.target.value)} placeholder="Corazón" autoComplete="off" className={`${field} font-serif font-normal`} />
+          </label>
+          <label className="flex flex-col gap-1.5 font-semibold">
+            Cómo se relaciona
+            <input ref={linkInput} value={text} maxLength={60} list="enlaces" onChange={(e) => setText(e.target.value)} placeholder="bombea" autoCapitalize="none" autoComplete="off" className={`${field} font-normal`} />
+          </label>
+          <label className="flex flex-col gap-1.5 font-semibold max-sm:col-span-2">
+            Otro concepto
+            <input value={to} maxLength={80} list="conceptos" onChange={(e) => setTo(e.target.value)} placeholder="Sangre" autoComplete="off" className={`${field} font-serif font-normal`} />
+          </label>
+        </div>
+        <datalist id="conceptos">{[...g.nodes.map((n) => n.text), ...unused].map((t) => <option key={t} value={t} />)}</datalist>
+        <datalist id="enlaces">{PHRASES.map((t) => <option key={t} value={t} />)}</datalist>
+        {error && <p role="alert" className="text-red-800 dark:text-red-300">{error}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={btnPrimary}>Agregar al mapa</button>
+          {from && <button type="button" className={`${linkBtn} min-h-11`} onClick={() => { setFrom(""); setText(""); setTo(""); fromInput.current?.focus(); }}>Empezar desde otro concepto</button>}
+        </div>
+        {unused.length > 0 && (
+          <details>
+            <summary className="min-h-8 font-medium">Conceptos de tus flashcards</summary>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {unused.map((t) => <li key={t}><button type="button" className={`${btnSecondary} px-3 font-serif text-sm`} onClick={() => use(t)}>{t}</button></li>)}
+            </ul>
+          </details>
+        )}
+      </form>
 
       {g.links.length > 0 && (
         <details className={`${card} p-4 sm:px-5`}>

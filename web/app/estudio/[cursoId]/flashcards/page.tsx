@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { btnSecondary, EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
 import { FirstMaterial } from "@/components/study/first-material";
+import { SectionTitle } from "@/components/study/section-title";
 import { isUuid } from "@/lib/material/api";
 import { sessionCards, sessionLength } from "@/lib/study/learner/profile";
 import { learnerEvents, learnerSettings } from "@/lib/study/learner/queries";
@@ -19,10 +20,10 @@ import { ReviewSession, type ReviewCard } from "./review-session";
 
 export const metadata: Metadata = { title: "Flashcards · Estudiora" };
 
-function Heading({ children }: { children?: ReactNode }) {
+function Heading({ courseId, children }: { courseId: string; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="t" data-chrome className="text-2xl font-bold">Repaso de hoy</h2>
+      <SectionTitle courseId={courseId} pair="flashcards" at="flashcards" />
       {children}
     </div>
   );
@@ -42,7 +43,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   if ("error" in r) {
     return (
       <>
-        <Heading />
+        <Heading courseId={cursoId} />
         <EmptyState title="No pudimos cargar tus tarjetas">Recarga la página en un momento.</EmptyState>
       </>
     );
@@ -58,7 +59,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   }));
   return (
     <>
-      <Heading>{cards.length > 0 && <FocusMode />}</Heading>
+      <Heading courseId={cursoId}>{cards.length > 0 && <FocusMode />}</Heading>
       {cards.length === 0 ? (
         owned ? (
           <EmptyState
@@ -77,10 +78,6 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
           <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} userId={userId} />
         </PendingGate>
       )}
-      <p data-chrome className="flex flex-wrap gap-x-6 gap-y-1">
-        <Link href={`/estudio/${cursoId}/flashcards/mazo`} className={`${linkBtn} py-1`}>Mis tarjetas: buscar, crear y editar</Link>
-        <Link href={`/estudio/${cursoId}/flashcards/importar`} className={`${linkBtn} py-1`}>Importar de Anki o CSV</Link>
-      </p>
       {(owned || cards.length > 0) && <div data-chrome className="mt-2 flex flex-col gap-4">
       <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label="Generar más flashcards" />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -97,7 +94,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
 export default function Page(props: PageProps<"/estudio/[cursoId]/flashcards">) {
   return (
     <section aria-labelledby="t" className="flex flex-col gap-4 sm:gap-5">
-      <Suspense fallback={<><Heading /><ListSkeleton label="Cargando tarjetas…" /></>}>
+      <Suspense fallback={<ListSkeleton label="Cargando tarjetas…" />}>
         <Due params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </section>

@@ -7,6 +7,7 @@ import { Notice } from "@/components/form";
 import { Icon } from "@/components/icons";
 import { api, errorMessage, formatBytes, isActive, KIND_LABELS, STATUS_LABELS, type Course, type Upload } from "@/components/material/api";
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
+import { SectionTitle } from "@/components/study/section-title";
 import { SearchPanel } from "@/components/material/search-panel";
 import { btnDanger, btnPrimary, btnSecondary, card, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { UploadForm } from "@/components/material/upload-form";
@@ -129,7 +130,7 @@ export function CourseView({ courseId }: { courseId: string }) {
   return (
     <>
       <section aria-labelledby="archivos" className="flex flex-col gap-4">
-        <h2 id="archivos" className="text-2xl font-bold">Material</h2>
+        <SectionTitle id="archivos" courseId={courseId} pair="material" at="material" />
         {/* Sin archivos, subir es lo único que hay que hacer; con archivos, primero van ellos. Un solo formulario, para no perder el avance. */}
         {uploads !== null && !listError && (
           <div className="flex flex-col gap-3">
@@ -157,11 +158,11 @@ export function CourseView({ courseId }: { courseId: string }) {
           <ul className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700`}>
             {uploads.map((u) => (
               <li key={u.id} className="flex flex-col gap-1.5 p-4 sm:px-5">
-                <p className="font-serif text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{u.file_name}</p>
+                <p className="font-serif text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{u.status === "listo" ? <a href={`/estudio/${courseId}/archivos/${u.id}`} className="rounded-sm hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-500">{u.file_name}</a> : u.file_name}</p>
                 <p className={`text-[0.95rem] ${muted}`}>
                   {KIND_LABELS[u.kind]}, {u.pages ? `${u.pages} ${u.pages === 1 ? "página" : "páginas"}, ` : ""}{formatBytes(u.bytes)}
                 </p>
-                <p role="status" aria-live="polite" className="text-[0.95rem]">
+                <p role="status" aria-live="polite" className={`text-[0.95rem] ${u.status === "listo" && !u.ocr_pages ? "sr-only" : ""}`}>
                   <span className={`font-semibold ${STATUS_TONE[u.status] ?? ""}`}>{STATUS_LABELS[u.status]}</span>
                   {(u.status === "error" || u.status === "cuarentena" || u.status === "bloqueado") && `: ${errorMessage(u.error_code)}`}
                   {u.status === "listo" && (u.ocr_pages ?? 0) > 0 && (

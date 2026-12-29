@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Notice } from "@/components/form";
 import { api, ApiError } from "@/components/material/api";
 import { btnSecondary, card, field, linkBtn, muted } from "@/components/styles";
+import { Icon } from "@/components/icons";
 import { ListSkeleton } from "@/components/study-ui";
+import { useReadingChrome } from "@/components/use-focus-chrome";
 import { anchor, covers, locateQuote, readable, snap, toCodePoints, type Span } from "@/lib/reader/anchor";
 import { readHash } from "@/lib/reader/link";
 import { HIGHLIGHT_KINDS, KIND_LABEL, MAX_HIGHLIGHT, type Highlight, type HighlightKind } from "@/lib/reader/types";
@@ -16,7 +18,9 @@ const PdfPage = dynamic(() => import("@/components/material/pdf-page").then((m) 
 
 type TextPage = { page: number; content: string; source: string };
 const byPlace = (a: Highlight, b: Highlight) => a.page - b.page || a.start_at - b.start_at;
-const seg = "flex min-h-10 cursor-pointer items-center justify-center rounded-[0.625rem] px-4 text-center font-semibold transition-colors has-[:checked]:bg-surface has-[:checked]:text-blue-700 has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:has-[:checked]:bg-blue-400 dark:has-[:checked]:text-zinc-950";
+const seg = "flex min-h-10 cursor-pointer items-center justify-center rounded-[0.625rem] px-3 text-center font-semibold transition-colors has-[:checked]:bg-surface has-[:checked]:text-blue-700 has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-500 dark:has-[:checked]:bg-blue-400 dark:has-[:checked]:text-zinc-950";
+
+const turn = "flex items-center justify-center rounded-lg font-semibold tabular-nums disabled:opacity-35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500";
 
 export function Reader({
   courseId,
@@ -58,6 +62,8 @@ export function Reader({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  useReadingChrome();
+  const gotoRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   /** Un dedo sobre la barra puede deshacer la selección antes del clic: mientras tanto se ignora el cambio. */
@@ -293,13 +299,14 @@ export function Reader({
 
   return (
     <>
-      <div ref={topRef} className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-3">
+      <div ref={topRef} className="hidden scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-3 lg:flex">
         {pager}
-        <p role="status">Página {page} de {total}</p>
+        <p>Página {page} de {total}</p>
       </div>
+      <p role="status" className="sr-only">Página {page} de {total}</p>
       {resumed && page === firstPage && <p className={`text-[0.95rem] ${muted}`}>Sigues donde te quedaste. <button type="button" className={linkBtn} onClick={() => go(1)}>Ir al principio</button></p>}
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-3 sm:gap-x-5">
         {isPdf && !empty && (
           <fieldset>
             <legend className="sr-only">Cómo ver la página</legend>
@@ -314,10 +321,9 @@ export function Reader({
           </fieldset>
         )}
         {!original && !empty && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
-            <input type="checkbox" checked={tapping} onChange={(e) => { clearDraft(); setTapping(e.target.checked); }} />
-            Subrayar tocando oraciones
-          </label>
+          <button type="button" aria-pressed={tapping} onClick={() => { clearDraft(); setTapping(!tapping); }} className={`${btnSecondary} px-3.5! aria-pressed:border-blue-700 aria-pressed:text-blue-700 aria-pressed:ring-1 aria-pressed:ring-blue-700 dark:aria-pressed:border-blue-300 dark:aria-pressed:text-blue-300 dark:aria-pressed:ring-blue-300`}>
+            <Icon name="subrayados" size={20} />Tocar frases
+          </button>
         )}
         {original && !empty && <p className={`text-[0.95rem] ${muted}`}>Para subrayar, vuelve a Texto.</p>}
       </div>
@@ -368,7 +374,7 @@ export function Reader({
       {(original || openedPdf) && <div hidden={!original}><PdfPage uploadId={uploadId} bytes={bytes} page={page} visible={original} onOpen={() => setOpenedPdf(true)} /></div>}
 
       {text !== null && !original && !empty && onPage.length === 0 && !draft && (
-        <p className={muted}>{tapping ? "Toca una oración para subrayarla; toca otra para alargar el subrayado." : "Selecciona un fragmento para subrayarlo, anotarlo, hacer una flashcard o preguntar al tutor."}</p>
+        <p className={muted}>{tapping ? "Toca una frase para subrayarla; toca otra para alargar el subrayado." : "Selecciona un fragmento para subrayarlo, anotarlo, hacer una flashcard o preguntar al tutor."}</p>
       )}
 
       {onPage.length > 0 && (
@@ -389,14 +395,22 @@ export function Reader({
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        {pager}
-        <form onSubmit={onGoto} noValidate className="flex items-center gap-2 sm:ml-auto">
+        <div className="hidden lg:block">{pager}</div>
+        <form onSubmit={onGoto} noValidate className="flex items-center gap-2 lg:ml-auto">
           <label htmlFor="goto">Ir a la página</label>
-          <input id="goto" inputMode="numeric" value={goto} onChange={(e) => setGoto(e.target.value)} aria-invalid={gotoError ? true : undefined} aria-describedby="goto-error" className={`${field} w-18!`} />
+          <input ref={gotoRef} id="goto" inputMode="numeric" value={goto} onChange={(e) => setGoto(e.target.value)} aria-invalid={gotoError ? true : undefined} aria-describedby="goto-error" className={`${field} w-18!`} />
           <button type="submit" className={btnSecondary}>Ir</button>
         </form>
       </div>
       <p id="goto-error" role="alert" className="text-sm text-red-800 empty:hidden dark:text-red-300">{gotoError}</p>
+
+      <nav aria-label="Páginas" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-300 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-zinc-700">
+        <div className="mx-auto grid h-14 max-w-lg grid-cols-[3.5rem_1fr_3.5rem] items-stretch px-1">
+          <button type="button" aria-label="Página anterior" className={turn} disabled={page <= 1} onClick={() => go(page - 1)}><Icon name="atras" size={26} /></button>
+          <button type="button" className={turn} aria-label={`Página ${page} de ${total}. Ir a otra página`} onClick={() => gotoRef.current?.focus()}>Página {page} de {total}</button>
+          <button type="button" aria-label="Página siguiente" className={`${turn} [&_svg]:rotate-180`} disabled={page >= total} onClick={() => go(page + 1)}><Icon name="atras" size={26} /></button>
+        </div>
+      </nav>
 
       {(draft || active) && (
         <div ref={panelRef} className="sticky bottom-(--barra) z-20 -mx-4 max-h-[60svh] overflow-y-auto border-t border-zinc-300 bg-background px-4 py-3 shadow-[0_-10px_24px_-14px_rgb(10_31_45/0.35)] sm:mx-0 sm:rounded-t-xl sm:border sm:px-5 dark:border-zinc-600">
@@ -407,14 +421,14 @@ export function Reader({
               // Sin esto, pulsar un botón quitaría la selección del texto.
               onPointerDown={() => { holding.current = !tapping; }}
               onMouseDown={(e) => e.preventDefault()}
-              className="flex flex-wrap items-center gap-2"
+              className="grid grid-cols-[auto_auto_auto] items-center gap-2 sm:flex sm:flex-wrap"
             >
-              <p className="mr-2 font-semibold max-sm:basis-full">Subrayar como</p>
+              <div className="col-span-3 flex items-center justify-between sm:mr-2"><p className="font-semibold">Subrayar como</p><button type="button" className={`${linkBtn} px-1 py-2 sm:hidden`} onClick={clearDraft}>Cancelar</button></div>
               {HIGHLIGHT_KINDS.map((k) => (
-                <button key={k} type="button" disabled={saving} className={`${btnSecondary} px-3!`} onClick={() => void mark(k)}><span className={SWATCH[k]}>{KIND_LABEL[k]}</span></button>
+                <button key={k} type="button" disabled={saving} className={`${btnSecondary} px-1! text-[0.9rem] whitespace-nowrap sm:px-3! sm:text-base`} onClick={() => void mark(k)}><span className={SWATCH[k]}>{KIND_LABEL[k]}</span></button>
               ))}
-              <button type="button" className={`${linkBtn} px-2 py-2`} onClick={clearDraft}>Cancelar</button>
-              {error && <p role="alert" className="basis-full text-sm text-red-800 dark:text-red-300">{error}</p>}
+              <button type="button" className={`${linkBtn} px-2 py-2 max-sm:hidden`} onClick={clearDraft}>Cancelar</button>
+              {error && <p role="alert" className="col-span-3 basis-full text-sm text-red-800 dark:text-red-300">{error}</p>}
             </div>
           ) : (
             active && (

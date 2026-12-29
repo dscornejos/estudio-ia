@@ -64,9 +64,14 @@ export function PageText({
     };
     for (let i = s.start; i < s.end; i++) {
       if (text[i] !== "\n") continue;
-      if (breaks.has(i)) {
+      // Renglón vacío: el aire entre párrafos ya está puesto. El carácter sigue ahí para domOffset.
+      if (breaks.has(i) && text[i - 1] === "\n" && breaks.has(i - 1)) {
         flush(i);
-        out.push(<span key={i} className="whitespace-pre">{"\n"}</span>, <span key={`${i}-aire`} className="block h-[0.45em]" />);
+        out.push(<span key={i} hidden>{"\n"}</span>);
+        from = i + 1;
+      } else if (breaks.has(i)) {
+        flush(i);
+        out.push(<span key={i} className="whitespace-pre">{"\n"}</span>, <span key={`${i}-aire`} className={`block ${text[i + 1] === "\n" ? "h-[0.8em]" : "h-[0.45em]"}`} />);
         from = i + 1;
       } else if (reflow && text[i - 1] === "-" && i - 1 >= s.start && /\p{L}/u.test(text[i - 2] ?? "") && /\p{Ll}/u.test(text[i + 1] ?? "")) {
         flush(i - 1);

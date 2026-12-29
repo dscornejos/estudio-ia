@@ -21,3 +21,12 @@ export function useHideIntro(on: boolean) {
     return () => void delete root.dataset.work;
   }, [on]);
 }
+
+/** En pantallas chicas quita cabecera, curso y barra mientras se lee: el lector pone la suya. */
+export function useReadingChrome() {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.reading = "on";
+    return () => void delete root.dataset.reading;
+  }, []);
+}

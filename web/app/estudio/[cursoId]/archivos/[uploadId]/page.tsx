@@ -34,9 +34,9 @@ async function Body({ params, searchParams }: Props) {
   const page = inRange(asked) ? asked : saved && inRange(saved) ? saved : 1;
   return (
     <>
-      <div>
-        {back}
-        <h2 className="mt-3 font-serif text-2xl font-semibold [overflow-wrap:anywhere]">{file_name}</h2>
+      <div className="flex flex-col items-start gap-1.5">
+        <Link href={`/estudio/${cursoId}/material`} className={`${linkBtn} inline-flex min-h-9 items-center`}>Volver al material</Link>
+        <h2 className="line-clamp-2 font-serif text-xl font-semibold [overflow-wrap:anywhere] sm:text-2xl">{file_name}</h2>
       </div>
       <Reader
         key={`${uploadId}-${page}`}
@@ -56,7 +56,7 @@ async function Body({ params, searchParams }: Props) {
 
 export default function Page(props: Props) {
   return (
-    <section className="flex flex-col gap-5">
+    <section className="flex flex-col gap-4 sm:gap-5">
       <Suspense fallback={<ListSkeleton label="Cargando el texto…" />}>
         <Body params={props.params} searchParams={props.searchParams} />
       </Suspense>

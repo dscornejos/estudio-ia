@@ -17,7 +17,7 @@ Todo funciona sin IA. Solo «Preguntar al tutor» la usa, y deja el mensaje escr
 - **Original:** dibuja la página del PDF con sus figuras y fórmulas. Si la página no tiene texto (escaneada), se muestra directamente.
 - **Subrayar:** seleccionando, o tocando oraciones (celular y teclado; 1, 2 y 3 eligen el tipo). Tipos: Importante, Para memorizar, No lo entiendo. Se distinguen también por la línea, no solo por el color.
 - Cada subrayado admite nota, flashcards (pregunta y respuesta, o completar la frase) y pregunta al tutor.
-- **Subrayados:** sección del curso con todos, por archivo y filtrables por tipo.
+- **Subrayados:** segunda pantalla de Material, con todos, por archivo y filtrables por tipo.
 - Guarda la página donde se quedó en cada archivo.
 - Las citas de flashcards, ejercicios, simulacros, técnicas y tutor abren la página con la frase marcada.
 
