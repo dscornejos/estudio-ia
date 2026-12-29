@@ -10,7 +10,6 @@ type Group = "material" | "practica" | "avance";
 /** Secciones del curso, en el orden del menú. bar: va directo en la barra del celular; las demás, en «Más». */
 const TABS: { slug: string; group: Group; label: string; icon: IconName; bar?: true }[] = [
   { slug: "material", group: "material", label: "Material", icon: "material" },
-  { slug: "subrayados", group: "material", label: "Subrayados", icon: "subrayados" },
   { slug: "plan", group: "material", label: "Plan", icon: "plan" },
   { slug: "flashcards", group: "practica", label: "Flashcards", icon: "flashcards", bar: true },
   { slug: "ejercicios", group: "practica", label: "Ejercicios", icon: "ejercicios", bar: true },
@@ -18,8 +17,10 @@ const TABS: { slug: string; group: Group; label: string; icon: IconName; bar?: t
   { slug: "simulacro", group: "practica", label: "Simulacros", icon: "simulacro", bar: true },
   { slug: "tutor", group: "practica", label: "Tutor", icon: "tutor", bar: true },
   { slug: "progreso", group: "avance", label: "Progreso", icon: "progreso" },
-  { slug: "perfil", group: "avance", label: "Cómo aprendes", icon: "perfil" },
 ];
+
+/** Pantallas que viven dentro de una sección (components/study/section-title.tsx) y no salen en el menú. */
+const INSIDE: Record<string, string> = { subrayados: "material", archivos: "material", perfil: "progreso" };
 
 /** Separa los grupos del menú con una línea, sin rótulos. */
 const split = "border-t border-zinc-300/70 mt-2 pt-2 dark:border-zinc-700";
@@ -32,10 +33,12 @@ const off = "text-zinc-600 dark:text-zinc-300";
 export function CourseTabs({ cursoId, empty = false }: { cursoId: string; /** Curso sin material: subirlo va primero en la barra del celular. */ empty?: boolean }) {
   const pathname = usePathname();
   const more = useRef<HTMLDivElement>(null);
+  const slug = pathname.split("/")[3] ?? "";
+  const section = INSIDE[slug] ?? slug;
   const tabs = TABS.map((t) => {
     const href = `/estudio/${cursoId}/${t.slug}`;
     const bar = empty ? t.slug === "material" || (t.bar && t.slug !== "simulacro") : t.bar;
-    return { ...t, bar, href, current: pathname === href || ((t.slug === "tecnicas" || t.slug === "flashcards") && pathname.startsWith(`${href}/`)) || (t.slug === "material" && pathname.startsWith(`/estudio/${cursoId}/archivos/`)) };
+    return { ...t, bar, href, current: section === t.slug };
   });
   const rest = tabs.filter((t) => !t.bar);
   return (

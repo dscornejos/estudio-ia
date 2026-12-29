@@ -52,6 +52,7 @@ export function DiagramEditor({ diagram: d, topics, onChange, onBack, onPractice
         <button type="button" className={`${linkBtn} min-h-11`} onClick={() => void flush().then((ok) => ok && onBack())}>Mis láminas</button>
         <SaveNote state={state} onRetry={() => void flush()} />
       </div>
+      <h3 className="-mt-3 font-serif text-xl font-semibold break-words sm:text-2xl">{d.title}</h3>
       <p className="max-w-prose">Arrastra sobre cada parte que quieras tapar. Si escribes qué hay debajo, la app corrige tu respuesta; si no, te calificas tú.</p>
       <BoxStage
         src={`/api/diagrams/${d.id}/image`}

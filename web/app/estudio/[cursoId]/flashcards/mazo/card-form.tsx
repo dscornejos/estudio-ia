@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { MathText } from "@/components/math-text";
 import { btnPrimary, btnSecondary, card, field, muted } from "@/components/styles";
 import { cleanTags, MAX_BACK, MAX_FRONT } from "@/lib/study/deck/text";
@@ -9,13 +9,15 @@ export type Topic = { id: string; name: string };
 export type CardDraft = { front: string; back: string; topic_id: string | null; tags: string[] };
 
 /** Formulario de una tarjeta, nueva o existente. onSave lanza con el mensaje para mostrar. */
-export function CardForm({ initial, topics, title, saveLabel, onSave, onClose }: {
+export function CardForm({ initial, topics, title, saveLabel, onSave, onClose, children }: {
   initial: CardDraft;
   topics: Topic[];
   title: string;
   saveLabel: string;
   onSave: (draft: CardDraft) => Promise<string | void>;
   onClose: () => void;
+  /** Otras acciones sobre la tarjeta, al pie. */
+  children?: ReactNode;
 }) {
   const [front, setFront] = useState(initial.front);
   const [back, setBack] = useState(initial.back);
@@ -89,6 +91,7 @@ export function CardForm({ initial, topics, title, saveLabel, onSave, onClose }:
       <div className="flex flex-wrap gap-3">
         <button type="submit" className={btnPrimary} disabled={busy}>{busy ? "Guardando…" : saveLabel}</button>
         <button type="button" className={btnSecondary} onClick={onClose} disabled={busy}>Cerrar</button>
+        {children}
       </div>
     </form>
   );

@@ -45,6 +45,13 @@ export function MapFigure({ graph, label, lookOf, focus, onPick, onMove }: {
     const v = view.current;
     if (v && !fit && fx !== undefined && fy !== undefined) v.scrollTo({ left: fx - v.clientWidth / 2, top: fy - v.clientHeight / 2 });
   }, [fit, fx, fy]);
+  // Sin concepto al que ir, el mapa se abre centrado: si no cabe, se verían solo los de la izquierda.
+  const wide = base.width;
+  useEffect(() => {
+    const v = view.current;
+    if (v && fx === undefined && v.scrollLeft === 0) v.scrollLeft = (wide - v.clientWidth) / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir: después manda quien lo mueve
+  }, []);
   if (base.nodes.length === 0) return null;
 
   const nodes = base.nodes.map((n): Placed => (drag?.on && drag.id === n.id ? { ...n, cx: n.cx + drag.dx, cy: n.cy + drag.dy } : n));
@@ -61,7 +68,7 @@ export function MapFigure({ graph, label, lookOf, focus, onPick, onMove }: {
 
   return (
     <figure className="flex flex-col gap-2">
-      <div ref={view} className="max-h-[60dvh] overflow-auto rounded-xl border border-zinc-300 bg-surface dark:border-zinc-600">
+      <div ref={view} className="max-h-[min(60dvh,30rem)] overflow-auto rounded-xl border border-zinc-300 bg-surface dark:border-zinc-600">
         <svg
           ref={svg}
           role={onPick ? "group" : "img"}

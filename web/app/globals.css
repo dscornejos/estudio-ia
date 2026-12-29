@@ -297,3 +297,15 @@
   max-width: 44rem;
   margin-inline: auto;
 }
+
+/* Al crear o editar una lámina o un mapa manda lo que se edita: el título de la técnica ya no ayuda. */
+:root[data-work] [data-tool-head] {
+  display: none;
+}
+
+/* Leyendo en el celular: la página ocupa la pantalla y la barra de abajo pasa a ser la del lector. */
+@media (max-width: 63.99rem) {
+  :root[data-reading] [data-chrome] {
+    display: none;
+  }
+}
