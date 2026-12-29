@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# copiado de pdfjs-dist por scripts/pdf-assets.mjs
+/public/pdfjs/

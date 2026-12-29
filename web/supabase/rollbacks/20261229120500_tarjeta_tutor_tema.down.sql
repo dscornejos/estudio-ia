@@ -1,4 +1,4 @@
--- Revierte 20261229100000_tarjeta_tutor_tema.sql. Las tarjetas que ya recibieron tema lo conservan.
+-- Revierte 20261229120500_tarjeta_tutor_tema.sql. Las tarjetas que ya recibieron tema lo conservan.
 create or replace function public.save_tutor_card(p_message_id uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare

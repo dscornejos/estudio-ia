@@ -275,6 +275,13 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; revisión independiente con diez hallazgos corregidos; recorrido en navegador con Supabase local completo (repasar, responder, corregir, apagar, borrar; 390 y 1200 px, claro y oscuro).
 - No verificado: Gemini real con la pista, teléfono físico, ni semanas de uso real.
 
+## 2026-12-29 — DU-10 lector del material
+
+- Producido: lector con subrayados, notas, flashcard desde un subrayado, paso al tutor, página original del PDF, sección Subrayados y citas que abren en su frase. Diseño: `design_docs/lector.md`. Migración `20261229120000_lector.sql` con reversión.
+- Verificado: tests unitarios y SQL, reversión y reaplicación, lint, tipos y build; recorrido en Chromium contra Supabase local (computadora y celular simulado, claro y oscuro).
+- Revisión independiente: 8 hallazgos (2 mayores: nota perdida al cambiar de página y enlaces que reabrían otra página). Corregidos; comprobados en navegador los de nota, enlaces, selección, tutor, PDF y teclado.
+- No verificado: Safari, teléfono físico, lector de pantalla, trozos de PDF contra Supabase en la nube.
+
 ## 2026-12-29 — Interfaz, tercera ronda
 
 - Curso sin material: cada sección explica qué hace, con una muestra, y lleva a subir material; mientras se procesa, la página se actualiza sola. Antes ofrecían «Generar» y fallaba.
@@ -288,7 +295,7 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Se recorrió la app entera (cuenta, material, plan, tarjetas, ejercicios, siete técnicas, simulacros, tutor, progreso, perfil, borrar) con Supabase completo en local, el worker y un Gemini simulado.
 - Simulacro: el reloj volvía a empezar al salir y regresar con atrás/adelante (la página oculta repite sus efectos); ahora hay una hora límite fija. Si el tiempo vence con la página cerrada, se puede entregar lo respondido.
 - Progreso y «Cómo aprendes» señalaban temas flojos distintos; ahora usan la misma medida. Las tarjetas falladas ya no cuentan como nuevas ni pierden prioridad en el repaso.
-- Tutor: sus tarjetas heredan tema (migración `20261229100000_tarjeta_tutor_tema.sql`, con reversión); Enter envía con teclado físico.
+- Tutor: sus tarjetas heredan tema (migración `20261229120500_tarjeta_tutor_tema.sql`, con reversión); Enter envía con teclado físico.
 - Entrar, registro y recuperar conservan lo escrito tras un error (salvo la contraseña). Generación en pausa por cuota: ya no da falso aviso de demora y cancelar responde enseguida. Menos consultas repetidas por página.
 - Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; axe en 18 pantallas (claro en escritorio, oscuro en celular) sin fallos; una segunda cuenta no ve nada de la primera.
 - No verificado: Gemini real, teléfono físico, lector de pantalla, voces, y las técnicas «caso por etapas» y «ejemplos que se borran» con datos (el Gemini simulado no genera ese material).

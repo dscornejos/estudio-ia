@@ -2,7 +2,7 @@
 -- no contaban en «Cómo aprendes» ni en el dominio por tema. Ahora heredan el de la tarjeta o pregunta desde
 -- la que se abrió la conversación; si no hay, el más frecuente de lo ya generado con esa misma página; y si
 -- tampoco, el que se nombra en la tarjeta o en su cita. Con dudas se queda sin tema: uno equivocado confundiría más.
--- Reversión: supabase/rollbacks/20261229100000_tarjeta_tutor_tema.down.sql
+-- Reversión: supabase/rollbacks/20261229120500_tarjeta_tutor_tema.down.sql
 
 create function public.tutor_card_topic(p_course_id uuid, p_from_item uuid, p_upload_id uuid, p_page integer, p_text text) returns uuid
 language sql stable security definer set search_path = '' as $$
