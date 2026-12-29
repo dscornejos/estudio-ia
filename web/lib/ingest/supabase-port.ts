@@ -4,6 +4,7 @@ import type { Chunk, PageText } from "./types";
 
 export const STAGING_BUCKET = "material-staging";
 export const MATERIAL_BUCKET = "material";
+export const DIAGRAM_BUCKET = "laminas";
 
 /** Adaptador del puerto de ingesta sobre Supabase con la clave secreta (solo el worker). */
 export function supabasePort(db: SupabaseClient): IngestPort {

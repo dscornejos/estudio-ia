@@ -18,9 +18,9 @@ function fakeDb(orphans: Record<string, string[]>) {
 
 describe("cleanupStaging", () => {
   it("borra los objetos huérfanos de cada bucket", async () => {
-    const { db, removed } = fakeDb({ "material-staging": ["a/1"], material: ["b/2", "b/3"] });
-    expect(await cleanupStaging(db)).toBe(3);
-    expect(removed).toEqual(["material-staging:a/1", "material:b/2", "material:b/3"]);
+    const { db, removed } = fakeDb({ "material-staging": ["a/1"], material: ["b/2", "b/3"], laminas: ["c/4"] });
+    expect(await cleanupStaging(db)).toBe(4);
+    expect(removed).toEqual(["material-staging:a/1", "material:b/2", "material:b/3", "laminas:c/4"]);
   });
 
   it("sin nada que limpiar no llama al almacenamiento", async () => {

@@ -69,6 +69,7 @@ export function layout({ nodes, links }: Graph): Layout {
   const widths = rows.map((r) => r.reduce((s, n) => s + n.w, 0) + GAP_X * Math.max(0, r.length - 1));
   const widest = Math.max(0, ...widths);
   const placed: Placed[] = sized.filter((n) => n.x !== undefined && n.y !== undefined).map((n) => ({ ...n, cx: n.x!, cy: n.y! }));
+  const moved = placed.length > 0;
   let top = 0;
   rows.forEach((row, i) => {
     const h = Math.max(...row.map((n) => n.h));
@@ -76,18 +77,21 @@ export function layout({ nodes, links }: Graph): Layout {
     for (const n of row) {
       if (n.x === undefined || n.y === undefined) {
         const p = { ...n, cx: left + n.w / 2, cy: top + h / 2 };
+        // En un mapa ordenado a mano, lo nuevo aparece debajo del concepto con el que se unió.
+        const near = moved && placed.find((o) => prev.get(n.id)?.includes(o.id) || next.get(n.id)?.includes(o.id));
+        if (near) Object.assign(p, { cx: near.cx, cy: near.cy + (near.h + n.h) / 2 + GAP_Y });
         const hits = () => placed.find((o) => Math.abs(o.cx - p.cx) < (o.w + p.w) / 2 + 8 && Math.abs(o.cy - p.cy) < (o.h + p.h) / 2 + 8);
-        for (let o = hits(); o; o = hits()) p.cy = o.cy + (o.h + p.h) / 2 + 12;
+        for (let o = hits(); o; o = hits()) p.cx = o.cx + (o.w + p.w) / 2 + GAP_X;
         placed.push(p);
       }
       left += n.w + GAP_X;
     }
     top += h + GAP_Y;
   });
-  // Todo a coordenadas positivas: quien dibuja solo necesita el tamaño.
-  const minX = Math.min(...placed.map((n) => n.cx - n.w / 2), Infinity);
-  const minY = Math.min(...placed.map((n) => n.cy - n.h / 2), Infinity);
   if (!placed.length) return { nodes: [], width: 0, height: 0 };
+  // Todo a coordenadas positivas: quien dibuja solo necesita el tamaño.
+  const minX = Math.min(...placed.map((n) => n.cx - n.w / 2));
+  const minY = Math.min(...placed.map((n) => n.cy - n.h / 2));
   const byId = new Map(placed.map((n) => [n.id, { ...n, cx: n.cx - minX + MARGIN, cy: n.cy - minY + MARGIN }]));
   const all = nodes.map((n) => byId.get(n.id)!);
   return { nodes: all, width: Math.max(...all.map((n) => n.cx + n.w / 2)) + MARGIN, height: Math.max(...all.map((n) => n.cy + n.h / 2)) + MARGIN };

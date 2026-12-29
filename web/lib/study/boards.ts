@@ -17,7 +17,7 @@ export type Region = z.infer<typeof regionSchema>;
 const unique = (xs: { id: string }[]) => new Set(xs.map((x) => x.id)).size === xs.length;
 export const regionsSchema = z.array(regionSchema).max(MAX_REGIONS).refine(unique);
 
-const nodeSchema = z.object({ id, text: z.string().trim().min(1).max(80), x: z.number().min(-5000).max(5000).optional(), y: z.number().min(-5000).max(5000).optional() }).strict();
+const nodeSchema = z.object({ id, text: z.string().trim().min(1).max(80), x: z.number().min(-20000).max(20000).optional(), y: z.number().min(-20000).max(20000).optional() }).strict();
 const linkSchema = z.object({ id, from: id, to: id, text: z.string().trim().max(60) }).strict();
 export type MapNode = z.infer<typeof nodeSchema>;
 export type MapLink = z.infer<typeof linkSchema>;

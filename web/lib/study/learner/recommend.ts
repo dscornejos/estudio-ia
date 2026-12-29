@@ -90,7 +90,8 @@ export function recommendTechniques(input: {
   const maxMinutes = p.session.known ? p.session.value.dropsAfter : null;
 
   return Object.values(TECHNIQUES)
-    .filter((t) => t.fit[d] > 0 && isAvailable(t, counts))
+    // Las que parten de algo propio podrían llevar a una pantalla vacía.
+    .filter((t) => !t.own && t.fit[d] > 0 && isAvailable(t, counts))
     .flatMap((t) => {
       const mixed = t.id === "sesion-mixta" || t.id === "repaso-expres";
       const topic = !mixed && weak && hasMaterial(t.id, weak.id, input.byTopic) ? weak : null;
