@@ -1,18 +1,22 @@
 -- Las flashcards guardadas desde el tutor quedaban sin tema (los trozos del material no lo llevan), así que
 -- no contaban en «Cómo aprendes» ni en el dominio por tema. Ahora heredan el de la tarjeta o pregunta desde
--- la que se abrió la conversación; si no hay, el más frecuente de lo ya generado con esa misma página.
+-- la que se abrió la conversación; si no hay, el más frecuente de lo ya generado con esa misma página; y si
+-- tampoco, el que se nombra en la tarjeta o en su cita. Con dudas se queda sin tema: uno equivocado confundiría más.
 -- Reversión: supabase/rollbacks/20261229100000_tarjeta_tutor_tema.down.sql
 
-create function public.tutor_card_topic(p_course_id uuid, p_from_item uuid, p_upload_id uuid, p_page integer) returns uuid
+create function public.tutor_card_topic(p_course_id uuid, p_from_item uuid, p_upload_id uuid, p_page integer, p_text text) returns uuid
 language sql stable security definer set search_path = '' as $$
   select coalesce(
     (select i.topic_id from public.study_items i where i.id = p_from_item and i.course_id = p_course_id),
     (select i.topic_id from public.study_items i
      where i.course_id = p_course_id and i.source_upload_id = p_upload_id and i.source_page = p_page
        and i.topic_id is not null and not i.blocked
-     group by i.topic_id order by count(*) desc, i.topic_id limit 1));
+     group by i.topic_id order by count(*) desc, i.topic_id limit 1),
+    (select t.id from public.topics t
+     where t.course_id = p_course_id and char_length(t.name) >= 4 and position(lower(t.name) in lower(p_text)) > 0
+     order by char_length(t.name) desc, t.id limit 1));
 $$;
-revoke all on function public.tutor_card_topic(uuid, uuid, uuid, integer) from public, anon, authenticated;
+revoke all on function public.tutor_card_topic(uuid, uuid, uuid, integer, text) from public, anon, authenticated;
 
 -- Igual que en 20261228224500_tutor.sql, salvo el tema.
 create or replace function public.save_tutor_card(p_message_id uuid) returns uuid
@@ -47,7 +51,8 @@ begin
                                   source_upload_id, source_page, source_quote, model)
   values (v_owner, v_msg.course_id,
           coalesce(v_chunk.topic_id, public.tutor_card_topic(v_msg.course_id, v_msg.study_item_id,
-                                                             (v_cite ->> 'upload_id')::uuid, (v_cite ->> 'page')::integer)),
+                                                             (v_cite ->> 'upload_id')::uuid, (v_cite ->> 'page')::integer,
+                                                             concat_ws(' ', v_card ->> 'front', v_card ->> 'back', v_cite ->> 'quote'))),
           'flashcard', 'tutor', 'inspirado',
           jsonb_build_object('front', v_card ->> 'front', 'back', v_card ->> 'back',
                              'options', '[]'::jsonb, 'solution_steps', '[]'::jsonb),
@@ -61,6 +66,7 @@ grant execute on function public.save_tutor_card(uuid) to authenticated;
 
 -- Las que ya se guardaron sin tema.
 update public.study_items i
-set topic_id = public.tutor_card_topic(i.course_id, t.study_item_id, i.source_upload_id, i.source_page)
+set topic_id = public.tutor_card_topic(i.course_id, t.study_item_id, i.source_upload_id, i.source_page,
+                                       concat_ws(' ', i.body ->> 'front', i.body ->> 'back', i.source_quote))
 from public.tutor_messages m join public.tutor_threads t on t.id = m.thread_id
 where m.card_item_id = i.id and i.format = 'tutor' and i.topic_id is null;

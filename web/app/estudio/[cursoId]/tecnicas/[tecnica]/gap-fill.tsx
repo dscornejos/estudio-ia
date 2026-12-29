@@ -47,7 +47,7 @@ export function GapFill({ courseId, topicId, items }: TechniqueProps) {
   if (all.length === 0) {
     return (
       <EmptyState title="Aún no hay frases para completar" action={<Link href={`/estudio/${courseId}/flashcards`} className={btnSecondary}>Crear flashcards</Link>}>
-        Las frases salen de las citas de tus tarjetas. Con más tarjetas {topicId ? "de este tema " : ""}aparecerán aquí.
+        Las frases salen de las citas de tus tarjetas, mientras el archivo siga en el curso. Con más tarjetas {topicId ? "de este tema " : ""}aparecerán aquí.
       </EmptyState>
     );
   }

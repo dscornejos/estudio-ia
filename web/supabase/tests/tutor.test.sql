@@ -171,11 +171,12 @@ begin
   select v_o, v_c, x.t, 'open', 'inspirado', '{"front":"¿Qué tiene el corazón?","back":"Cavidades"}', c.id, c.upload_id, x.p, 'El corazón tiene cuatro cavidades'
   from (values (v_t, 2), (v_t, 2), (v_other, 2), (v_other, 3), (v_other, 3), (v_other, 3)) x(t, p)
   join public.chunks c on c.upload_id = current_setting('test.tu')::uuid and c.page_start = x.p;
-  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 2) = v_t, 'no eligió el tema más frecuente de la página';
-  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 1) is null, 'inventó un tema';
+  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 2, '') = v_t, 'no eligió el tema más frecuente de la página';
+  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 1, 'El riñón') is null, 'inventó un tema';
+  assert public.tutor_card_topic(v_c, null, current_setting('test.tu')::uuid, 1, 'Las cavidades del corazón') = v_t, 'no reconoció el tema nombrado';
   select id into v_item from public.study_items where topic_id = v_other limit 1;
-  assert public.tutor_card_topic(v_c, v_item, current_setting('test.tu')::uuid, 2) = v_other, 'no usó el tema de la pregunta de partida';
-  assert not has_function_privilege('authenticated', 'public.tutor_card_topic(uuid, uuid, uuid, integer)', 'execute'), 'función interna expuesta';
+  assert public.tutor_card_topic(v_c, v_item, current_setting('test.tu')::uuid, 2, '') = v_other, 'no usó el tema de la pregunta de partida';
+  assert not has_function_privilege('authenticated', 'public.tutor_card_topic(uuid, uuid, uuid, integer, text)', 'execute'), 'función interna expuesta';
 end $$;
 set role authenticated;
 do $$ begin perform set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false); end $$;

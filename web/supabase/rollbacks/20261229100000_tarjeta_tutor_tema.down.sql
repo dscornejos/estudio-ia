@@ -39,4 +39,4 @@ begin
 end $$;
 revoke all on function public.save_tutor_card(uuid) from public, anon;
 grant execute on function public.save_tutor_card(uuid) to authenticated;
-drop function if exists public.tutor_card_topic(uuid, uuid, uuid, integer);
+drop function if exists public.tutor_card_topic(uuid, uuid, uuid, integer, text);
