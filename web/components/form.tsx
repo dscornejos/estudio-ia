@@ -72,7 +72,7 @@ export function Submit({ pending, children }: { pending: boolean; children: Reac
 /** Pantallas de cuenta: el formulario a un lado y el cielo al otro (arriba, en el celular). */
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="grid flex-1 grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-1">
+    <div className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-1">
       <div aria-hidden="true" className="relative h-32 overflow-hidden bg-linear-to-b from-noche to-noche-alta sm:h-44 lg:order-2 lg:h-auto">
         <Aurora id="cielo-cuenta" values={[0.35, 0.6, 0.45, 0.85, 0.7, 1, 0.8]} className="absolute inset-x-0 bottom-0 h-full w-full lg:h-3/4" />
       </div>

@@ -30,7 +30,10 @@ export async function signIn(page: Page, a: Account) {
 export const test = base.extend<{ ana: Account }>({
   ana: async ({ page }, provide) => {
     const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
+    page.on("pageerror", (e) => {
+      // WebKit anota como error cualquier petición que corta un cambio de página, aunque la app la capture.
+      if (!e.message.endsWith("due to access control checks.")) errors.push(`${page.url()}: ${e.message}`);
+    });
     const account = await newAccount();
     await signIn(page, account);
     await provide(account);

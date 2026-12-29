@@ -396,7 +396,7 @@ export function Reader({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="hidden lg:block">{pager}</div>
-        <form onSubmit={onGoto} noValidate className="flex items-center gap-2 lg:ml-auto">
+        <form onSubmit={onGoto} noValidate className="flex flex-wrap items-center gap-2 lg:ml-auto">
           <label htmlFor="goto">Ir a la página</label>
           <input ref={gotoRef} id="goto" inputMode="numeric" value={goto} onChange={(e) => setGoto(e.target.value)} aria-invalid={gotoError ? true : undefined} aria-describedby="goto-error" className={`${field} w-18!`} />
           <button type="submit" className={btnSecondary}>Ir</button>
@@ -404,7 +404,7 @@ export function Reader({
       </div>
       <p id="goto-error" role="alert" className="text-sm text-red-800 empty:hidden dark:text-red-300">{gotoError}</p>
 
-      <nav aria-label="Páginas" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-300 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-zinc-700">
+      <nav aria-label="Páginas" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-300 bg-surface pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden dark:border-zinc-700">
         <div className="mx-auto grid h-14 max-w-lg grid-cols-[3.5rem_1fr_3.5rem] items-stretch px-1">
           <button type="button" aria-label="Página anterior" className={turn} disabled={page <= 1} onClick={() => go(page - 1)}><Icon name="atras" size={26} /></button>
           <button type="button" className={turn} aria-label={`Página ${page} de ${total}. Ir a otra página`} onClick={() => gotoRef.current?.focus()}>Página {page} de {total}</button>

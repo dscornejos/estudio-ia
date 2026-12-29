@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useState, type FormEvent } from "react";
 import { Notice } from "@/components/form";
 import { btnSecondary, card, field, linkBtn, muted } from "@/components/styles";
@@ -79,9 +80,9 @@ export function SearchPanel({ courseId }: { courseId: string }) {
           {results.map((r) => (
             <li key={r.chunk_id} className="p-4 sm:px-5">
               <p className="font-medium">
-                <a href={`/estudio/${courseId}/archivos/${r.upload_id}?page=${r.page}`} className={linkBtn}>
+                <Link href={`/estudio/${courseId}/archivos/${r.upload_id}?page=${r.page}`} className={linkBtn}>
                   {r.file_name}
-                </a>, página {r.page}
+                </Link>, página {r.page}
               </p>
               <p className="mt-1.5 font-serif leading-relaxed"><Highlighted parts={r.snippet_parts} /></p>
             </li>

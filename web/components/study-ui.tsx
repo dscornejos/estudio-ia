@@ -67,9 +67,9 @@ export function PageShell({ children, narrow = false }: { children: ReactNode; n
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-blue-700 focus:px-4 focus:py-2 focus:text-white">
         Saltar al contenido
       </a>
-      <header data-chrome className={`mx-auto flex w-full items-center justify-between gap-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-6 sm:pt-5 ${width}`}>
+      <header data-chrome className={`mx-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:px-6 sm:pt-5 ${width}`}>
         <Wordmark />
-        <nav aria-label="Principal" className="flex gap-1">
+        <nav aria-label="Principal" className="flex flex-wrap gap-1">
           <NavLinks />
         </nav>
       </header>

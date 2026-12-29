@@ -39,6 +39,7 @@ La app privada de Diego corre en <https://estudiora-kappa.vercel.app> (Vercel Ho
 - Antes: base local en marcha y al día (`npm run db -- migration up`) y el worker cerrado. La primera vez, `npx playwright install chromium`.
 - Usa un Gemini falso: no gasta cuota. Crea cuentas `@e2e.estudiora.test` y las borra al terminar; se niega a correr si la base no es la local o si hay generaciones en cola.
 - Una sola prueba: `npm run e2e -- examen`. Sin volver a compilar: `npm run e2e -- --sin-compilar`. Si algo falla, las capturas quedan en `e2e/.salida/`.
+- En tamaño de teléfono: `E2E_MOVIL=1 npm run e2e` los corre como iPhone (WebKit, el motor de Safari) y como Android. Para el iPhone, `npx playwright install webkit`; o, sin instalarlo, un servidor de Playwright que ya lo tenga (imagen `mcr.microsoft.com/playwright`) en `E2E_WEBKIT_WS`. El repaso sin conexión no se prueba en WebKit, porque Playwright no sabe cortarle la red. Nada de esto reemplaza probar en un teléfono real.
 
 ## Base de datos
 

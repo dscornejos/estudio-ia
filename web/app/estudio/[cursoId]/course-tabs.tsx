@@ -25,7 +25,8 @@ const INSIDE: Record<string, string> = { subrayados: "material", archivos: "mate
 /** Separa los grupos del menú con una línea, sin rótulos. */
 const split = "border-t border-zinc-300/70 mt-2 pt-2 dark:border-zinc-700";
 
-const barItem = "flex w-full flex-col items-center gap-0.5 rounded-lg px-1 pt-2 pb-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500";
+// La letra de la barra no crece sin tope: con la letra grande, los cinco rótulos se pisaban.
+const barItem = "flex w-full min-w-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pt-2 pb-1.5 text-[length:min(0.75rem,3.4vw)] leading-4 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500";
 const on = "text-blue-700 dark:text-blue-300";
 const off = "text-zinc-600 dark:text-zinc-300";
 
@@ -60,13 +61,13 @@ export function CourseTabs({ cursoId, empty = false }: { cursoId: string; /** Cu
         </ul>
       </nav>
 
-      <nav aria-label="Secciones del curso" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-300 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-zinc-700">
+      <nav aria-label="Secciones del curso" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-300 bg-surface pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden dark:border-zinc-700">
         <ul className="mx-auto grid max-w-lg grid-cols-5 px-1">
           {tabs.filter((t) => t.bar).map((t) => (
             <li key={t.slug}>
               <Link href={t.href} aria-current={t.current ? "page" : undefined} className={`${barItem} ${t.current ? on : off}`}>
                 <Icon name={t.icon} size={24} />
-                {t.label}
+                <span className="max-w-full truncate">{t.label}</span>
               </Link>
             </li>
           ))}

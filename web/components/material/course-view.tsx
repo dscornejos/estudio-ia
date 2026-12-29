@@ -197,7 +197,7 @@ export function CourseView({ courseId }: { courseId: string }) {
               const reading = readingStatus(u);
               return (
               <li key={u.id} className="flex flex-col gap-1.5 p-4 sm:px-5">
-                <p className="font-serif text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{u.status === "listo" ? <a href={`/estudio/${courseId}/archivos/${u.id}`} className="rounded-sm hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-500">{u.file_name}</a> : u.file_name}</p>
+                <p className="font-serif text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{u.status === "listo" ? <Link href={`/estudio/${courseId}/archivos/${u.id}`} className="rounded-sm hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-500">{u.file_name}</Link> : u.file_name}</p>
                 <p className={`text-[0.95rem] ${muted}`}>
                   {KIND_LABELS[u.kind]}, {u.pages ? `${u.pages} ${u.pages === 1 ? "página" : "páginas"}, ` : ""}{formatBytes(u.bytes)}
                 </p>
@@ -218,9 +218,9 @@ export function CourseView({ courseId }: { courseId: string }) {
                 <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
                   {u.status === "listo" && (
                     <>
-                      <a href={`/estudio/${courseId}/archivos/${u.id}`} className={linkBtn}>
+                      <Link href={`/estudio/${courseId}/archivos/${u.id}`} className={linkBtn}>
                         Leer y subrayar<span className="sr-only"> {u.file_name}</span>
-                      </a>
+                      </Link>
                       <button type="button" onClick={() => void download(u)} className={linkBtn}>
                         Descargar<span className="sr-only"> {u.file_name}</span>
                       </button>

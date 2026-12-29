@@ -25,3 +25,4 @@
 {"input_tokens": 60894, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 20298, "phase": "build", "source": "estimate", "ts": "2026-12-29T18:54:47Z", "unit": "MAT-2912"}
 {"actor": "claude-code/opus-5.6", "input_tokens": 51324, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 17108, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-29T19:22:09Z", "unit": "OCR-2912"}
 {"input_tokens": 32115, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 10705, "phase": "build", "source": "estimate", "ts": "2026-12-29T19:40:32Z", "unit": "ENC-2912"}
+{"input_tokens": 4149, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 1383, "phase": "build", "source": "estimate", "tool": "claude-code", "ts": "2026-12-29T20:18:54Z", "unit": "MOV-2912"}

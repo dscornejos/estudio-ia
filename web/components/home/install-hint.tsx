@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { btnSecondary, card, linkBtn } from "@/components/study-ui";
+import { isIos } from "@/lib/platform";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 const KEY = "estudiora-sin-instalar";
@@ -9,7 +10,7 @@ const noop = () => () => {};
 
 /** En iPhone no hay aviso del navegador: se explica a mano. */
 const isIosBrowser = () =>
-  /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.matchMedia("(display-mode: standalone)").matches;
+  isIos(navigator.userAgent, navigator.maxTouchPoints) && !window.matchMedia("(display-mode: standalone)").matches;
 
 /** Ofrece instalar la app en el celular. Se puede descartar y no vuelve a salir. */
 export function InstallHint() {

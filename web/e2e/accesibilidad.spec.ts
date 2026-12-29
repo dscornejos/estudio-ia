@@ -31,3 +31,20 @@ for (const [name, options] of [["computadora, claro", { colorScheme: "light" }],
     await context.close();
   });
 }
+
+// Android agranda la letra de las páginas según el ajuste del teléfono: nada debe quedar fuera ni pisarse.
+test("con la letra al doble, los menús se acomodan sin desbordar ni pisarse", async ({ page, ana }) => {
+  test.setTimeout(90_000);
+  const course = await newCourse(ana);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const url of ["/estudio", "/cuenta", ...["plan", "flashcards", `archivos/${course.uploadId}`].map((s) => `/estudio/${course.id}/${s}`)]) {
+    await page.goto(url);
+    await expect(main(page).getByRole("heading").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: url }).toBeLessThanOrEqual(0);
+    // En la barra de abajo cada rótulo se queda en su columna.
+    const spilled = await page.evaluate(() => [...document.querySelectorAll("nav li > :is(a, button)")].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    expect(spilled, url).toEqual([]);
+  }
+});
