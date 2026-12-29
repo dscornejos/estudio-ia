@@ -4,7 +4,7 @@ import { NavLinks } from "@/components/nav-links";
 import { muted } from "@/components/styles";
 import type { Citation } from "@/lib/study/types";
 
-export { btnDanger, btnPrimary, btnSecondary, card, field, linkBtn, muted, warning } from "@/components/styles";
+export { btnDanger, btnPrimary, btnSecondary, card, field, footAction, linkBtn, muted, warning } from "@/components/styles";
 
 /** Bloque gris que late mientras carga algo (en vez de un texto "Cargando…"). */
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
@@ -25,7 +25,7 @@ export function ListSkeleton({ label, rows = 3 }: { label: string; rows?: number
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <section className="rounded-xl border-2 border-dashed border-zinc-300 p-6 sm:p-8 dark:border-zinc-600">
-      <h2 className="text-xl font-bold">{title}</h2>
+      <h3 className="text-xl font-bold">{title}</h3>
       {children && <p className={`mt-1.5 max-w-prose ${muted}`}>{children}</p>}
       {action && <div className="mt-5">{action}</div>}
     </section>

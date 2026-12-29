@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
 import { RichText } from "@/components/practice/rich-text";
-import { SessionEnd, StepCount, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
-import { btnPrimary, btnSecondary, card, EmptyState, field, muted } from "@/components/study-ui";
+import { SessionEnd, SessionBar, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
+import { btnPrimary, btnSecondary, card, EmptyState, field, footAction, muted } from "@/components/study-ui";
 import { exampleRounds, hiddenSteps, nextLevel, planExamples, stepsScore } from "@/lib/study/session-plan";
 import type { TechniqueItem } from "@/lib/study/technique-material";
 import { focusOnMount, QuestionStep, UnsavedNote, useAnswers } from "./question-step";
@@ -63,6 +63,7 @@ export function FadedExamples({ courseId, topicId, topics, items }: TechniquePro
         <UnsavedNote answers={answers} />
         <SessionEnd
           title={alone.some((r) => r.score === 1) ? "Ya lo resuelves por tu cuenta" : "Terminaste la serie"}
+          values={rounds.map((r) => r.score ?? 1)}
           courseId={courseId}
           failed={failed}
           onRetry={retry}
@@ -91,7 +92,7 @@ export function FadedExamples({ courseId, topicId, topics, items }: TechniquePro
   return (
     <div className="flex flex-col gap-4">
       <UnsavedNote answers={answers} />
-      <StepCount at={n} total={total} what="Problema" />
+      <SessionBar at={n} total={total} what="Problema" courseId={courseId} />
       {full && item.type === "mcq" && item.options.length > 0 ? (
         <FullChoice key={n} item={item} courseId={courseId} answers={answers} nextLabel={nextLabel} onDone={(s) => done([s === 1], s)} />
       ) : (
@@ -219,7 +220,7 @@ function Example({ item, courseId, hidden, again, nextLabel, onDone }: {
               <span className={`text-sm ${muted}`}>Es para ti y no se guarda. Si no puedes explicarlo, vuelve a leer el paso.</span>
             </label>
           )}
-          <button type="button" className={`${btnPrimary} self-start`} onClick={() => onDone(marks)}>{nextLabel}</button>
+          <div className={footAction}><button type="button" className={btnPrimary} onClick={() => onDone(marks)}>{nextLabel}</button></div>
         </div>
       )}
     </div>

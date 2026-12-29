@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { SessionEnd, StepCount, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
+import { SessionEnd, SessionBar, useTechniqueSession, type ItemResult, type TechniqueProps } from "@/components/techniques/session";
 import { btnPrimary, btnSecondary, EmptyState, field, muted, ProgressBar } from "@/components/study-ui";
 import { planMixed, topicChoices } from "@/lib/study/session-plan";
 import type { TechniqueItem } from "@/lib/study/technique-material";
@@ -60,7 +60,7 @@ export function MixedSession({ courseId, topicId, topics, items }: TechniqueProp
     return (
       <>
         <UnsavedNote answers={answers} />
-        <SessionEnd title={`Acertaste ${points(sum)} de ${steps.length}`} courseId={courseId} failed={failed} onRetry={retry} onAgain={start} again="Otra mezcla">
+        <SessionEnd title={`Acertaste ${points(sum)} de ${steps.length}`} values={results.map((r) => r.score)} courseId={courseId} failed={failed} onRetry={retry} onAgain={start} again="Otra mezcla">
           <ul className="flex flex-col gap-4">
             {[...byTopic].sort((a, b) => a[1].sum / a[1].total - b[1].sum / b[1].total).map(([name, t]) => (
               <li key={name} className="flex flex-col gap-1.5">
@@ -82,11 +82,10 @@ export function MixedSession({ courseId, topicId, topics, items }: TechniqueProp
   return (
     <div className="flex flex-col gap-4">
       <UnsavedNote answers={answers} />
-      <StepCount at={index + 1} total={steps.length} />
+      <SessionBar at={index + 1} total={steps.length} courseId={courseId} />
       <MixedQuestion
         key={step.item.id}
         step={step}
-        number={index + 1}
         courseId={courseId}
         answers={answers}
         last={last}
@@ -102,9 +101,8 @@ export function MixedSession({ courseId, topicId, topics, items }: TechniqueProp
 
 const points = (n: number) => String(n).replace(".", ",");
 
-function MixedQuestion({ step, number, courseId, answers, last, onScore, onNext }: {
+function MixedQuestion({ step, courseId, answers, last, onScore, onNext }: {
   step: Step;
-  number: number;
   courseId: string;
   answers: ReturnType<typeof useAnswers>;
   last: boolean;
@@ -119,7 +117,7 @@ function MixedQuestion({ step, number, courseId, answers, last, onScore, onNext 
     <QuestionStep
       item={item}
       courseId={courseId}
-      title={`Pregunta ${number}`}
+      title="Responde sin mirar el tema"
       answers={answers}
       onScore={onScore}
       onNext={onNext}

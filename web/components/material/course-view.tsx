@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/form";
+import { Icon } from "@/components/icons";
 import { api, errorMessage, formatBytes, isActive, KIND_LABELS, STATUS_LABELS, type Course, type Upload } from "@/components/material/api";
 import { ConfirmDialog } from "@/components/material/confirm-dialog";
 import { SearchPanel } from "@/components/material/search-panel";
-import { btnDanger, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
+import { btnDanger, btnPrimary, btnSecondary, card, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { UploadForm } from "@/components/material/upload-form";
 
 const STATUS_TONE: Partial<Record<Upload["status"], string>> = {
@@ -31,6 +32,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [delCourse, setDelCourse] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
+  /** Formulario abierto cuando ya hay archivos. */
+  const [adding, setAdding] = useState(false);
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -112,22 +115,26 @@ export function CourseView({ courseId }: { courseId: string }) {
     );
   }
 
+  const any = (uploads?.length ?? 0) > 0;
+  const ready = uploads?.some((u) => u.status === "listo") ?? false;
   const pct = storage ? Math.min(100, Math.round((storage.used_bytes / storage.quota_bytes) * 100)) : 0;
   return (
     <>
-      <section aria-labelledby="subir" className="flex flex-col gap-3">
-        <h2 id="subir" className="text-2xl font-bold">Subir material</h2>
-        <UploadForm courseId={courseId} onUploaded={() => void loadUploads()} />
-      </section>
-
-      <section aria-labelledby="archivos" className="flex flex-col gap-4 pt-6">
-        <h2 id="archivos" className="text-xl font-bold">Archivos</h2>
-        {storage && (
-          <div>
-            <label htmlFor="cuota" className={`text-[0.95rem] ${muted}`}>
-              {formatBytes(storage.used_bytes)} de {formatBytes(storage.quota_bytes)} usados
-            </label>
-            <progress id="cuota" max={storage.quota_bytes} value={storage.used_bytes} className="mt-1.5 block w-full" aria-label={`Espacio usado: ${pct}%`} />
+      <section aria-labelledby="archivos" className="flex flex-col gap-4">
+        <h2 id="archivos" className="text-2xl font-bold">Material</h2>
+        {/* Sin archivos, subir es lo único que hay que hacer; con archivos, primero van ellos. Un solo formulario, para no perder el avance. */}
+        {uploads !== null && !listError && (
+          <div className="flex flex-col gap-3">
+            {any ? (
+              <button type="button" className={`${btnSecondary} w-full sm:w-auto sm:self-start`} aria-expanded={adding} aria-controls="subir" onClick={() => setAdding((v) => !v)}>
+                {adding ? "Cerrar" : <><Icon name="subir" size={20} />Subir más material</>}
+              </button>
+            ) : (
+              <p className={`max-w-prose text-lg ${muted}`}>De aquí salen tus flashcards, ejercicios y simulacros. Empieza con lo que tengas a mano.</p>
+            )}
+            <div id="subir" hidden={any && !adding}>
+              <UploadForm courseId={courseId} onUploaded={() => { setAdding(true); void loadUploads(); }} />
+            </div>
           </div>
         )}
         {actionError && <Notice>{actionError}</Notice>}
@@ -138,9 +145,7 @@ export function CourseView({ courseId }: { courseId: string }) {
           </div>
         ) : uploads === null ? (
           <ListSkeleton label="Cargando archivos…" />
-        ) : uploads.length === 0 ? (
-          <EmptyState title="Todavía no hay material">Sube tus notas, libro, sílabo o un examen pasado.</EmptyState>
-        ) : (
+        ) : uploads.length === 0 ? null : (
           <ul className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700`}>
             {uploads.map((u) => (
               <li key={u.id} className="flex flex-col gap-1.5 p-4 sm:px-5">
@@ -176,12 +181,25 @@ export function CourseView({ courseId }: { courseId: string }) {
             ))}
           </ul>
         )}
+        {any && storage && (
+          <div>
+            <label htmlFor="cuota" className={`text-[0.95rem] ${muted}`}>
+              {formatBytes(storage.used_bytes)} de {formatBytes(storage.quota_bytes)} usados
+            </label>
+            <progress id="cuota" max={storage.quota_bytes} value={storage.used_bytes} className="mt-1.5 block w-full" aria-label={`Espacio usado: ${pct}%`} />
+          </div>
+        )}
+        {ready && (
+          <Link href={`/estudio/${courseId}/flashcards`} className={`${btnPrimary} w-full sm:w-auto sm:self-start`}>Ir a mis flashcards</Link>
+        )}
       </section>
 
-      <section aria-labelledby="buscar" className="flex flex-col gap-4 pt-6">
-        <h2 id="buscar" className="text-xl font-bold">Buscar</h2>
-        <SearchPanel courseId={courseId} />
-      </section>
+      {ready && (
+        <section aria-labelledby="buscar" className="flex flex-col gap-4 pt-6">
+          <h2 id="buscar" className="text-xl font-bold">Buscar en tu material</h2>
+          <SearchPanel courseId={courseId} />
+        </section>
+      )}
 
       <section aria-labelledby="peligro" className="flex flex-col gap-4 pt-6">
         <h2 id="peligro" className="text-xl font-bold">Borrar materia</h2>
