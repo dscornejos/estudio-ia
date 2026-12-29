@@ -18,3 +18,4 @@
 {"input_tokens": 140658, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 46886, "phase": "build", "source": "estimate", "ts": "2026-12-29T09:05:06Z", "unit": "QA-2912"}
 {"input_tokens": 156717, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 52239, "phase": "build", "source": "estimate", "ts": "2026-12-29T13:59:02Z", "unit": "PRUEBA-2"}
 {"input_tokens": 90834, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 30278, "phase": "build", "source": "estimate", "ts": "2026-12-29T14:08:03Z", "unit": "DU-11"}
+{"input_tokens": 90978, "note": "estimado: caracteres/4 de lo producido", "output_tokens": 30326, "phase": "build", "source": "estimate", "ts": "2026-12-29T14:24:38Z", "unit": "SEG-2912"}
