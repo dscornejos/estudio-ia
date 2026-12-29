@@ -6,7 +6,7 @@ import { StepCount } from "@/components/techniques/session";
 import { checkGap, type GapVerdict } from "@/lib/study/gap-answer";
 
 /** answer null: no hay respuesta escrita (un recuadro sin nombre) y la persona se califica al destapar. */
-export type RecallStep = { id: string; answer: string | null; clues?: string[] };
+export type RecallStep = { id: string; answer: string | null };
 export type RecallResult = { id: string; score: number };
 export type FigureState = { current: string; open: ReadonlySet<string>; scores: ReadonlyMap<string, number> };
 
@@ -14,11 +14,13 @@ export type FigureState = { current: string; open: ReadonlySet<string>; scores: 
  * Preguntar uno por uno lo que está tapado en una figura (lámina o mapa). Lo fallado vuelve una vez al
  * final, como práctica: no cambia el resultado.
  */
-export function RecallRun({ steps, known, what, question, figure, onEnd, onExit }: {
+export function RecallRun({ steps, known, what, question, clues, figure, onEnd, onExit }: {
   steps: RecallStep[];
   known: ReadonlySet<string>;
   what: string;
   question: string;
+  /** Pistas escritas de lo que se pregunta, según lo que ya está a la vista. */
+  clues?: (id: string, open: ReadonlySet<string>) => string[];
   /** open: lo que ya se puede ver. scores: cómo salió lo respondido. */
   figure: (s: FigureState) => ReactNode;
   onEnd: (results: RecallResult[]) => void;
@@ -45,6 +47,8 @@ export function RecallRun({ steps, known, what, question, figure, onEnd, onExit 
   const waiting = new Set(queue.slice(revealed ? at + 1 : at).map((s) => s.id));
   if (revealed) waiting.delete(step.id);
   const open = new Set(steps.map((s) => s.id).filter((id) => !waiting.has(id)));
+
+  const hints = revealed ? [] : (clues?.(step.id, open) ?? []);
 
   function next(score: number) {
     const all = step.again ? results : [...results, { id: step.id, score }];
@@ -75,11 +79,11 @@ export function RecallRun({ steps, known, what, question, figure, onEnd, onExit 
       </div>
       {figure({ current: step.id, open, scores: new Map(results.map((r) => [r.id, r.score])) })}
       <form onSubmit={check} className="sticky bottom-(--barra) z-10 -mx-4 flex flex-col gap-3 border-t border-zinc-300 bg-background px-4 py-3 sm:mx-0 sm:px-0 dark:border-zinc-700">
-        {step.clues && step.clues.length > 0 && !revealed && (
-          <ul className="flex max-h-24 flex-col gap-0.5 overflow-y-auto font-serif">{step.clues.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        {hints.length > 0 && (
+          <ul className="flex max-h-24 flex-col gap-0.5 overflow-y-auto font-serif">{hints.map((c, i) => <li key={i}>{c}</li>)}</ul>
         )}
         <div role="status" className="flex flex-col gap-1 empty:hidden">
-          {verdict && <p className="text-lg font-bold">{verdict.ok ? "¡Correcto!" : value.trim() ? "No coincide." : "Sigue siendo tuya para la próxima."}</p>}
+          {verdict && <p className="text-lg font-bold">{verdict.ok ? "¡Correcto!" : value.trim() ? "No coincide." : step.again ? "Queda para la próxima." : "Volverá al final."}</p>}
           {verdict && step.answer && (!verdict.ok || verdict.spelling) && <p>{verdict.ok ? "Se escribe" : "Era"} <strong className="font-serif">{step.answer}</strong>.{!verdict.ok && value.trim() && <> Escribiste «<span className="font-serif">{value.trim()}</span>».</>}</p>}
           {shown && <p className="font-semibold">¿Lo sabías?</p>}
         </div>

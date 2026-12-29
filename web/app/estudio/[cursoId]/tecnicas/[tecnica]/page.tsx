@@ -10,10 +10,12 @@ import { techniqueMaterial } from "@/lib/study/technique-queries";
 import { isTechnique, TECHNIQUES, type TechniqueId } from "@/lib/study/techniques";
 import { sessionOrRedirect } from "../../../session";
 import { AudioReview } from "./audio-review";
+import { ConceptMaps } from "./concept-maps";
 import { ExpressReview } from "./express-review";
 import { FadedExamples } from "./faded-examples";
 import { FreeRecall } from "./free-recall";
 import { GapFill } from "./gap-fill";
+import { ImageOcclusion } from "./image-occlusion";
 import { MixedSession } from "./mixed-session";
 import { StagedCase } from "./staged-case";
 import { TopicSheet } from "./topic-sheet";
@@ -29,6 +31,8 @@ const SCREENS: Record<TechniqueId, ComponentType<TechniqueProps>> = {
   "repaso-expres": ExpressReview,
   audio: AudioReview,
   ficha: TopicSheet,
+  imagenes: ImageOcclusion,
+  mapa: ConceptMaps,
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
