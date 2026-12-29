@@ -32,6 +32,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | TEC-2912B | DU | Tapar partes de imágenes y mapas conceptuales | M3 Práctica | review |
 | DU-11 | DU | Velocidad y repaso de flashcards sin conexión | M3 Práctica | review |
 | DU-12 | DU | Camino al examen: qué toca cada día, reparto del atraso y cierre | M2 Material y plan | review |
+| MAT-2912 | DU | Matemática: comprobar resultados y desarrollos sin IA, escribir fórmulas en el celular | M3 Práctica | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)
 

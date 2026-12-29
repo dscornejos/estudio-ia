@@ -1,4 +1,5 @@
 import type { ApiCorrection } from "@/lib/generation/client";
+import { checkable, checkAnswer } from "@/lib/math/answer";
 
 type Question = ApiCorrection["questions"][number];
 
@@ -36,4 +37,16 @@ export function totals(questions: Question[]): { score: number; max: number; pct
     }
   }
   return { score, max, pct: max > 0 ? Math.round((score / max) * 100) : null, pending };
+}
+
+/**
+ * Nota de una pregunta que la base no corrige, comparando la última línea escrita con la respuesta:
+ * 1 si equivale, 0 si es otra cosa, null si falta un detalle o no se puede saber (la dice la persona).
+ */
+export function autoScore(q: Question): 0 | 1 | null {
+  if (q.correct !== null || q.item.type === "mcq" || !checkable(q.item.back)) return null;
+  const last = (q.answer ?? "").trim().split("\n").at(-1) ?? "";
+  if (last === "") return null;
+  const { status } = checkAnswer(q.item.back!, last);
+  return status === "bien" ? 1 : status === "mal" ? 0 : null;
 }

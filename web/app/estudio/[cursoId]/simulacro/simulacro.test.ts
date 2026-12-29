@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiCorrection } from "@/lib/generation/client";
 import { expiredAttempt, openAttempt } from "./draft";
-import { byTopic, totals } from "./results";
+import { autoScore, byTopic, totals } from "./results";
 
 type Q = ApiCorrection["questions"][number];
 const q = (topic: string | null, correct: boolean | null, self: number | null = null, points = 1) => ({ position: 1, points, answer: null, topic, correct, self, item: {} }) as unknown as Q;
@@ -40,5 +40,16 @@ describe("expiredAttempt", () => {
     expect(expiredAttempt([ultimo], 90, now, read)).toBeNull();
     expect(expiredAttempt([{ ...ultimo, submitted_at: now }], 30, now, read)).toBeNull();
     expect(expiredAttempt([{ ...ultimo, id: "vacio" }], 30, now, read)).toBeNull();
+  });
+});
+
+describe("corregir solo un problema del simulacro", () => {
+  const ex = (answer: string | null, back = "4.9 L/min", correct: boolean | null = null) => ({ ...q("GC", correct), answer, item: { type: "exercise", back } }) as unknown as Q;
+  it("mira la última línea escrita", () => {
+    expect(autoScore(ex("GC = 70 * 70\n4900 mL/min\n"))).toBe(1);
+    expect(autoScore(ex("4.9 L/min\n12 L/min"))).toBe(0);
+  });
+  it("deja a la persona lo dudoso, lo vacío y lo que no es un número", () => {
+    for (const x of [ex("4.9"), ex("no me salió nada"), ex(null), ex("  "), ex("5", "Aumenta la precarga"), ex("4.9 L/min", "4.9 L/min", true)]) expect(autoScore(x)).toBeNull();
   });
 });

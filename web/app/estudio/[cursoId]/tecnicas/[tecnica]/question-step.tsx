@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { SourceNote } from "@/components/generation/source-note";
+import { AnswerCheck } from "@/components/practice/answer-check";
+import { MathLine } from "@/components/practice/math-field";
 import { letter, ReviewedOptions, SelfGrade, SolutionSteps } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
 import { btnPrimary, btnSecondary, card, field, footAction, linkBtn, warning } from "@/components/study-ui";
 import { focusOnMount } from "@/components/techniques/session";
 import { postJson, type SelfScore } from "@/lib/generation/client";
+import { checkable } from "@/lib/math/answer";
 import type { TechniqueItem } from "@/lib/study/technique-material";
 import { tutorHref } from "@/lib/tutor/client";
 
@@ -80,7 +83,7 @@ export function Correction({ item, courseId, chosen }: { item: TechniqueItem; co
 
 /**
  * Una pregunta: intentar, corregir y seguir. Quien la usa le pone key={item.id} para empezar de cero.
- * La opción múltiple se corrige sola; en las demás la persona dice cómo le fue.
+ * La opción múltiple y los resultados con número o fórmula se corrigen solos; en las demás la persona dice cómo le fue.
  */
 export function QuestionStep({ item, courseId, title, before, after, record = true, answers, onScore, onNext, nextLabel }: {
   item: TechniqueItem;
@@ -100,8 +103,11 @@ export function QuestionStep({ item, courseId, title, before, after, record = tr
   const [choice, setChoice] = useState<string | null>(null);
   const [solved, setSolved] = useState(false);
   const [draft, setDraft] = useState("");
+  const [work, setWork] = useState("");
+  const [matched, setMatched] = useState(false);
   const [self, setSelf] = useState<SelfScore | null>(null);
   const mcq = item.type === "mcq" && item.options.length > 0;
+  const checks = useMemo(() => !mcq && checkable(item.back), [mcq, item.back]);
   const open = solved || choice !== null;
 
   function choose(o: string) {
@@ -116,6 +122,12 @@ export function QuestionStep({ item, courseId, title, before, after, record = tr
     if (record) void answers.save(item.id, { self: s });
   }
 
+  function right(tries: number) {
+    setMatched(true);
+    setSolved(true);
+    grade(tries >= 3 ? 0.5 : 1);
+  }
+
   return (
     <div className={`${card} flex flex-col gap-4 p-5 sm:p-7`}>
       <h3 tabIndex={-1} ref={focusOnMount} className="text-lg font-bold focus:outline-none">{title}</h3>
@@ -124,19 +136,19 @@ export function QuestionStep({ item, courseId, title, before, after, record = tr
       {mcq && !open && <OptionButtons options={item.options} onChoose={choose} label="Opciones" />}
       {!mcq && !open && (
         <>
-          <textarea aria-label="Tu respuesta (no se guarda)" placeholder="Escribe aquí tu respuesta para compararla después" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} className={field} />
+          {checks ? <AnswerCheck expected={item.back ?? ""} about="esta pregunta" value={draft} onChange={setDraft} work={work} onWork={setWork} onRight={right} /> : <textarea aria-label="Tu respuesta (no se guarda)" placeholder="Escribe aquí tu respuesta para compararla después" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} className={field} />}
           <button type="button" className={`${btnSecondary} self-start`} onClick={() => setSolved(true)}>Ver solución</button>
         </>
       )}
       {open && (
         <div className="flex flex-col gap-4">
           <p tabIndex={-1} ref={focusOnMount} className="text-lg font-bold focus:outline-none">
-            {mcq ? (choice === item.back ? "¡Correcto!" : "No era esa. Revisa por qué antes de seguir.") : "Compara tu respuesta con la solución."}
+            {matched ? "¡Correcto!" : mcq ? (choice === item.back ? "¡Correcto!" : "No era esa. Revisa por qué antes de seguir.") : "Compara tu respuesta con la solución."}
           </p>
-          {!mcq && draft.trim() && <p>Tu respuesta: <span className="font-serif"><RichText text={draft} /></span></p>}
+          {!mcq && draft.trim() && <p className="max-w-full overflow-x-auto">Tu respuesta: <span className="font-serif">{checks ? <MathLine text={draft} /> : <RichText text={draft} />}</span></p>}
           {after}
           <Correction item={item} courseId={courseId} chosen={choice} />
-          {!mcq && <SelfGrade value={self} busy={self !== null} about="esta pregunta" onGrade={grade} />}
+          {!mcq && !matched && <SelfGrade value={self} busy={self !== null} about="esta pregunta" onGrade={grade} />}
           {(mcq || self !== null) && <div className={footAction}><button type="button" className={btnPrimary} onClick={onNext}>{nextLabel}</button></div>}
         </div>
       )}

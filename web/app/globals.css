@@ -309,3 +309,11 @@
     display: none;
   }
 }
+
+/* Una fórmula ancha se desliza dentro de su bloque; la página del celular no se ensancha. */
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}

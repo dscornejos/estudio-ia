@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SourceNote } from "@/components/generation/source-note";
 import { NightPanel } from "@/components/night-panel";
+import { MathLine } from "@/components/practice/math-field";
 import { ItemTags, ReviewedOptions, SelfGrade, SolutionSteps } from "@/components/practice/review";
 import { RichText } from "@/components/practice/rich-text";
 import { btnPrimary, btnSecondary, card, linkBtn, ProgressBar, warning } from "@/components/study-ui";
 import { postJson, type ApiCorrection, type SelfScore } from "@/lib/generation/client";
 import { tutorHref } from "@/lib/tutor/client";
-import { byTopic, questionScore, totals } from "./results";
+import { autoScore, byTopic, questionScore, totals } from "./results";
 
 const num = (n: number) => n.toLocaleString("es-PE", { maximumFractionDigits: 1 });
 
@@ -40,18 +41,35 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
   const isMissed = (q: (typeof questions)[number]) => (questionScore(q) ?? 1) < 1;
   const missed = questions.filter(isMissed).length;
 
-  async function grade(itemId: string, self: SelfScore) {
+  async function grade(itemId: string, self: SelfScore): Promise<boolean> {
     setSaving(itemId);
     try {
       await postJson(`/api/attempts/${correction.id}`, { item_id: itemId, self }, "PATCH");
       setQuestions((qs) => qs.map((q) => (q.item.id === itemId ? { ...q, self } : q)));
       setError("");
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar.");
+      return false;
     } finally {
       setSaving("");
     }
   }
+
+  const auto = useMemo(() => new Map(correction.questions.map((q) => [q.item.id, autoScore(q)])), [correction]);
+  // Los resultados con número o fórmula se anotan solos; se pueden cambiar. En orden: cada nota relee el intento.
+  const noted = useRef(false);
+  /** Lo que la persona ya calificó a mano manda sobre la corrección automática. */
+  const byHand = useRef(new Set<string>());
+  useEffect(() => {
+    if (noted.current) return;
+    noted.current = true;
+    const pending = correction.questions.filter((q) => auto.get(q.item.id) !== null && q.self === null);
+    void (async () => {
+      for (const q of pending) if (!byHand.current.has(q.item.id) && !(await grade(q.item.id, auto.get(q.item.id)!))) return;
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [correction, auto]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -130,7 +148,13 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
                 </>
               ) : (
                 <>
-                  <p>{q.answer?.trim() ? <>Tu respuesta: <RichText text={q.answer} /></> : "Sin responder"}</p>
+                  {auto.get(q.item.id) === 1 && <p className="font-bold text-blue-700 dark:text-blue-300">Tu resultado coincide</p>}
+                  {auto.get(q.item.id) === 0 && <p className="font-bold text-red-800 dark:text-red-300">Tu resultado no coincide</p>}
+                  {q.answer?.trim() ? (
+                    <div className="max-w-full overflow-x-auto">
+                      Tu respuesta: {q.item.type === "exercise" ? q.answer.trim().split("\n").map((l, n) => <div key={n} className="font-serif"><MathLine text={l} /></div>) : <RichText text={q.answer} />}
+                    </div>
+                  ) : <p>Sin responder</p>}
                   <p className="font-serif font-semibold">Respuesta modelo: <RichText text={q.item.back ?? ""} /></p>
                 </>
               )}
@@ -141,7 +165,10 @@ export function MockResults({ correction, courseId, timedOut, onBack }: Props) {
                 Preguntar al tutor<span className="sr-only"> por la pregunta {i + 1} (se abre en otra pestaña)</span>
               </a>
               {q.correct === null && (
-                <SelfGrade value={q.self as SelfScore | null} busy={saving === q.item.id} about={`la pregunta ${i + 1}`} onGrade={(s) => void grade(q.item.id, s)} />
+                <SelfGrade value={q.self as SelfScore | null} busy={saving === q.item.id} about={`la pregunta ${i + 1}`} onGrade={(s) => {
+                  byHand.current.add(q.item.id);
+                  void grade(q.item.id, s);
+                }} />
               )}
             </li>
           ),

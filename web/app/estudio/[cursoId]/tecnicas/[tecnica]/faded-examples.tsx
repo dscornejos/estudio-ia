@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SourceNote } from "@/components/generation/source-note";
+import { looksMath, MathField, MathLine } from "@/components/practice/math-field";
 import { RichText } from "@/components/practice/rich-text";
 import { SessionEnd, SessionBar, useTechniqueSession, type TechniqueProps } from "@/components/techniques/session";
 import { btnPrimary, btnSecondary, card, EmptyState, field, footAction, muted } from "@/components/study-ui";
@@ -151,6 +152,7 @@ function Example({ item, courseId, hidden, again, nextLabel, onDone }: {
   const [revealed, setRevealed] = useState(false);
   const [why, setWhy] = useState("");
   const complete = marks.length === hidden;
+  const math = looksMath(item.front);
   const active = shown + marks.length;
   // El paso del medio suele ser donde se decide el método.
   const asked = Math.floor(steps.length / 2);
@@ -180,7 +182,7 @@ function Example({ item, courseId, hidden, again, nextLabel, onDone }: {
               <li key={i} className="flex flex-col gap-0.5 font-serif text-[1.05rem]">
                 {label}
                 <RichText text={s} />
-                {drafts[m].trim() && <span className={`text-base ${muted}`}>Tu intento: <RichText text={drafts[m]} /></span>}
+                {drafts[m].trim() && <span className={`text-base ${muted}`}>Tu intento: {math ? <MathLine text={drafts[m]} /> : <RichText text={drafts[m]} />}</span>}
                 <span className={`font-sans text-sm font-semibold ${marks[m] ? "text-blue-700 dark:text-blue-300" : "text-amber-800 dark:text-amber-300"}`}>{marks[m] ? "Te salió" : "No te salió"}</span>
               </li>
             );
@@ -191,7 +193,7 @@ function Example({ item, courseId, hidden, again, nextLabel, onDone }: {
               {label}
               {revealed ? (
                 <>
-                  {draft.trim() && <p>Tu intento: <span className="font-serif"><RichText text={draft} /></span></p>}
+                  {draft.trim() && <p>Tu intento: <span className="font-serif">{math ? <MathLine text={draft} /> : <RichText text={draft} />}</span></p>}
                   <p tabIndex={-1} ref={focusOnMount} className="font-serif text-[1.05rem] focus:outline-none"><RichText text={s} /></p>
                   <div role="group" aria-label={`Cómo te fue en el paso ${i + 1}`} className="flex flex-wrap gap-2">
                     <button type="button" className={btnSecondary} onClick={() => mark(true)}>Me salió</button>
@@ -201,7 +203,11 @@ function Example({ item, courseId, hidden, again, nextLabel, onDone }: {
               ) : (
                 <>
                   {/* En el segundo paso borrado y siguientes el foco pasa al campo; en el primero, al título. */}
-                  <textarea ref={marks.length > 0 ? focusOnMount : undefined} aria-label={`Tu paso ${i + 1} (no se guarda)`} placeholder="¿Qué harías en este paso?" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} className={field} />
+                  {math ? (
+                    <MathField label={`Tu paso ${i + 1} (no se guarda)`} hideLabel focus={marks.length > 0} placeholder="¿Qué harías en este paso?" value={draft} onChange={setDraft} onEnter={() => draft.trim() && setRevealed(true)} />
+                  ) : (
+                    <textarea ref={marks.length > 0 ? focusOnMount : undefined} aria-label={`Tu paso ${i + 1} (no se guarda)`} placeholder="¿Qué harías en este paso?" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} className={field} />
+                  )}
                   <button type="button" className={`${btnPrimary} self-start`} onClick={() => setRevealed(true)}>Ver el paso</button>
                 </>
               )}
