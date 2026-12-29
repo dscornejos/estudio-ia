@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NightPanel } from "@/components/night-panel";
 import { useFocusChrome } from "@/components/use-focus-chrome";
 import { btnPrimary, btnSecondary, card, linkBtn, muted, ProgressBar } from "@/components/study-ui";
@@ -67,6 +67,11 @@ export function SessionEnd({ title, values = [], children, courseId, failed, onR
   onAgain?: () => void;
   again?: string;
 }) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.result = "on";
+    return () => void delete root.dataset.result;
+  }, []);
   return (
     <section aria-labelledby="fin" className="flex animate-fade-up flex-col gap-5">
       {/* El foco pasa al resultado: quien usa lector de pantalla se entera de que terminó. */}

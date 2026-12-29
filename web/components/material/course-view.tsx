@@ -69,6 +69,16 @@ export function CourseView({ courseId }: { courseId: string }) {
     };
   }, [polling, uploads, loadUploads]);
 
+  const any = (uploads?.length ?? 0) > 0;
+  const ready = uploads?.some((u) => u.status === "listo") ?? false;
+  // Al quedar listo el primer archivo, el menú del curso deja de pedir material.
+  const hadReady = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (uploads === null) return;
+    if (hadReady.current === false && ready) router.refresh();
+    hadReady.current = ready;
+  }, [uploads, ready, router]);
+
   async function download(u: Upload) {
     setActionError(null);
     try {
@@ -115,8 +125,6 @@ export function CourseView({ courseId }: { courseId: string }) {
     );
   }
 
-  const any = (uploads?.length ?? 0) > 0;
-  const ready = uploads?.some((u) => u.status === "listo") ?? false;
   const pct = storage ? Math.min(100, Math.round((storage.used_bytes / storage.quota_bytes) * 100)) : 0;
   return (
     <>
@@ -181,6 +189,9 @@ export function CourseView({ courseId }: { courseId: string }) {
             ))}
           </ul>
         )}
+        {ready && (
+          <Link href={`/estudio/${courseId}/flashcards`} className={`${btnPrimary} w-full sm:w-auto sm:self-start`}>Seguir con las flashcards</Link>
+        )}
         {any && storage && (
           <div>
             <label htmlFor="cuota" className={`text-[0.95rem] ${muted}`}>
@@ -188,9 +199,6 @@ export function CourseView({ courseId }: { courseId: string }) {
             </label>
             <progress id="cuota" max={storage.quota_bytes} value={storage.used_bytes} className="mt-1.5 block w-full" aria-label={`Espacio usado: ${pct}%`} />
           </div>
-        )}
-        {ready && (
-          <Link href={`/estudio/${courseId}/flashcards`} className={`${btnPrimary} w-full sm:w-auto sm:self-start`}>Ir a mis flashcards</Link>
         )}
       </section>
 

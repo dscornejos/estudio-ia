@@ -117,7 +117,7 @@ function MixedQuestion({ step, courseId, answers, last, onScore, onNext }: {
     <QuestionStep
       item={item}
       courseId={courseId}
-      title="Responde sin mirar el tema"
+      title="Responde sin saber el tema"
       answers={answers}
       onScore={onScore}
       onNext={onNext}

@@ -52,12 +52,15 @@ async function Screen({ params, searchParams }: Pick<Props, "params" | "searchPa
     <>
       <div data-chrome className="flex flex-col gap-3">
         <h2 id="t" className="text-2xl font-bold">{t.name}</h2>
+        {/* Al terminar se esconde (data-result): lo primero es el resultado. */}
+        <div data-intro className="flex flex-col gap-3">
         <p className="max-w-prose">{t.what}</p>
         <details className={`max-w-prose ${muted}`}>
           <summary className="font-medium">Por qué funciona</summary>
           <p className="mt-1">{t.why}</p>
         </details>
         <TopicPicker key={topic} topics={m.topics} value={topic} />
+        </div>
       </div>
       <View key={topic ?? "todos"} courseId={cursoId} topicId={topic} topics={m.topics} items={m.items} />
     </>
