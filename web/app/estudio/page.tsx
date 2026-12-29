@@ -12,7 +12,7 @@ import { personalizeToday } from "@/lib/study/learner/today";
 import { studyPreferences } from "@/lib/study/queries";
 import { daysUntil, examLabel } from "@/lib/study/suggestions";
 import { activity, dailyGoal, pickToday, type TodayAction, type TodayCourse } from "@/lib/study/today";
-import { courseCounts, recentReviews } from "@/lib/study/today-queries";
+import { courseCounts, reviewDays } from "@/lib/study/today-queries";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sessionOrRedirect } from "./session";
 
@@ -37,7 +37,12 @@ async function personalized(sb: SupabaseClient, action: TodayAction, course: Tod
 
 async function Courses() {
   const sb = await sessionOrRedirect();
-  const courses = await sb.from("courses").select("id, name, subject_area, exam_date").order("created_at", { ascending: false });
+  const [courses, counts, reviews, prefs] = await Promise.all([
+    sb.from("courses").select("id, name, subject_area, exam_date").order("created_at", { ascending: false }),
+    courseCounts(sb),
+    reviewDays(sb),
+    studyPreferences(sb),
+  ]);
   if (courses.error) return <EmptyState title="No pudimos cargar tus cursos">Inténtalo de nuevo en un momento.</EmptyState>;
   if (!courses.data?.length) {
     return (
@@ -47,13 +52,8 @@ async function Courses() {
       </>
     );
   }
-  const [counts, reviews, prefs] = await Promise.all([
-    courseCounts(sb, courses.data.map((c) => c.id)),
-    recentReviews(sb),
-    studyPreferences(sb),
-  ]);
   // Sin los conteos no se inventa un "qué toca": la lista igual se muestra.
-  const list: TodayCourse[] | null = counts && courses.data.map((c) => ({ id: c.id, name: c.name, examDays: daysUntil(c.exam_date), ...counts.get(c.id)! }));
+  const list: TodayCourse[] | null = counts && courses.data.map((c) => ({ id: c.id, name: c.name, examDays: daysUntil(c.exam_date), ...(counts.get(c.id) ?? { due: 0, cards: 0, materials: 0 }) }));
   const general = list && pickToday(list);
   const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!));
   const act = reviews && activity(reviews);

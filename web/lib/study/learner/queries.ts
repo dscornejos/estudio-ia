@@ -10,9 +10,6 @@ import { recommendTechniques, techniqueGains, type Recommendation, type Techniqu
 export type LearnerSettings = { adapt_intervals: boolean; adapt_practice: boolean; adapt_session: boolean; best_time: Bucket | null; learn_since: string | null };
 export const DEFAULT_SETTINGS: LearnerSettings = { adapt_intervals: true, adapt_practice: true, adapt_session: true, best_time: null, learn_since: null };
 
-const EVENT_COLUMNS = "course_id, topic_id, kind, score, at, confidence, cause, difficulty";
-const PAGE = 1000; // tope de filas por respuesta de PostgREST
-const MAX_PAGES = 4;
 
 /** Ajustes del perfil (RLS); los de por defecto si nunca los tocó. null si no se pudieron leer. */
 export async function learnerSettings(sb: SupabaseClient): Promise<LearnerSettings | null> {
@@ -21,21 +18,18 @@ export async function learnerSettings(sb: SupabaseClient): Promise<LearnerSettin
   return (data as LearnerSettings | null) ?? DEFAULT_SETTINGS;
 }
 
-/** Lo respondido en los últimos 180 días, hasta 4000 respuestas, de lo más nuevo a lo más antiguo. */
+type EventRow = [string, string | null, LearnerEvent["kind"], number, string, LearnerEvent["confidence"], LearnerEvent["cause"], number | null];
+
+/**
+ * Lo respondido en los últimos 180 días, de lo más nuevo a lo más antiguo: las 4000 respuestas más
+ * recientes y, con courseId, también las 4000 de esa materia (función learner_recent). null si falla.
+ */
 export async function learnerEvents(sb: SupabaseClient, courseId?: string): Promise<LearnerEvent[] | null> {
-  const since = new Date(Date.now() - 180 * 86_400_000).toISOString();
-  const out: LearnerEvent[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const all = sb.from("learner_events").select(EVENT_COLUMNS).gte("at", since);
-    const { data, error } = await (courseId ? all.eq("course_id", courseId) : all)
-      .order("at", { ascending: false })
-      .order("study_item_id")
-      .range(page * PAGE, (page + 1) * PAGE - 1);
-    if (error) return null;
-    out.push(...((data ?? []) as LearnerEvent[]).map((e) => ({ ...e, score: Number(e.score) })));
-    if ((data ?? []).length < PAGE) break;
-  }
-  return out;
+  const { data, error } = await sb.rpc("learner_recent", { p_course_id: courseId ?? null });
+  if (error) return null;
+  return ((data ?? []) as EventRow[]).map(([course_id, topic_id, kind, score, at, confidence, cause, difficulty]) => ({
+    course_id, topic_id, kind, score: Number(score), at, confidence, cause, difficulty,
+  }));
 }
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -44,24 +38,17 @@ export type CourseProfile = { profile: Profile; settings: LearnerSettings; event
 
 /** Perfil del estudiante en una materia. null si algo no se pudo leer: mejor nada que un perfil a medias. */
 export async function courseProfile(sb: SupabaseClient, courseId: string): Promise<CourseProfile | null> {
-  const [settings, recent, topics, strength, memory] = await Promise.all([
+  const [settings, events, topics, strength, memory] = await Promise.all([
     learnerSettings(sb),
-    learnerEvents(sb),
+    learnerEvents(sb, courseId),
     sb.from("topics").select("id, name").eq("course_id", courseId).order("position").limit(100),
     sb.from("topic_strength").select("topic_id, name, strength, answers, measured, belief").eq("course_id", courseId),
     sb.rpc("learner_memory", { p_course_id: courseId }),
   ]);
   const error = topics.error ?? strength.error ?? memory.error;
-  if (!settings || !recent || error) {
+  if (!settings || !events || error) {
     log("error", { event: "learner_profile_failed", error_code: error?.code ?? "unknown" });
     return null;
-  }
-  // Si otras materias llenaron el tope, las respuestas de esta se piden aparte.
-  let events = recent;
-  if (recent.length >= PAGE * MAX_PAGES) {
-    const own = await learnerEvents(sb, courseId);
-    if (!own) return null;
-    events = [...own, ...recent.filter((e) => e.course_id !== courseId)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
   const profile = buildProfile(courseId, {
     events,

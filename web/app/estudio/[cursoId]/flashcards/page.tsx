@@ -30,9 +30,9 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   const practice = (await searchParams).practica === "1";
   if (!isUuid(cursoId)) notFound();
   const sb = await sessionOrRedirect();
-  const [prefs, settings] = await Promise.all([studyPreferences(sb), learnerSettings(sb)]);
+  const [prefs, settings, recent] = await Promise.all([studyPreferences(sb), learnerSettings(sb), learnerEvents(sb)]);
   const adapt = !!settings?.adapt_session;
-  const events = adapt ? await learnerEvents(sb) : null;
+  const events = adapt ? recent : null;
   const size = events ? sessionCards(prefs.daily_cards, sessionLength(events)) : { cards: prefs.daily_cards, reason: null };
   const r = await dueCards(sb, cursoId, size.cards, practice, adapt);
   if ("error" in r) {
