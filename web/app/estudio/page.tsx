@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { NewCourseForm } from "@/components/material/new-course-form";
 import { EmptyState, linkBtn, ListSkeleton, muted, PageShell } from "@/components/study-ui";
@@ -7,7 +8,9 @@ import { FirstSteps } from "@/components/home/first-steps";
 import { InstallHint } from "@/components/home/install-hint";
 import { TodayPanel } from "@/components/home/today-panel";
 import { bucketOf } from "@/lib/study/learner/profile";
-import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
+import { examToday } from "@/lib/study/exam/activity";
+import { examResults, loadExamPath } from "@/lib/study/exam/queries";
+import { courseMaterial, courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
 import { personalizeToday } from "@/lib/study/learner/today";
 import { studyPreferences } from "@/lib/study/queries";
 import { daysUntil, examLabel } from "@/lib/study/suggestions";
@@ -20,17 +23,21 @@ import { sessionOrRedirect } from "./session";
 export const metadata: Metadata = { title: "Mis cursos · Estudiora" };
 
 /** Ajusta el siguiente paso a lo que la app aprendió; si no se puede leer el perfil, queda el general. */
-async function personalized(sb: SupabaseClient, action: TodayAction, course: TodayCourse): Promise<TodayAction> {
+async function personalized(sb: SupabaseClient, action: TodayAction, course: TodayCourse, dailyCards: number): Promise<TodayAction> {
   if (course.cards === 0) return action;
-  const p = await courseProfile(sb, course.id);
+  const [p, material] = await Promise.all([courseProfile(sb, course.id), courseMaterial(sb, course.id)]);
   if (!p?.settings.adapt_session) return action;
+  if (course.examDays !== null) {
+    const found = await loadExamPath(sb, course.id, { dailyCards, hasCards: true, profile: p, material });
+    if (found) return examToday(action, { due: course.due, examDays: found.examDays, courseName: course.name, path: found.path, activity: found.activity });
+  }
   const measured = p.profile.time.known ? p.profile.time.value.best : null;
   return personalizeToday(action, {
     due: course.due,
     cards: course.cards,
     courseName: course.name,
     profile: p.profile,
-    recommendations: await recommendationsFor(sb, course.id, p),
+    recommendations: await recommendationsFor(sb, course.id, p, material),
     bestTime: p.settings.best_time ?? measured,
     now: bucketOf(new Date().toISOString()),
   });
@@ -61,7 +68,10 @@ async function Courses() {
     return { id: c.id, name: c.name, examDays: daysUntil(c.exam_date), cards: n.cards, materials: n.materials, due: n.reviews + entering, waiting: n.fresh - entering };
   });
   const general = list && pickToday(list);
-  const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!));
+  const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!, prefs.daily_cards));
+  const over = courses.data.filter((c) => c.exam_date && daysUntil(c.exam_date) === null);
+  const results = await examResults(sb, over.map((c) => c.id));
+  const toClose = results ? over.filter((c) => !results.some((r) => r.course_id === c.id && r.exam_date === c.exam_date)) : [];
   // La guía de arranque es para quien nunca repasó, no para quien vuelve tras meses.
   const ever = reviews && reviews.length === 0 ? await sb.from("reviews").select("id", { count: "exact", head: true }) : null;
   const neverReviewed = !!ever && !ever.error && ever.count === 0;
@@ -69,6 +79,12 @@ async function Courses() {
   return (
     <>
     {action && act && <TodayPanel action={action} activity={act} goal={dailyGoal(prefs.daily_cards, act.today, totalDue)} />}
+    {toClose.map((c) => (
+      <p key={c.id} className="flex flex-wrap items-baseline gap-x-3">
+        <span>Ya pasó tu examen de <span className="font-serif font-semibold">{c.name}</span>.</span>
+        <Link href={`/estudio/${c.id}/plan`} className={`${linkBtn} py-1`}>Contar cómo te fue</Link>
+      </p>
+    ))}
     {list && neverReviewed && (
       <FirstSteps done={{ course: true, material: list.some((c) => c.materials > 0), cards: list.some((c) => c.cards > 0), review: false }} />
     )}

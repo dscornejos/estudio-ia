@@ -16,7 +16,10 @@ const tabCls = "-mb-px border-b-2 border-transparent px-1 py-2.5 font-semibold t
 
 /** Ejercicios nuevos y cuaderno de errores (?ver=errores). */
 export function Exercises({ cursoId }: { cursoId: string }) {
-  const errorsView = useSearchParams().get("ver") === "errores";
+  const query = useSearchParams();
+  const errorsView = query.get("ver") === "errores";
+  const topic = query.get("tema") ?? "";
+  const asked = /^[0-9a-f-]{36}$/i.test(topic) ? topic : "";
   const { practice, reload } = usePractice(cursoId);
   const base = `/estudio/${cursoId}/ejercicios`;
   const due = practice?.errors.due ?? 0;
@@ -28,13 +31,14 @@ export function Exercises({ cursoId }: { cursoId: string }) {
           Mis errores{due > 0 && ` (${due})`}
         </Link>
       </nav>
-      {errorsView ? <ErrorNotebook cursoId={cursoId} onChange={() => void reload()} /> : <ExerciseList cursoId={cursoId} practice={practice} onAnswered={() => void reload()} />}
+      {errorsView ? <ErrorNotebook cursoId={cursoId} onChange={() => void reload()} /> : <ExerciseList key={asked} asked={asked} cursoId={cursoId} practice={practice} onAnswered={() => void reload()} />}
     </div>
   );
 }
 
-function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; practice: ApiPractice | null; onAnswered: () => void }) {
-  const [topic, setTopic] = useState("");
+function ExerciseList({ cursoId, asked, practice, onAnswered }: { cursoId: string; asked: string; practice: ApiPractice | null; onAnswered: () => void }) {
+  // ?tema= llega desde el camino al examen: abre ya con sus ejercicios.
+  const [topic, setTopic] = useState(asked);
   const [items, setItems] = useState<ApiItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState("");
