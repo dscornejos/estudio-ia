@@ -264,5 +264,5 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Diseño: `design_docs/aprendizaje.md`. Migración `20261229020000_aprendizaje.sql`, con reversión.
 - Página «Cómo aprendes»: memoria, motivos de los fallos, seguridad, dificultad, mejor hora y duración, por materia y tema. Se corrige, se apaga por partes o se borra. Si faltan datos, dice cuántos.
 - Cambia de verdad: fecha de cada repaso (con el motivo en pantalla), orden y tamaño de la sesión, «qué toca hoy», «Tu semana» en el plan, dificultad, técnica recomendada y pista para tutor y generación. Sin gastar IA.
-- Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; recorrido en navegador con Supabase local completo (repasar, responder, corregir, apagar, borrar; 390 y 1200 px, claro y oscuro).
+- Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; revisión independiente con diez hallazgos corregidos; recorrido en navegador con Supabase local completo (repasar, responder, corregir, apagar, borrar; 390 y 1200 px, claro y oscuro).
 - No verificado: Gemini real con la pista, teléfono físico, ni semanas de uso real.

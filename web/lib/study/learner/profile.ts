@@ -199,9 +199,10 @@ export type Calibration = {
 export function calibration(events: LearnerEvent[]): Finding<Calibration> {
   const of = (c: Confidence) => events.filter((e) => e.confidence === c).map((e) => e.score);
   const [sure, doubt] = [of("seguro"), of("duda")];
-  if (Math.max(sure.length, doubt.length) < MIN_CONFIDENCE) return unknown(MIN_CONFIDENCE - Math.max(sure.length, doubt.length));
   const s = sure.length >= MIN_CONFIDENCE ? mean(sure) : null;
   const d = doubt.length >= MIN_CONFIDENCE ? mean(doubt) : null;
+  // Sin bastantes «estoy seguro» solo se puede afirmar que sabe más de lo que cree.
+  if (s === null && (d === null || d < 0.75)) return unknown(MIN_CONFIDENCE - sure.length);
   return {
     known: true,
     value: { verdict: s !== null && s < 0.75 ? "confiado" : d !== null && d >= 0.75 ? "inseguro" : "bien", sure: s, doubt: d, sureCount: sure.length, doubtCount: doubt.length },
@@ -315,16 +316,16 @@ export function sessionCards(dailyCards: number, session: Finding<SessionLength>
     : { cards: dailyCards, reason: null };
 }
 
-export type DueRow = { study_item_id: string; topic_id: string | null; due_at: string; interval_days: number; ease: number };
+export type DueRow = { study_item_id: string; topic_id: string | null; due_at: string; interval_days: number; ease: number; reps: number };
 
 /**
  * Qué tarjetas entran primero cuando no caben todas: las de más riesgo (atraso respecto a su intervalo,
- * tema flojo, tarjeta difícil). Luego se alternan los temas, para no resolver por inercia.
+ * tema flojo, tarjeta difícil). Las que nunca vio completan el cupo: no se pueden olvidar. Luego se alternan los temas, para no resolver por inercia.
  */
 export function orderDue<T extends DueRow>(rows: T[], strength: Map<string, number>, limit: number, now = Date.now()): T[] {
   const risk = (r: T) =>
     Math.min(3, (now - Date.parse(r.due_at)) / DAY / Math.max(1, r.interval_days)) + 1.5 * (1 - (r.topic_id ? (strength.get(r.topic_id) ?? 0.7) : 0.7)) + (2.5 - Math.min(2.5, r.ease)) * 0.5;
-  const top = rows.map((r) => ({ r, v: risk(r) })).sort((a, b) => b.v - a.v || a.r.study_item_id.localeCompare(b.r.study_item_id)).slice(0, limit);
+  const top = rows.map((r) => ({ r, v: risk(r) })).sort((a, b) => Number(b.r.reps > 0) - Number(a.r.reps > 0) || b.v - a.v || a.r.study_item_id.localeCompare(b.r.study_item_id)).slice(0, limit);
   const byTopic = new Map<string, T[]>();
   for (const { r } of top) byTopic.set(r.topic_id ?? "", [...(byTopic.get(r.topic_id ?? "") ?? []), r]);
   const out: T[] = [];

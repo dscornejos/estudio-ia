@@ -47,6 +47,7 @@ drop function if exists public.personal_factor(uuid, uuid, uuid);
 drop function if exists public.learner_memory(uuid);
 drop function if exists public.learner_memory_of(uuid, uuid);
 drop view if exists public.card_schedule;
+drop function if exists public.exam_target(uuid, date);
 create view public.card_schedule with (security_invoker = true) as
   select i.id as study_item_id, i.owner_id, i.course_id, i.topic_id,
          coalesce(r.due_at, i.created_at) as due_at,
@@ -61,7 +62,7 @@ create view public.card_schedule with (security_invoker = true) as
     limit 1) r on true
   where i.type = 'flashcard' and not i.blocked;
 revoke all on public.card_schedule from anon, authenticated;
-grant select on public.card_schedule to authenticated;
+grant select on public.card_schedule to authenticated, service_role;
 create view public.topic_strength with (security_invoker = true) as
   with last_answer as (
     select distinct on (study_item_id) study_item_id, score

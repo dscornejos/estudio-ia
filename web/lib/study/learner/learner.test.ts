@@ -81,6 +81,8 @@ describe("motivos, seguridad y dificultad", () => {
     expect(calibration(sure(5))).toMatchObject({ value: { verdict: "confiado", sure: 0.5, doubt: null } });
     expect(calibration(sure(9))).toMatchObject({ value: { verdict: "bien" } });
     expect(calibration(many(10, () => ({ confidence: "duda" })))).toMatchObject({ value: { verdict: "inseguro" } });
+    // Dudas falladas y pocas respuestas «seguro»: no se afirma que sabe lo que sabe.
+    expect(calibration([...many(8, () => ({ confidence: "duda", score: 0 })), ...many(7, () => ({ confidence: "seguro", score: 0 }))])).toEqual({ known: false, missing: 1 });
   });
   it("sube o baja un escalón desde lo que viene resolviendo", () => {
     expect(practiceLevel(many(10, () => ({ difficulty: 1 })))).toMatchObject({ value: { difficulty: "intermedio" } });
@@ -111,7 +113,7 @@ describe("temas", () => {
 
 describe("orderDue", () => {
   const now = Date.parse("2026-12-20T00:00:00Z");
-  const row = (id: string, topic: string, late = 1, interval = 10) => ({ study_item_id: id, topic_id: topic, due_at: new Date(now - late * 86_400_000).toISOString(), interval_days: interval, ease: 2.5 });
+  const row = (id: string, topic: string, late = 1, interval = 10) => ({ study_item_id: id, topic_id: topic, due_at: new Date(now - late * 86_400_000).toISOString(), interval_days: interval, ease: 2.5, reps: interval ? 3 : 0 });
   it("si no caben todas, entran las de más riesgo", () => {
     const rows = [row("1", "fuerte"), row("2", "flojo"), row("3", "fuerte", 20), row("4", "fuerte")];
     const r = orderDue(rows, new Map([["fuerte", 1], ["flojo", 0.2]]), 2, now).map((x) => x.study_item_id).sort();
@@ -122,6 +124,10 @@ describe("orderDue", () => {
     const r = orderDue(rows, new Map(), 10, now);
     expect(new Set(r.map((x) => x.study_item_id)).size).toBe(7);
     expect(r.every((x, i) => i === 0 || x.topic_id !== r[i - 1].topic_id)).toBe(true);
+  });
+  it("las nunca vistas no desplazan a los repasos vencidos: solo completan el cupo", () => {
+    const rows = [row("n1", "flojo", 9, 0), row("n2", "flojo", 9, 0), row("r1", "fuerte", 1), row("r2", "fuerte", 1)];
+    expect(orderDue(rows, new Map([["flojo", 0]]), 3, now).filter((x) => x.reps > 0)).toHaveLength(2);
   });
   it("un solo tema y cero tarjetas", () => {
     expect(orderDue([row("a", "x"), row("b", "x")], new Map(), 5, now)).toHaveLength(2);
@@ -221,7 +227,7 @@ describe("personalizeToday", () => {
 
 describe("textos", () => {
   it("el aviso del próximo repaso explica el cambio", () => {
-    expect(nextReviewNote(4, "olvido")).toBe("Próximo repaso en 4 días, antes de lo normal, porque esto se te olvida más rápido.");
+    expect(nextReviewNote(4, "olvido")).toBe("Próximo repaso en 4 días, antes de lo normal, porque aquí sueles olvidar más rápido.");
     expect(nextReviewNote(4, "normal")).toBe("Próximo repaso en 4 días.");
     expect(nextReviewNote(4, undefined)).toBe("Próximo repaso en 4 días.");
   });

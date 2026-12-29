@@ -20,14 +20,12 @@ export async function learnerSettings(sb: SupabaseClient): Promise<LearnerSettin
 }
 
 /** Lo respondido en los últimos 180 días, hasta 4000 respuestas, de lo más nuevo a lo más antiguo. */
-export async function learnerEvents(sb: SupabaseClient): Promise<LearnerEvent[] | null> {
+export async function learnerEvents(sb: SupabaseClient, courseId?: string): Promise<LearnerEvent[] | null> {
   const since = new Date(Date.now() - 180 * 86_400_000).toISOString();
   const out: LearnerEvent[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
-    const { data, error } = await sb
-      .from("learner_events")
-      .select(EVENT_COLUMNS)
-      .gte("at", since)
+    const all = sb.from("learner_events").select(EVENT_COLUMNS).gte("at", since);
+    const { data, error } = await (courseId ? all.eq("course_id", courseId) : all)
       .order("at", { ascending: false })
       .order("study_item_id")
       .range(page * PAGE, (page + 1) * PAGE - 1);
@@ -44,7 +42,7 @@ export type CourseProfile = { profile: Profile; settings: LearnerSettings; event
 
 /** Perfil del estudiante en una materia. null si algo no se pudo leer: mejor nada que un perfil a medias. */
 export async function courseProfile(sb: SupabaseClient, courseId: string): Promise<CourseProfile | null> {
-  const [settings, events, topics, strength, memory] = await Promise.all([
+  const [settings, recent, topics, strength, memory] = await Promise.all([
     learnerSettings(sb),
     learnerEvents(sb),
     sb.from("topics").select("id, name").eq("course_id", courseId).order("position").limit(100),
@@ -52,9 +50,16 @@ export async function courseProfile(sb: SupabaseClient, courseId: string): Promi
     sb.rpc("learner_memory", { p_course_id: courseId }),
   ]);
   const error = topics.error ?? strength.error ?? memory.error;
-  if (!settings || !events || error) {
+  if (!settings || !recent || error) {
     log("error", { event: "learner_profile_failed", error_code: error?.code ?? "unknown" });
     return null;
+  }
+  // Si otras materias llenaron el tope, las respuestas de esta se piden aparte.
+  let events = recent;
+  if (recent.length >= PAGE * MAX_PAGES) {
+    const own = await learnerEvents(sb, courseId);
+    if (!own) return null;
+    events = [...own, ...recent.filter((e) => e.course_id !== courseId)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
   const profile = buildProfile(courseId, {
     events,

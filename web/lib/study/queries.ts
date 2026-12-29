@@ -65,7 +65,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     // Sin la fuerza por tema se ordena igual, por atraso y dificultad.
     const { data: strength } = await sb.from("topic_strength").select("topic_id, strength").eq("course_id", courseId);
     const by = new Map((strength ?? []).filter((s) => s.strength !== null).map((s) => [s.topic_id as string, Number(s.strength)]));
-    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) }) as DueRow & { reps: number }), by, limit);
+    rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) }) as DueRow), by, limit);
   }
   if (rows.length === 0) return { cards: [], total: count ?? 0 };
   const { data: items, error: e2 } = await sb.from("study_items").select(ITEM_COLUMNS).in("id", rows.map((r) => r.study_item_id));

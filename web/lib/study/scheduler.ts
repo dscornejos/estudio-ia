@@ -34,9 +34,9 @@ export function intervalLabel(days: number): string {
 }
 
 const REASONS: Record<string, string> = {
-  olvido: "antes de lo normal, porque esto se te olvida más rápido",
-  memoria: "más tarde de lo normal, porque esto lo retienes bien",
-  examen: "para que llegue antes de tu examen",
+  olvido: "antes de lo normal, porque aquí sueles olvidar más rápido",
+  memoria: "más tarde de lo normal, porque aquí retienes bien",
+  examen: "para que la veas antes de tu examen",
 };
 
 /** Aviso tras calificar: cuándo vuelve la tarjeta y, si se apartó de lo normal, por qué. */

@@ -50,7 +50,7 @@ function Findings({ p, adapt, bestTime }: { p: Profile; adapt: { intervals: bool
               <p>Recordaste {v.recalled} de {v.reviews} tarjetas cuando te tocaba repasarlas. Lo esperado es 9 de cada 10.</p>
             </>
           ),
-          (n) => `Necesito ${count(n, "repaso más", "repasos más")} de tarjetas que ya viste hace dos días o más.`,
+          (n) => `Necesito ${count(n, "repaso más", "repasos más")} de tarjetas que vuelven cada dos días o más.`,
         )}
         effect={m && (!adapt.intervals ? off : Math.abs(m.factor - 1) < 0.05 ? "Tus fechas de repaso son las normales." : `Un repaso que tocaría en 10 días te toca en ${Math.round(m.factor * 10)}. En cada tema se ajusta por separado cuando hay datos.`)}
       />
@@ -83,7 +83,7 @@ function Findings({ p, adapt, bestTime }: { p: Profile; adapt: { intervals: bool
               </p>
             </>
           ),
-          (n) => `Antes de responder un ejercicio, marca si estás seguro o dudas. ${n === 1 ? "Falta 1 respuesta" : `Faltan ${n} respuestas`}.`,
+          (n) => `Antes de responder un ejercicio, marca si estás seguro o dudas. ${n === 1 ? "Falta 1 respuesta segura" : `Faltan ${n} respuestas seguras`}.`,
         )}
         effect={p.calibration.known && "Lo que fallas estando seguro sale primero en tu cuaderno de errores."}
       />
@@ -129,7 +129,7 @@ function Findings({ p, adapt, bestTime }: { p: Profile; adapt: { intervals: bool
           ),
           (n) => `Necesito ${count(n, "sesión más", "sesiones más")} de cinco minutos o más.`,
         )}
-        effect={p.session.known && p.session.value.dropsAfter !== null && (adapt.session ? "Tus sesiones de repaso se cortan antes de ese punto." : off)}
+        effect={p.session.known && p.session.value.dropsAfter !== null && p.session.value.secondsPerCard !== null && (adapt.session ? "Tus sesiones de repaso se cortan antes de ese punto." : off)}
       />
     </dl>
   );

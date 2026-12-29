@@ -23,8 +23,8 @@ begin
     values (v_o, v_c, case when k <= 20 then v_t else v_t2 end, 'flashcard', 'inspirado', '{"front":"q","back":"a"}', v_u, 1, 'cita literal del material') returning id into v_i;
     perform set_config('a.f' || k, v_i::text, false);
     insert into public.reviews (owner_id, study_item_id, grade, ease, interval_days, reps, due_at, reviewed_at, base_days) values
-      (v_o, v_i, 3, 2.5, 10, 3, now() - interval '1 day', now() - interval '11 days', 10),
-      (v_o, v_i, case when k <= 20 and k % 2 = 0 then 1 else 3 end, 2.5, 10, 3, now(), now() - interval '1 day', 10);
+      (v_o, v_i, 3, 2.5, 10, 3, now() - interval '11 days', now() - interval '21 days', 10),
+      (v_o, v_i, case when k <= 20 and k % 2 = 0 then 1 else 3 end, 2.5, 10, 3, now() - interval '1 day', now() - interval '11 days', 10);
   end loop;
   insert into public.study_items (owner_id, course_id, topic_id, type, origin, body, source_upload_id, source_page, source_quote)
   values (v_o, v_c, v_t, 'mcq', 'inspirado', '{"front":"q","back":"sí","options":["sí","no"],"difficulty":2}', v_u, 1, 'cita literal del material') returning id into v_i;
@@ -64,8 +64,16 @@ begin
   assert r.interval_days = 25, 'aplicó el examen estando apagado';
   update public.learner_settings set adapt_intervals = true;
   r := public.record_review(current_setting('a.f7')::uuid, 3);
-  assert r.interval_days between 5 and 8 and r.reason = 'examen' and r.base_days = 25, format('no respetó el examen: %s', r);
+  assert r.interval_days between 2 and 8 and r.reason = 'examen' and r.base_days = 25, format('no respetó el examen: %s', r);
+  -- Repasarla otra vez enseguida no infla el intervalo que tendrá después del examen.
+  r := public.record_review(current_setting('a.f7')::uuid, 3);
+  r := public.record_review(current_setting('a.f7')::uuid, 4);
+  assert r.base_days = 25 and r.ease = 2.5, format('el examen infló la base: %s', r);
+  -- Lo programado antes de poner la fecha también se adelanta, y sin examen vuelve a su día.
+  assert (select due_at < now() + interval '9 days' from public.card_schedule where study_item_id = current_setting('a.f3')::uuid), 'no adelantó lo ya programado';
+  assert (select max(due_at) < now() + interval '9 days' from public.card_schedule where course_id = current_setting('a.c')::uuid), 'algo quedó después del examen';
   update public.courses set exam_date = null where id = current_setting('a.c')::uuid;
+  assert (select due_at > now() + interval '24 days' from public.card_schedule where study_item_id = current_setting('a.f3')::uuid), 'no volvió a su fecha';
 end $$;
 
 -- Seguridad y motivo del fallo.

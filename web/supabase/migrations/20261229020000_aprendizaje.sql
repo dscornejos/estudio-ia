@@ -83,15 +83,30 @@ alter table public.reviews
   add column factor    numeric(4, 2) not null default 1 check (factor between 0.3 and 3),
   add column reason    text not null default 'normal' check (reason in ('normal', 'olvido', 'memoria', 'examen'));
 
+-- Día en que toca ver una tarjeta antes de un examen: repartidas en la semana previa, siempre la misma fecha.
+create function public.exam_target(p_item uuid, p_exam date) returns date
+language sql immutable set search_path = '' as $$
+  select p_exam - 1 - mod(abs(hashtext(p_item::text)::bigint), 7)::integer;
+$$;
+revoke all on function public.exam_target(uuid, date) from public, anon, authenticated;
+grant execute on function public.exam_target(uuid, date) to authenticated, service_role;
+
+-- due_at: con un examen por delante, lo que estaba programado para después se adelanta a su día (también lo
+-- repasado antes de poner la fecha). Lo guardado en reviews no cambia: pasado el examen, vuelve su fecha.
 create or replace view public.card_schedule with (security_invoker = true) as
   select i.id as study_item_id, i.owner_id, i.course_id, i.topic_id,
-         coalesce(r.due_at, i.created_at) as due_at,
+         case when c.exam_date > (now() at time zone 'America/Lima')::date and coalesce(ls.adapt_intervals, true)
+                   and (r.reviewed_at at time zone 'America/Lima')::date < public.exam_target(i.id, c.exam_date)
+              then least(r.due_at, public.exam_target(i.id, c.exam_date)::timestamp at time zone 'America/Lima')
+              else coalesce(r.due_at, i.created_at) end as due_at,
          coalesce(r.ease, 2.5) as ease, coalesce(r.interval_days, 0) as interval_days,
          coalesce(r.reps, 0) as reps, r.grade as last_grade, r.reviewed_at as last_reviewed_at,
-         coalesce(r.base_days, r.interval_days, 0) as base_days
+         coalesce(r.base_days, r.interval_days, 0) as base_days, coalesce(r.factor, 1) as factor
   from public.study_items i
+  left join public.courses c on c.id = i.course_id
+  left join public.learner_settings ls on ls.owner_id = i.owner_id
   left join lateral (
-    select rv.due_at, rv.ease, rv.interval_days, rv.reps, rv.grade, rv.reviewed_at, rv.base_days
+    select rv.due_at, rv.ease, rv.interval_days, rv.reps, rv.grade, rv.reviewed_at, rv.base_days, rv.factor
     from public.reviews rv
     where rv.study_item_id = i.id
     order by rv.reviewed_at desc, rv.id desc
@@ -102,7 +117,8 @@ create or replace view public.card_schedule with (security_invoker = true) as
 -- Modelo: probabilidad de recordar tras t días = 0,9 ^ (t / (m · base)). m es el ajuste: 1 = el intervalo
 -- normal deja un 90 % de recuerdo; 0,7 = se le olvida antes. Se busca la m más probable en una rejilla,
 -- partiendo de m = 1 (y cada tema, de la m de la materia) para que pocos repasos casi no la muevan.
--- Solo cuentan repasos con intervalo base de 2 días o más: los de 1 día no se pueden acortar.
+-- Solo cuentan repasos con intervalo base de 2 días o más (los de 1 día no se pueden acortar) y hechos a su
+-- tiempo: acertar mucho antes, por ejemplo por un examen, no dice cuánto dura el recuerdo.
 create function public.learner_memory_of(p_owner uuid, p_course uuid)
 returns table (topic_id uuid, reviews integer, recalled integer, factor numeric)
 language sql stable security definer set search_path = '' as $$
@@ -113,6 +129,7 @@ language sql stable security definer set search_path = '' as $$
     from public.reviews r
     join public.study_items i on i.id = r.study_item_id
     where r.owner_id = p_owner and i.owner_id = p_owner and i.course_id = p_course and not i.blocked
+      and r.reviewed_at > now() - interval '400 days'
     window w as (partition by r.study_item_id order by r.reviewed_at, r.id)
   ), ev as (
     select s.topic_id, s.grade >= 2 as ok,
@@ -122,6 +139,7 @@ language sql stable security definer set search_path = '' as $$
     left join public.learner_topics lt on lt.topic_id = s.topic_id
     where s.prev_base >= 2
       and s.reviewed_at - s.prev_at >= interval '12 hours'
+      and extract(epoch from s.reviewed_at - s.prev_at) / 86400.0 >= 0.4 * s.prev_base
       and s.reviewed_at > now() - interval '365 days'
       and s.reviewed_at > coalesce(ls.learn_since, '-infinity') and s.reviewed_at > coalesce(lt.since, '-infinity')
   ), grid as (
@@ -191,6 +209,7 @@ declare
   v_reason text := 'normal';
   v_exam_days integer;
   v_cap integer;
+  v_elapsed numeric;
   v_row public.reviews;
 begin
   if v_owner is null then raise exception 'sin sesión' using errcode = 'EI401'; end if;
@@ -199,7 +218,7 @@ begin
                  where id = p_item_id and owner_id = v_owner and type = 'flashcard' and not blocked) then
     raise exception 'tarjeta no encontrada' using errcode = 'EI404';
   end if;
-  select ease, base_days, reps, course_id, topic_id into v_prev from public.card_schedule
+  select ease, base_days, factor, reps, course_id, topic_id, last_reviewed_at into v_prev from public.card_schedule
   where study_item_id = p_item_id and owner_id = v_owner;
 
   if p_grade = 1 then
@@ -214,6 +233,13 @@ begin
       when v_reps = 2 then case when p_grade = 4 then 8 else 3 end
       else round(v_prev.base_days * case p_grade when 2 then 1.2 when 4 then v_ease * 1.3 else v_ease end)
     end;
+    -- Repaso muy adelantado (por el examen): acertar tan pronto no prueba que aguante más, así que el
+    -- intervalo no crece como si hubiera esperado completo.
+    v_elapsed := extract(epoch from now() - v_prev.last_reviewed_at) / 86400.0;
+    if v_reps >= 3 and v_elapsed < 0.6 * v_prev.base_days * v_prev.factor then
+      v_ease := v_prev.ease;
+      v_base := greatest(v_prev.base_days, round(v_elapsed * v_ease));
+    end if;
     v_base := least(36500, greatest(1, v_base));
   end if;
   v_interval := v_base;
@@ -221,14 +247,15 @@ begin
   if v_base >= 2 then
     v_factor := public.personal_factor(v_owner, v_prev.course_id, v_prev.topic_id);
     v_interval := least(36500, greatest(1, round(v_base * v_factor)));
-    v_reason := case when v_interval < v_base then 'olvido' when v_interval > v_base then 'memoria' else 'normal' end;
-    -- Con examen a la vista, toda tarjeta vuelve antes de esa fecha, repartidas en los últimos días.
-    select c.exam_date - (now() at time zone 'America/Lima')::date into v_exam_days
+    v_reason := case when v_interval < v_base and v_factor <= 0.85 then 'olvido' when v_interval > v_base and v_factor >= 1.15 then 'memoria' else 'normal' end;
+    -- Con examen a la vista, toda tarjeta vuelve antes de esa fecha: en su día (exam_target) o, si ya pasó, la víspera.
+    select c.exam_date - (now() at time zone 'America/Lima')::date,
+           public.exam_target(p_item_id, c.exam_date) - (now() at time zone 'America/Lima')::date into v_exam_days, v_cap
     from public.courses c
     where c.id = v_prev.course_id
       and not exists (select 1 from public.learner_settings ls where ls.owner_id = v_owner and not ls.adapt_intervals);
-    if v_exam_days >= 1 then
-      v_cap := greatest(1, v_exam_days - 1 - mod(abs(hashtext(p_item_id::text)::bigint), least(3, 1 + v_exam_days / 5))::integer);
+    if v_exam_days >= 2 then
+      if v_cap < 1 then v_cap := v_exam_days - 1; end if;
       if v_interval > v_cap then
         v_interval := v_cap;
         v_reason := 'examen';
