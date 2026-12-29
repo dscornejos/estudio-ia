@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Wordmark } from "@/components/brand";
 import { NavLinks } from "@/components/nav-links";
+import { OfflineAgent } from "@/components/offline/agent";
 import { muted } from "@/components/styles";
 import type { Citation } from "@/lib/study/types";
 
@@ -75,6 +76,7 @@ export function PageShell({ children, narrow = false }: { children: ReactNode; n
       <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-12 ${width}`}>
         <div id="contenido" tabIndex={-1} className="flex flex-col gap-6 focus:outline-none">{children}</div>
       </main>
+      <Suspense fallback={null}><OfflineAgent /></Suspense>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { btnSecondary, linkBtn, ListSkeleton, muted, PageShell } from "@/components/study-ui";
+import { linkBtn, ListSkeleton, muted, PageShell } from "@/components/study-ui";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -9,6 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { studyPreferences } from "@/lib/study/queries";
 import { EmailsConsentForm, ProfileForm } from "./account-forms";
 import { PreferencesForm } from "./preferences-form";
+import { LogoutButton } from "@/components/offline/logout-button";
+import { OfflineToggle } from "@/components/offline/toggle";
 import { ThemeChoice } from "./theme-choice";
 
 export const metadata: Metadata = { title: "Mi cuenta · Estudiora" };
@@ -43,8 +45,9 @@ async function Account() {
         <PreferencesForm prefs={prefs} />
       </section>
       <section aria-labelledby="apariencia" className="flex flex-col gap-4 border-t border-zinc-300 pt-7 dark:border-zinc-700">
-        <h2 id="apariencia" className="text-xl font-bold">Apariencia</h2>
+        <h2 id="apariencia" className="text-xl font-bold">Este dispositivo</h2>
         <ThemeChoice />
+        <OfflineToggle userId={userId} />
       </section>
       <section aria-labelledby="correos" className="flex flex-col gap-4 border-t border-zinc-300 pt-7 dark:border-zinc-700">
         <h2 id="correos" className="text-xl font-bold">Correos opcionales</h2>
@@ -53,9 +56,7 @@ async function Account() {
       <section aria-labelledby="seguridad" className="flex flex-col gap-4 border-t border-zinc-300 pt-7 dark:border-zinc-700">
         <h2 id="seguridad" className="text-xl font-bold">Seguridad</h2>
         <a href="/actualizar-clave" className={`${linkBtn} w-fit`}>Cambiar contraseña</a>
-        <form action={logout}>
-          <button type="submit" className={btnSecondary}>Cerrar sesión</button>
-        </form>
+        <LogoutButton userId={userId} logout={logout} />
       </section>
     </>
   );

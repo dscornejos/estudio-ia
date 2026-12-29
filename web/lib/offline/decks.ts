@@ -1,0 +1,119 @@
+import { schedule } from "@/lib/study/scheduler";
+import type { Grade } from "@/lib/study/types";
+import { pending } from "./outbox";
+import { deviceStore, type Store } from "./store";
+
+/** Tarjeta guardada para repasar sin conexión (función offline_cards de la base). */
+export type OfflineCard = {
+  id: string;
+  front: string;
+  back: string;
+  topic: string | null;
+  file: string | null;
+  page: number | null;
+  due_at: string;
+  interval_days: number;
+  ease: number;
+  reps: number;
+};
+export type OfflineDeck = { id: string; name: string; cards: OfflineCard[] };
+type StoredDeck = OfflineDeck & { userId: string; savedAt: number };
+/** De quién es el dispositivo. Un solo registro: activar el guardado con otra cuenta lo reemplaza. */
+export type Device = { id: "dispositivo"; userId: string; on: boolean; savedAt: number | null; /** Cuántas veces se borró: una descarga empezada antes de borrar no se guarda. */ wipes: number };
+
+const get = async (s?: Store) => s ?? (await deviceStore());
+
+export async function device(store?: Store): Promise<Device | null> {
+  return (await (await get(store)).all<Device>("ajustes"))[0] ?? null;
+}
+
+/** Borra las tarjetas del dispositivo. Las respuestas por enviar se quedan: no tienen contenido. */
+export async function wipeDecks(store?: Store): Promise<void> {
+  const s = await get(store);
+  await s.clear("mazos");
+  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, savedAt: null, wipes: d.wipes + 1 } : null));
+}
+
+export async function turnOff(store?: Store): Promise<void> {
+  const s = await get(store);
+  await s.clear("mazos");
+  await s.clear("ajustes");
+}
+
+export type DownloadResult = "ok" | "sin-red" | "sesion" | "otra-cuenta" | "pendientes";
+
+/**
+ * Baja las tarjetas de los próximos días. Si la sesión terminó o es de otra cuenta, borra lo que hubiera.
+ * Con respuestas sin enviar no reemplaza nada: volverían a salir tarjetas ya respondidas.
+ */
+export async function download(userId: string, store?: Store, load: typeof fetch = fetch): Promise<DownloadResult> {
+  const s = await get(store);
+  if ((await pending(userId, s)).length > 0) return "pendientes";
+  const wipes = (await device(s))?.wipes;
+  let res: Response;
+  try {
+    res = await load(`/api/offline?user_id=${userId}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+  } catch {
+    return "sin-red";
+  }
+  if (res.status === 401 || res.status === 409) {
+    await wipeDecks(s);
+    return res.status === 401 ? "sesion" : "otra-cuenta";
+  }
+  const body = res.ok ? ((await res.json().catch(() => null)) as { decks?: OfflineDeck[] } | null) : null;
+  if (!body?.decks) return "sin-red";
+  // Si mientras bajaba se cerró sesión o se apagó el guardado, no se vuelve a escribir.
+  const now = await device(s);
+  if (!now?.on || now.userId !== userId || now.wipes !== wipes) return "sesion";
+  const savedAt = Date.now();
+  const keep = new Set(body.decks.map((d) => d.id));
+  await s.remove("mazos", (await s.all<StoredDeck>("mazos")).filter((d) => !keep.has(d.id)).map((d) => d.id));
+  for (const d of body.decks) await s.update<StoredDeck>("mazos", d.id, () => ({ ...d, userId, savedAt }));
+  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, savedAt } : null));
+  return "ok";
+}
+
+export async function turnOn(userId: string, store?: Store, load: typeof fetch = fetch): Promise<DownloadResult> {
+  const s = await get(store);
+  const before = await device(s);
+  if (before && before.userId !== userId) await s.clear("mazos");
+  await s.update<Device>("ajustes", "dispositivo", (d) => ({ id: "dispositivo", userId, on: true, savedAt: d?.userId === userId ? d.savedAt : null, wipes: d?.wipes ?? 0 }));
+  return download(userId, s, load);
+}
+
+/** Mazos con lo que toca repasar ahora, lo más atrasado primero. */
+export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userId: string; decks: OfflineDeck[] } | null> {
+  const s = await get(store);
+  const d = await device(s);
+  if (!d?.on) return null;
+  const decks = (await s.all<StoredDeck>("mazos")).filter((m) => m.userId === d.userId);
+  return {
+    userId: d.userId,
+    decks: decks
+      .map(({ id, name, cards }) => ({ id, name, cards: cards.filter((c) => Date.parse(c.due_at) <= now).sort((a, b) => a.due_at.localeCompare(b.due_at)) }))
+      .sort((a, b) => b.cards.length - a.cards.length || a.name.localeCompare(b.name, "es")),
+  };
+}
+
+/**
+ * Tras responder, la tarjeta deja de tocar hoy también en la copia del dispositivo. La fecha es una
+ * estimación: la definitiva la pone el servidor al sincronizar y llega con la siguiente descarga.
+ */
+export async function markAnswered(courseId: string, cardId: string, grade: Grade, store?: Store, now = Date.now()): Promise<void> {
+  await (await get(store)).update<StoredDeck>("mazos", courseId, (deck) => {
+    if (!deck?.cards.some((c) => c.id === cardId)) return null;
+    return {
+      ...deck,
+      cards: deck.cards.map((c) => {
+        if (c.id !== cardId) return c;
+        const next = schedule({ intervalDays: c.interval_days, ease: c.ease, reps: c.reps }, grade);
+        return { ...c, interval_days: next.intervalDays, ease: next.ease, reps: next.reps, due_at: new Date(now + next.intervalDays * 86_400_000).toISOString() };
+      }),
+    };
+  });
+}
+
+export async function deckSummary(store?: Store): Promise<{ cards: number }> {
+  const decks = await (await get(store)).all<StoredDeck>("mazos");
+  return { cards: decks.reduce((n, d) => n + d.cards.length, 0) };
+}

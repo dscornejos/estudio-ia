@@ -9,7 +9,8 @@ import { sessionCookieOptions } from "@/lib/supabase/cookies";
  * No decide permisos: cada página y acción comprueba la sesión por su cuenta.
  */
 export async function proxy(request: NextRequest) {
-  const response = await refreshSession(request);
+  // /sin-conexion es igual para todos y no usa la sesión.
+  const response = request.nextUrl.pathname === "/sin-conexion" ? NextResponse.next() : await refreshSession(request);
   response.headers.set(
     "content-security-policy",
     contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NODE_ENV === "development"),
@@ -42,5 +43,5 @@ async function refreshSession(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|sw.js|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

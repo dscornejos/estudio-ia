@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+// Versión de esta compilación, para que el trabajador sin conexión (public/sw.js) sepa cuándo renovarse.
+// Se fija en el entorno porque Next vuelve a leer este archivo en procesos hijos.
+process.env.NEXT_PUBLIC_BUILD ??= process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? Date.now().toString(36);
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -17,6 +21,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'" },
+        ],
+      },
       {
         source: "/:path*",
         headers: [

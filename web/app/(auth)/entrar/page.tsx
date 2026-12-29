@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthShell, Notice } from "@/components/form";
+import { SignedOut } from "@/components/offline/signed-out";
 import { signupsClosed } from "@/lib/auth/signups";
 import { LoginForm } from "./login-form";
 
@@ -24,6 +25,7 @@ export default function Page(props: PageProps<"/entrar">) {
       <Suspense fallback={null}>
         <LinkNotice searchParams={props.searchParams} />
       </Suspense>
+      <SignedOut />
       <LoginForm signups={!signupsClosed()} />
     </AuthShell>
   );

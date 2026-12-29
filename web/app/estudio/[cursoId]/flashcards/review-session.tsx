@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NightPanel } from "@/components/night-panel";
-import { btnPrimary, btnSecondary, linkBtn, ProgressBar } from "@/components/study-ui";
+import { btnPrimary, btnSecondary, linkBtn, ProgressBar, warning } from "@/components/study-ui";
 import { setHidden } from "@/lib/generation/client";
+import { markAnswered } from "@/lib/offline/decks";
+import { enqueue, type Stop } from "@/lib/offline/outbox";
+import { onSync, sync } from "@/lib/offline/sync";
 import { nextReviewNote } from "@/lib/study/scheduler";
 import { swipeResult } from "@/lib/study/swipe";
 import type { Grade } from "@/lib/study/types";
@@ -33,15 +36,22 @@ const LIGHT: Record<Grade, number> = { again: 0.12, hard: 0.45, good: 0.8, easy:
 const panelTitle = "text-[1.75rem] leading-[1.12] font-extrabold sm:text-4xl";
 const panelText = "max-w-prose text-[#c4dbe2]";
 
-type Pending = { cardId: string; value: 1 | 2 | 3 | 4; grade: Grade };
+/** Por qué hay respuestas esperando en el dispositivo. */
+const WAITING: Record<Stop, (n: string) => string> = {
+  "sin-red": (n) => `Sin conexión. ${n} en este dispositivo; se enviarán solas cuando vuelva.`,
+  servidor: (n) => `${n} en este dispositivo porque el servidor no contesta. Volveremos a intentarlo.`,
+  sesion: (n) => `Tu sesión caducó. ${n} en este dispositivo; se enviarán cuando vuelvas a entrar.`,
+  "otra-cuenta": (n) => `Entraste con otra cuenta en otra pestaña. ${n} en este dispositivo; se enviarán cuando vuelvas a la tuya.`,
+};
 
 /**
- * Repaso fluido: al calificar se pasa a la siguiente tarjeta al instante y el guardado ocurre en
- * segundo plano. Si algún guardado falla se avisa y se puede reintentar, sin perder la sesión.
+ * Repaso fluido: al calificar se pasa a la siguiente tarjeta al instante. La respuesta se guarda primero en
+ * el dispositivo y luego se envía (lib/offline): sin internet, o si se cierra la pestaña, no se pierde.
  * Las marcadas "Otra vez" vuelven al final de la sesión como práctica: esa vuelta no se guarda, para
  * no alterar el calendario de repasos.
+ * offline: repaso desde la copia del dispositivo; se quita lo que necesita al servidor.
  */
-export function ReviewSession({ cards, total, courseId, practiceOnly = false }: { cards: ReviewCard[]; total: number; courseId: string; practiceOnly?: boolean }) {
+export function ReviewSession({ cards, total, courseId, userId, practiceOnly = false, offline = false, onExit }: { cards: ReviewCard[]; total: number; courseId: string; userId: string; practiceOnly?: boolean; offline?: boolean; onExit?: () => void }) {
   const router = useRouter();
   const [retryCards, setRetryCards] = useState<ReviewCard[]>([]);
   const queue = [...cards, ...retryCards];
@@ -50,8 +60,9 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
   const [log, setLog] = useState<{ grade: Grade; days: number | null }[]>([]);
   const [lights, setLights] = useState<number[]>([]);
   const [inFlight, setInFlight] = useState(0);
-  const [failed, setFailed] = useState<Pending[]>([]);
-  const [authLost, setAuthLost] = useState(false);
+  const [waiting, setWaiting] = useState<{ left: number; stop: Stop } | null>(null);
+  /** Puesto en el resumen de cada respuesta enviada, por tarjeta. */
+  const slots = useRef(new Map<string, number>());
   const [last, setLast] = useState<string | null>(null);
   const [hidden, setHiddenCard] = useState<{ id: string; note: string; undo: boolean } | null>(null);
   const showRef = useRef<HTMLButtonElement>(null);
@@ -61,29 +72,37 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
   const current = queue[index];
   const practice = practiceOnly || index >= cards.length;
 
-  const send = useCallback(async (p: Pending, slot: number | null) => {
-    setInFlight((n) => n + 1);
-    try {
-      const res = await fetch(`/api/study-items/${p.cardId}/reviews`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ grade: p.value }),
-      });
-      if (res.status === 401) {
-        setAuthLost(true);
-        throw new Error("auth");
+  // Lo envíe esta pantalla o el agente de fondo, aquí llega el resultado.
+  useEffect(
+    () =>
+      onSync((r, who) => {
+        if (who !== userId) return;
+        setWaiting(r.stop && r.left > 0 ? { left: r.left, stop: r.stop } : null);
+        const mine = r.saved.filter((x) => slots.current.has(x.cardId) && x.interval_days !== undefined);
+        if (mine.length === 0) return;
+        const days = new Map(mine.map((x) => [slots.current.get(x.cardId)!, x.interval_days!]));
+        const newest = mine[mine.length - 1];
+        setLast(nextReviewNote(newest.interval_days!, newest.reason));
+        setLog((l) => l.map((x, i) => (days.has(i) ? { ...x, days: days.get(i)! } : x)));
+      }),
+    [userId],
+  );
+
+  const send = useCallback(
+    async (cardId: string, g: (typeof GRADES)[number]) => {
+      setInFlight((n) => n + 1);
+      try {
+        await enqueue({ userId, courseId, cardId, grade: g.value });
+        await markAnswered(courseId, cardId, g.grade).catch(() => {});
+        await sync(userId);
+      } catch {
+        setWaiting((w) => ({ left: (w?.left ?? 0) + 1, stop: "servidor" }));
+      } finally {
+        setInFlight((n) => n - 1);
       }
-      if (!res.ok) throw new Error("save");
-      const r = (await res.json()) as { interval_days: number; reason?: string };
-      setLast(nextReviewNote(r.interval_days, r.reason));
-      if (slot !== null) setLog((l) => l.map((x, i) => (i === slot ? { ...x, days: r.interval_days } : x)));
-      setFailed((f) => f.filter((x) => x.cardId !== p.cardId));
-    } catch {
-      setFailed((f) => (f.some((x) => x.cardId === p.cardId) ? f : [...f, p]));
-    } finally {
-      setInFlight((n) => n - 1);
-    }
-  }, []);
+    },
+    [userId, courseId],
+  );
 
   const reveal = useCallback(() => setShown(true), []);
   const grade = useCallback(
@@ -96,11 +115,11 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         setIndex((i) => i + 1);
         return;
       }
-      const slot = log.length;
+      slots.current.set(current.id, log.length);
       setLog((l) => [...l, { grade: g.grade, days: null }]);
       setShown(false);
       setIndex((i) => i + 1);
-      void send({ cardId: current.id, value: g.value, grade: g.grade }, slot);
+      void send(current.id, g);
     },
     [current, done, practice, index, cards.length, log.length, send],
   );
@@ -173,13 +192,6 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
     }
   }
 
-  const retry = () => {
-    const pending = failed;
-    setFailed([]);
-    setAuthLost(false);
-    pending.forEach((p) => void send(p, null));
-  };
-
   const alerts = (
     <>
       {hidden && (
@@ -188,11 +200,14 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
           {hidden.undo && <button type="button" className={`${linkBtn} py-1`} onClick={() => void undoHide(hidden.id)}>Deshacer</button>}
         </p>
       )}
-      {authLost && <p role="alert" className="text-sm text-red-700 dark:text-red-400">Tu sesión caducó. Inicia sesión de nuevo; tus últimas respuestas no se guardaron.</p>}
-      {failed.length > 0 && !authLost && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-300 p-3 text-sm text-red-800 dark:border-red-800 dark:text-red-300">
-          No se pudieron guardar {failed.length} {failed.length === 1 ? "respuesta" : "respuestas"}.
-          <button type="button" className={btnSecondary} onClick={retry}>Reintentar</button>
+      {waiting && (
+        <div role="status" className={`flex flex-wrap items-center gap-3 ${warning}`}>
+          <p className="min-w-0 flex-1 basis-60">{WAITING[waiting.stop](waiting.left === 1 ? "Guardamos 1 respuesta" : `Guardamos ${waiting.left} respuestas`)}</p>
+          {waiting.stop === "sesion" ? (
+            <a href="/entrar" className={btnSecondary}>Entrar</a>
+          ) : waiting.stop !== "otra-cuenta" && (
+            <button type="button" className={btnSecondary} disabled={inFlight > 0} onClick={() => void sync(userId).catch(() => {})}>Enviar ahora</button>
+          )}
         </div>
       )}
     </>
@@ -219,14 +234,18 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
           <p className={panelText}>
           Repasaste {log.length} {log.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
           {total > cards.length ? ` Te quedan ${total - cards.length} por repasar; puedes seguir o dejarlas para luego.` : " Vuelve mañana."}
-          {inFlight > 0 && " Guardando tus últimas respuestas…"}
+          {inFlight > 0 && !waiting && " Guardando tus últimas respuestas…"}
           </p>
         </NightPanel>
         <div className="flex flex-wrap gap-3">
-          {total > cards.length && (
-            <button type="button" className={btnPrimary} disabled={inFlight > 0 || failed.length > 0} onClick={() => router.refresh()}>Seguir con más</button>
+          {!offline && total > cards.length && (
+            <button type="button" className={btnPrimary} disabled={inFlight > 0 || !!waiting} onClick={() => router.refresh()}>Seguir con más</button>
           )}
-          <Link href={`/estudio/${courseId}/progreso`} className={btnSecondary}>Ver qué sigue</Link>
+          {offline ? (
+            <button type="button" className={btnPrimary} onClick={onExit}>Volver a mis cursos</button>
+          ) : (
+            <Link href={`/estudio/${courseId}/progreso`} className={btnSecondary}>Ver qué sigue</Link>
+          )}
         </div>
         {alerts}
       </div>
@@ -270,7 +289,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
         </div>
       </article>
       {alerts}
-      {last && failed.length === 0 && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
+      {last && !waiting && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{last}</p>}
       <div className="sticky bottom-(--barra) z-10 -mx-2 -my-2 bg-background p-2 lg:static">
       {!shown ? (
         <button ref={showRef} type="button" className={`${btnPrimary} min-h-14 w-full text-lg`} onClick={reveal}>
@@ -285,7 +304,7 @@ export function ReviewSession({ cards, total, courseId, practiceOnly = false }: 
           ))}
         </div>
       )}
-      {shown && (
+      {shown && !offline && (
         <div className="flex flex-wrap gap-x-6 text-sm">
           <Link href={tutorHref(courseId, current.id)} className={`${linkBtn} py-1`}>No la entiendo, preguntar al tutor</Link>
           <button type="button" className={`${linkBtn} py-1`} onClick={() => void hideCurrent()}>

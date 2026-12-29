@@ -11,6 +11,9 @@ import { courseStage } from "@/lib/study/course-stage-query";
 import { dueCards, studyPreferences } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 import { FocusMode } from "./focus-mode";
+import { PendingGate } from "@/components/offline/pending-gate";
+import { OfflineToggle } from "@/components/offline/toggle";
+import { currentUser } from "@/lib/supabase/server";
 import { GenerateButton } from "./generate-button";
 import { ReviewSession, type ReviewCard } from "./review-session";
 
@@ -30,6 +33,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   const practice = (await searchParams).practica === "1";
   if (!isUuid(cursoId)) notFound();
   const sb = await sessionOrRedirect();
+  const userId = (await currentUser())!.id; // sessionOrRedirect ya comprobó que hay sesión
   const [prefs, settings, recent] = await Promise.all([studyPreferences(sb), learnerSettings(sb), learnerEvents(sb)]);
   const adapt = !!settings?.adapt_session;
   const events = adapt ? recent : null;
@@ -69,7 +73,9 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
           <EmptyState title="Tu material está listo" action={<GenerateButton courseId={cursoId} />}>Crea tus primeras tarjetas y empieza a repasar. Cada una cita la página de donde sale.</EmptyState>
         )
       ) : (
-        <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} />
+        <PendingGate userId={userId} cardIds={practice ? [] : cards.map((c) => c.id)}>
+          <ReviewSession key={`${practice}-${cards.map((c) => c.id).join()}`} practiceOnly={practice} cards={cards} total={r.total} courseId={cursoId} userId={userId} />
+        </PendingGate>
       )}
       <p data-chrome className="flex flex-wrap gap-x-6 gap-y-1">
         <Link href={`/estudio/${cursoId}/flashcards/mazo`} className={`${linkBtn} py-1`}>Mis tarjetas: buscar, crear y editar</Link>
@@ -82,6 +88,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
         <Link href={`/estudio/${cursoId}/perfil`} className={linkBtn}>Ver cómo aprendo</Link>{" · "}
         <Link href="/cuenta#preferencias" className={linkBtn}>Cambiar mis preferencias</Link>
       </p>
+      <OfflineToggle userId={userId} />
       </div>}
     </>
   );
