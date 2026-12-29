@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Icon } from "@/components/icons";
 import { MathText } from "@/components/math-text";
 import { btnPrimary, btnSecondary, linkBtn, ProgressBar } from "@/components/study-ui";
 import { card, field, muted, warning } from "@/components/styles";
@@ -28,6 +29,7 @@ export function ImportDeck({ courseId, topics }: { courseId: string; topics: { i
   const [pasted, setPasted] = useState("");
   const [tag, setTag] = useState("");
   const [topic, setTopic] = useState("");
+  const [over, setOver] = useState(false);
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<{ sent: number; created: number } | null>(null);
   const [finished, setFinished] = useState<{ created: number; skipped: number } | null>(null);
@@ -79,26 +81,37 @@ export function ImportDeck({ courseId, topics }: { courseId: string; topics: { i
     <section aria-labelledby="t" className="flex flex-col gap-4">
       <p><Link href={deck} className={linkBtn}>Volver a mis tarjetas</Link></p>
       <h2 id="t" className="text-2xl font-bold">Importar tarjetas</h2>
-      <p className={`max-w-prose ${muted}`}>
-        Acepta mazos de Anki (.apkg) y archivos CSV, TSV o de texto. El archivo se lee en tu dispositivo y solo se guardan los textos en tu cuenta; importa material que puedas usar.
-      </p>
-      <p className={`max-w-prose text-sm ${muted}`}>Se importan textos, fórmulas, etiquetas y huecos. No se importan imágenes, audios ni tu calendario de Anki: las tarjetas entran como nuevas.</p>
-
-      <label className="flex flex-col gap-1 font-medium">
-        Archivo
+      <label
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          const file = e.dataTransfer.files[0];
+          if (file && !reading && !saving) void read(() => readDeck(file), file.name);
+        }}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-500 has-disabled:cursor-not-allowed has-disabled:opacity-60 ${over ? "border-blue-500 bg-blue-50 dark:bg-blue-950" : "border-zinc-400 hover:border-blue-500 hover:bg-blue-50 dark:border-zinc-500 dark:hover:bg-zinc-800"}`}
+      >
+        <span className="text-blue-700 dark:text-blue-300"><Icon name="subir" size={30} /></span>
+        <span className="text-lg font-bold">{report ? "Elige otro mazo" : "Elige tu mazo"}</span>
+        <span id="mazo-ayuda" className={`text-[0.95rem] ${muted}`}><span className="hidden pointer-fine:inline">O arrástralo aquí. </span>Anki (.apkg), CSV, TSV o texto. Se lee en tu dispositivo, no se sube.</span>
         <input
           type="file"
           accept=".apkg,.colpkg,.csv,.tsv,.txt"
+          aria-describedby="mazo-ayuda"
           disabled={reading || saving}
-          className={`${field} font-normal file:mr-3 file:rounded-md file:border-0 file:bg-zinc-200 file:px-3 file:py-1 file:font-semibold dark:file:bg-zinc-700 dark:file:text-zinc-100`}
+          className="sr-only"
           onChange={(e) => {
             const file = e.target.files?.[0];
+            // Vacío, para poder elegir el mismo archivo otra vez.
+            e.target.value = "";
             if (file) void read(() => readDeck(file), file.name);
           }}
         />
       </label>
+      <p className={`max-w-prose text-[0.95rem] ${muted}`}>Se importan textos, fórmulas, etiquetas y huecos. Las imágenes, los audios y tu calendario de Anki no: las tarjetas entran como nuevas. Importa solo material que puedas usar.</p>
       <details>
-        <summary className="w-fit py-2 font-medium underline underline-offset-4">O pega el texto</summary>
+        <summary className="w-fit py-2 font-medium">O pega el texto</summary>
         <label className="mt-2 flex flex-col gap-1 text-sm font-medium">
           Una tarjeta por línea: anverso y reverso separados por tabulador, punto y coma o coma
           <textarea className={`${field} font-mono text-base font-normal`} rows={6} value={pasted} maxLength={1_000_000} onChange={(e) => setPasted(e.target.value)} />

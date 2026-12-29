@@ -54,7 +54,7 @@ async function Screen({ params, searchParams }: Pick<Props, "params" | "searchPa
   const topic = m.topics.some((x) => x.id === topicId) ? topicId : null;
   return (
     <>
-      <div data-chrome className="flex flex-col gap-3">
+      <div data-chrome data-tool-head className="flex flex-col gap-3">
         <h2 id="t" className="text-2xl font-bold">{t.name}</h2>
         {/* Al terminar se esconde (data-result): lo primero es el resultado. */}
         <div data-intro className="flex flex-col gap-3">
@@ -84,5 +84,5 @@ export default async function Page(props: Props) {
 
 async function Volver({ params }: Pick<Props, "params">) {
   const { cursoId } = await params;
-  return <p data-chrome className="-mb-3"><Link href={`/estudio/${cursoId}/tecnicas`} className={`${linkBtn} inline-block py-1`}>Todas las técnicas</Link></p>;
+  return <p data-chrome data-tool-head className="-mb-3"><Link href={`/estudio/${cursoId}/tecnicas`} className={`${linkBtn} inline-block py-1`}>Todas las técnicas</Link></p>;
 }

@@ -94,8 +94,8 @@ export function RecallRun({ courseId, steps, known, what, question, clues, figur
               <input ref={input} value={value} onChange={(e) => setValue(e.target.value)} className={`${field} font-serif font-normal`} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
             </label>
             {hint && <p aria-live="polite" className="text-sm">Empieza con <strong className="font-serif">{step.answer[0]}</strong>{step.answer.includes(" ") && ` y son ${step.answer.split(/\s+/).length} palabras`}. Con pista cuenta la mitad.</p>}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={btnPrimary}>Comprobar</button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <button type="submit" className={`${btnPrimary} ${hint ? "" : "max-sm:col-span-2"}`}>Comprobar</button>
               {!hint && <button type="button" className={btnSecondary} onClick={() => { setHint(true); input.current?.focus(); }}>Primera letra</button>}
               <button type="button" className={btnSecondary} onClick={() => { setValue(""); setVerdict({ ok: false, spelling: false }); }}>No lo sé</button>
             </div>

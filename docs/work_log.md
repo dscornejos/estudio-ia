@@ -192,6 +192,7 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - `npm run nube` copia cuentas, material y avances desde la laptop, y pasa las claves a Vercel sin mostrarlas.
 - La extracción sigue en un proceso hijo sin secretos (`dist/sandbox-child.mjs`). En la nube no hay antivirus ni corte de red: aceptable mientras solo Diego suba material propio.
 - Verificado: 244 pruebas, lint, tipos, build, pruebas SQL; copia de datos entre dos bases Postgres (repetida, sin duplicar); extracción de un PDF solo con los archivos que viajan a la nube.
+- 2026-12-29: `npm run nube` copia también las imágenes de las láminas (almacén `laminas`). Sin probar contra la nube.
 - No verificado al fusionar: el recorrido en la nube con datos y modelo reales.
 
 ## 2026-12-28 — Tutor del curso (DU-07)
@@ -307,3 +308,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Entrar, registro y recuperar conservan lo escrito tras un error (salvo la contraseña). Generación en pausa por cuota: ya no da falso aviso de demora y cancelar responde enseguida. Menos consultas repetidas por página.
 - Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; axe en 18 pantallas (claro en escritorio, oscuro en celular) sin fallos; una segunda cuenta no ve nada de la primera.
 - No verificado: Gemini real, teléfono físico, lector de pantalla, voces, y las técnicas «caso por etapas» y «ejemplos que se borran» con datos (el Gemini simulado no genera ese material).
+
+## 2026-12-29 · Interfaz, cuarta ronda: menú, lector, tarjetas, láminas y mapas
+
+- Menú del curso de 10 a 8 entradas: Subrayados vive en Material, «Cómo aprendes» en Progreso y «Mis tarjetas» junto a Repaso. Las direcciones no cambian.
+- Lector en el celular: el texto empieza a 190 px y no a 447; barra propia para pasar página; párrafos sin doble espacio; los tres tipos de subrayado caben en una fila.
+- Mis tarjetas: la primera aparece a 415 px y no a 730; tocar una la abre para editarla, ocultarla o borrarla; filtros plegados y «Seleccionar varias» con acciones fijas abajo. Importar: zona para elegir o arrastrar el mazo.
+- Láminas y mapas: el editor muestra su nombre; el mapa va antes que el formulario y se abre centrado.
+- Verificado con Supabase local y datos de ejemplo, a 390 y 1280 px, claro y oscuro (muestra): recorrido de lector, tarjetas y mapa sin errores de consola. Sin migraciones.
+- No verificado: teléfono físico, lector de pantalla, selección de texto con el dedo.

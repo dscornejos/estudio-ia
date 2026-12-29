@@ -179,6 +179,7 @@ function NewMap({ courseId, topicId, topics, onCancel, onCreated }: { courseId: 
   return (
     <form onSubmit={create} className="flex max-w-prose flex-col gap-5">
       <button type="button" className={`${linkBtn} min-h-11 self-start`} onClick={onCancel}>Mis mapas</button>
+      <h3 className="-mt-3 text-xl font-bold sm:text-2xl">Mapa nuevo</h3>
       {topics.length > 0 && (
         <label className="flex flex-col gap-1.5 font-semibold">
           Tema

@@ -23,6 +23,9 @@ Idea: estudio + aurora. Un solo elemento llama la atención (la aurora de la sem
 - **Cierre de una sesión:** `NightPanel` con una luz por tarjeta o pregunta; el resultado va también en texto.
 - **Curso sin material:** envuelve la sección en `NeedsMaterial` (`components/study/first-material.tsx`): explica qué hace, muestra un ejemplo y lleva a subir material. No ofrezcas «Generar» si va a fallar.
 - **Sesión de técnica:** `SessionBar` (salir, avance, reloj) mientras dura y `SessionEnd` con `values` al terminar; el botón para seguir va en `footAction`, siempre a la vista en el celular.
+- **Menú del curso:** hasta 8 entradas. Una pantalla que pertenece a una sección existente no va al menú: se suma a `SectionTitle` (`components/study/section-title.tsx`), donde el título actual y el otro van lado a lado.
+- **Listas largas:** una sola superficie con divisiones; tocar la fila abre lo que se puede hacer con ella. Filtros plegados y selección múltiple solo cuando se pide.
+- **Lectura y edición:** en el celular el lector quita cabecera y menú (`useReadingChrome`) y pone su barra de páginas; al editar una lámina o un mapa manda su nombre, no el de la técnica (`data-tool-head`).
 - **Generar con IA:** `GenerateButton` con `quiet` si la pantalla ya tiene algo que hacer; las opciones van plegadas y el costo, siempre a la vista en `note`.
 - **Movimiento:** la aurora crece una vez al abrir; lo demás solo responde a una acción. Respeta `prefers-reduced-motion`.
 - **Tono:** español neutro, tuteo, frases cortas; los errores dicen qué pasó y qué hacer. Sin etiquetas en mayúsculas ni emojis decorativos.
