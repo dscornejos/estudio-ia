@@ -6,6 +6,10 @@ const ids = (i: Partial<SuggestionInput>) => suggest({ ...base, ...i }).map((s) 
 
 describe("suggest", () => {
   it("sin material solo pide subirlo", () => expect(ids({ hasMaterial: false, hasPlan: false, cards: 0 })).toEqual(["material"]));
+  it("con tarjetas importadas y sin material, primero repasar", () => {
+    expect(ids({ hasMaterial: false, hasPlan: false, due: 30 })).toEqual(["repaso", "material"]);
+    expect(ids({ hasMaterial: false, hasPlan: false })).toEqual(["material"]);
+  });
   it("curso nuevo: plan, tarjetas y examen pasado", () =>
     expect(ids({ hasPlan: false, cards: 0, mocksTaken: 0, hasPastExam: false })).toEqual(["plan", "tarjetas", "examen"]));
   it("con el examen cerca prioriza repaso y simulacro", () =>

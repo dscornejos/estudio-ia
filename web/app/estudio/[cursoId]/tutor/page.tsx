@@ -31,7 +31,7 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
   ]);
   const noMaterial = !ready.error && !ready.count;
   if (noMaterial && !threads.count) {
-    const stage = await courseStage(cursoId);
+    const { stage } = await courseStage(cursoId);
     return <FirstMaterial section="tutor" courseId={cursoId} stage={stage === "listo" ? "vacio" : stage} />;
   }
   let focus: FocusItem | null = null;

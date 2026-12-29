@@ -156,7 +156,7 @@ language sql stable security invoker set search_path = '' as $$
     select d.course_id, jsonb_agg(jsonb_build_object(
              'id', i.id, 'front', i.body ->> 'front', 'back', coalesce(i.body ->> 'back', ''), 'topic', t.name,
              'file', case when i.source_deleted then null else u.file_name end, 'page', i.source_page,
-             'due_at', d.due_at, 'interval_days', d.interval_days, 'ease', d.ease, 'reps', d.reps) order by d.n) as cards
+             'due_at', d.due_at, 'interval_days', d.interval_days, 'ease', d.ease, 'reps', d.reps, 'fresh', d.last_reviewed_at is null) order by d.n) as cards
     from due d
     join public.study_items i on i.id = d.study_item_id
     left join public.topics t on t.id = i.topic_id

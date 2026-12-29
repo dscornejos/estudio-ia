@@ -34,9 +34,16 @@ export function weakestTopic(topics: TopicStrength[]): { name: string; pct: numb
 }
 
 export function suggest(i: SuggestionInput): Suggestion[] {
-  if (!i.hasMaterial) {
-    return [{ id: "material", title: "Sube tu primer material", why: "Todo lo que generamos sale de tus apuntes, libros y exámenes.", tab: "material", cta: "Subir material" }];
-  }
+  const material: Suggestion = { id: "material", title: "Sube tu primer material", why: "Todo lo que generamos sale de tus apuntes, libros y exámenes.", tab: "material", cta: "Subir material" };
+  const review: Suggestion = {
+    id: "repaso",
+    title: i.due === 1 ? "Repasa 1 tarjeta pendiente" : `Repasa ${i.due} tarjetas pendientes`,
+    why: "Repasar justo cuando estás por olvidar es lo que más fija la memoria.",
+    tab: "flashcards",
+    cta: "Repasar",
+  };
+  // Con tarjetas propias o importadas ya se puede repasar; lo que genera la IA sigue necesitando material.
+  if (!i.hasMaterial) return i.due > 0 ? [review, material] : [material];
   const out: Suggestion[] = [];
   if (!i.hasPlan) {
     out.push({ id: "plan", title: "Genera tu plan de estudio", why: "Así elegimos la metodología que mejor va con tu materia.", tab: "plan", cta: "Ver plan" });
@@ -52,13 +59,7 @@ export function suggest(i: SuggestionInput): Suggestion[] {
     cta: "Ir a simulacros",
   };
   if (i.due > 0) {
-    out.push({
-      id: "repaso",
-      title: i.due === 1 ? "Repasa 1 tarjeta pendiente" : `Repasa ${i.due} tarjetas pendientes`,
-      why: "Repasar justo cuando estás por olvidar es lo que más fija la memoria.",
-      tab: "flashcards",
-      cta: "Repasar",
-    });
+    out.push(review);
   } else if (i.cards === 0) {
     out.push({ id: "tarjetas", title: "Crea tus primeras flashcards", why: "Recordar sin mirar funciona mejor que releer.", tab: "flashcards", cta: "Crear flashcards" });
   }

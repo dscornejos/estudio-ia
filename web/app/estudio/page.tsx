@@ -11,6 +11,7 @@ import { courseProfile, recommendationsFor } from "@/lib/study/learner/queries";
 import { personalizeToday } from "@/lib/study/learner/today";
 import { studyPreferences } from "@/lib/study/queries";
 import { daysUntil, examLabel } from "@/lib/study/suggestions";
+import { newToday } from "@/lib/study/pace";
 import { activity, dailyGoal, pickToday, type TodayAction, type TodayCourse } from "@/lib/study/today";
 import { courseCounts, reviewDays } from "@/lib/study/today-queries";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -53,10 +54,14 @@ async function Courses() {
     );
   }
   // Sin los conteos no se inventa un "qué toca": la lista igual se muestra.
-  const list: TodayCourse[] | null = counts && courses.data.map((c) => ({ id: c.id, name: c.name, examDays: daysUntil(c.exam_date), ...(counts.get(c.id) ?? { due: 0, cards: 0, materials: 0 }) }));
+  const act = reviews && activity(reviews);
+  const list: TodayCourse[] | null = counts && courses.data.map((c) => {
+    const n = counts.get(c.id) ?? { reviews: 0, fresh: 0, cards: 0, materials: 0 };
+    const entering = newToday({ daily: prefs.daily_cards, done: act?.today ?? 0, reviews: n.reviews, fresh: n.fresh });
+    return { id: c.id, name: c.name, examDays: daysUntil(c.exam_date), cards: n.cards, materials: n.materials, due: n.reviews + entering, waiting: n.fresh - entering };
+  });
   const general = list && pickToday(list);
   const action = general && (await personalized(sb, general, list.find((c) => c.id === general.courseId)!));
-  const act = reviews && activity(reviews);
   // La guía de arranque es para quien nunca repasó, no para quien vuelve tras meses.
   const ever = reviews && reviews.length === 0 ? await sb.from("reviews").select("id", { count: "exact", head: true }) : null;
   const neverReviewed = !!ever && !ever.error && ever.count === 0;
@@ -72,7 +77,7 @@ async function Courses() {
       <h2 id="cursos" className="text-2xl font-bold">Mis cursos</h2>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
         {courses.data.map((c) => {
-          const n = counts?.get(c.id)?.due ?? 0;
+          const n = list?.find((x) => x.id === c.id)?.due ?? 0;
           const days = daysUntil(c.exam_date);
           return (
             <li key={c.id} className="group relative flex flex-col gap-3">

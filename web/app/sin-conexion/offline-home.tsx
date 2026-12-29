@@ -12,6 +12,13 @@ type Data = { userId: string; decks: OfflineDeck[] } | null;
 /** Tarjetas por sesión sin conexión: no se conoce la preferencia de la cuenta. */
 const SESSION = 30;
 
+/** Repasos y nuevas por separado: las nuevas pueden esperar. */
+function amount(d: OfflineDeck): string {
+  const fresh = d.cards.filter((c) => c.fresh).length;
+  const due = d.cards.length - fresh;
+  return [due > 0 && `${due} por repasar`, fresh > 0 && `${fresh} ${fresh === 1 ? "nueva" : "nuevas"}`].filter(Boolean).join(" y ");
+}
+
 /** La página que se quería abrir, si es de la propia app. */
 function target(): string {
   try {
@@ -74,6 +81,7 @@ export function OfflineHome() {
           userId={data.userId}
           courseId={deck.id}
           total={deck.cards.length}
+          freshLeft={deck.cards.slice(SESSION).filter((c) => c.fresh).length}
           cards={now.map((c) => ({ id: c.id, front: c.front, back: c.back, topic: c.topic, source: c.file ? { fileName: c.file, page: c.page ?? 0 } : null }))}
           onExit={() => { setDeck(null); void load(); }}
         />
@@ -106,7 +114,7 @@ export function OfflineHome() {
             <li key={d.id} className={`${card} flex flex-wrap items-center justify-between gap-3 p-5`}>
               <div className="min-w-0">
                 <h2 className="font-serif text-xl font-semibold [overflow-wrap:anywhere]">{d.name}</h2>
-                <p className={muted}>{d.cards.length} {d.cards.length === 1 ? "tarjeta" : "tarjetas"} para hoy</p>
+                <p className={muted}>{amount(d)}</p>
               </div>
               <button type="button" className={btnPrimary} aria-label={`Repasar ${d.name}`} onClick={() => setDeck(d)}>Repasar</button>
             </li>

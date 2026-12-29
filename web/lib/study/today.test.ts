@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activity, dailyGoal, pickToday, type TodayCourse } from "./today";
+import { activity, dailyGoal, dayStart, pickToday, type TodayCourse } from "./today";
 
 // 15:00 UTC = 10:00 en Lima del 20 de diciembre.
 const now = new Date("2026-12-20T15:00:00Z");
@@ -34,7 +34,7 @@ describe("dailyGoal", () => {
 });
 
 describe("pickToday", () => {
-  const c = (id: string, over: Partial<TodayCourse> = {}): TodayCourse => ({ id, name: id, due: 0, cards: 10, materials: 1, examDays: null, ...over });
+  const c = (id: string, over: Partial<TodayCourse> = {}): TodayCourse => ({ id, name: id, due: 0, waiting: 0, cards: 10, materials: 1, examDays: null, ...over });
   it("sin cursos no propone nada", () => expect(pickToday([])).toBeNull());
   it("primero lo vencido con el examen más cercano", () => {
     const r = pickToday([c("a", { due: 50 }), c("b", { due: 2, examDays: 3 })]);
@@ -45,6 +45,13 @@ describe("pickToday", () => {
   it("completa un curso a medias", () => {
     expect(pickToday([c("a"), c("b", { cards: 0, materials: 0 })])?.cta).toBe("Subir material");
     expect(pickToday([c("a", { cards: 0 })])?.cta).toBe("Crear flashcards");
+  });
+  it("al día con tarjetas nuevas en espera: ofrece adelantarlas, no la práctica que no las cuenta", () => {
+    expect(pickToday([c("a"), c("b", { waiting: 1120 })])).toMatchObject({ courseId: "b", href: "/estudio/b/flashcards", cta: "Ver nuevas" });
+  });
+  it("el día empieza a medianoche de Lima", () => {
+    expect(dayStart(new Date("2026-12-20T03:00:00Z"))).toBe("2026-12-19T05:00:00.000Z");
+    expect(dayStart(now)).toBe("2026-12-20T05:00:00.000Z");
   });
   it("al día: práctica extra", () => expect(pickToday([c("a")])?.href).toBe("/estudio/a/flashcards?practica=1"));
 });

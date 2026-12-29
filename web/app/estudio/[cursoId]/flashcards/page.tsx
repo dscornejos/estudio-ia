@@ -39,7 +39,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   const adapt = !!settings?.adapt_session;
   const events = adapt ? recent : null;
   const size = events ? sessionCards(prefs.daily_cards, sessionLength(events)) : { cards: prefs.daily_cards, reason: null };
-  const r = await dueCards(sb, cursoId, size.cards, practice, adapt);
+  const r = await dueCards(sb, cursoId, size.cards, practice, adapt, prefs.daily_cards);
   if ("error" in r) {
     return (
       <>
@@ -49,7 +49,7 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
     );
   }
   const { count: owned } = r.cards.length > 0 ? { count: r.total } : await sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).eq("course_id", cursoId);
-  const stage = owned ? "listo" : await courseStage(cursoId);
+  const { stage } = await courseStage(cursoId);
   const cards: ReviewCard[] = r.cards.map((c) => ({
     id: c.id,
     front: c.front,
@@ -73,13 +73,17 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
         ) : (
           <EmptyState title="Tu material está listo" action={<GenerateButton courseId={cursoId} />}>Crea tus primeras tarjetas y empieza a repasar. Cada una cita la página de donde sale.</EmptyState>
         )
-) : practice ? (
+      ) : practice ? (
         <ReviewSession key={cards.map((c) => c.id).join()} practiceOnly cards={cards} total={r.total} courseId={cursoId} userId={userId} />
       ) : (
-        <DueReview cards={cards} total={r.total} courseId={cursoId} userId={userId} />
+        <DueReview cards={cards} total={r.total} freshLeft={r.freshLeft} courseId={cursoId} userId={userId} />
       )}
       {(owned || cards.length > 0) && <div data-chrome className="mt-2 flex flex-col gap-4">
-      <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label="Generar más flashcards" />
+      {stage === "listo" ? (
+        <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label="Generar más flashcards" />
+      ) : (
+        <p><Link href={`/estudio/${cursoId}/material`} className={linkBtn}>Sube material</Link> y crearemos más tarjetas con él, cada una con su página.</p>
+      )}
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         {size.reason ?? `Repasas hasta ${prefs.daily_cards} por sesión.`}{adapt && " Primero salen las que más riesgo tienes de olvidar."}{" "}
         <Link href={`/estudio/${cursoId}/perfil`} className={linkBtn}>Ver cómo aprendo</Link>{" · "}

@@ -52,7 +52,7 @@ const WAITING: Record<Stop, (n: string) => string> = {
  * no alterar el calendario de repasos.
  * offline: repaso desde la copia del dispositivo; se quita lo que necesita al servidor.
  */
-export function ReviewSession({ cards, total, courseId, userId, practiceOnly = false, offline = false, onExit }: { cards: ReviewCard[]; total: number; courseId: string; userId: string; practiceOnly?: boolean; offline?: boolean; onExit?: () => void }) {
+export function ReviewSession({ cards, total, freshLeft = 0, courseId, userId, practiceOnly = false, offline = false, onExit }: { cards: ReviewCard[]; total: number; /** Nuevas que no entraron en esta tanda. */ freshLeft?: number; courseId: string; userId: string; practiceOnly?: boolean; offline?: boolean; onExit?: () => void }) {
   const router = useRouter();
   const [retryCards, setRetryCards] = useState<ReviewCard[]>([]);
   const queue = [...cards, ...retryCards];
@@ -234,7 +234,11 @@ export function ReviewSession({ cards, total, courseId, userId, practiceOnly = f
         <NightPanel id="cielo-repaso" values={lights} title={<h3 className={panelTitle}>¡Repaso de hoy terminado!</h3>}>
           <p className={panelText}>
           Repasaste {log.length} {log.length === 1 ? "tarjeta" : "tarjetas"}: {good} {good === 1 ? "recordada" : "recordadas"} y {again === 0 ? "ninguna" : again} para repetir pronto.
-          {total > cards.length ? ` Te quedan ${total - cards.length} por repasar; puedes seguir o dejarlas para luego.` : " Vuelve mañana."}
+          {total - cards.length > freshLeft
+            ? ` Te quedan ${total - cards.length - freshLeft} por repasar; puedes seguir o dejarlas para luego.`
+            : freshLeft > 0
+              ? ` ${freshLeft === 1 ? "Queda 1 nueva" : `Quedan ${freshLeft} nuevas`} para los próximos días; si quieres, adelanta ahora.`
+              : " Vuelve mañana."}
           {inFlight > 0 && !waiting && " Guardando tus últimas respuestas…"}
           </p>
         </NightPanel>

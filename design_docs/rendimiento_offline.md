@@ -15,12 +15,12 @@ Medido en local con 5 cursos, 2000 tarjetas, 9000 repasos y 10 ms de espera por 
 
 | Página | Antes | Después |
 |---|---|---|
-| Inicio | 1775 (39 consultas) | 171 (16) |
-| Flashcards | 819 | 159 |
-| Técnicas | 1035 | 183 |
-| Cómo aprendes | 1006 | 169 |
-| Plan | 1010 | 153 |
-| Progreso | 142 | 107 |
+| Inicio | 1775 (39 consultas) | 175 (16) |
+| Flashcards | 819 | 165 |
+| Técnicas | 1035 | 176 |
+| Cómo aprendes | 1006 | 159 |
+| Plan | 1010 | 148 |
+| Progreso | 142 | 105 |
 
 - Las políticas RLS usan `(select auth.uid())`: se evalúa una vez por consulta y no una por fila. **Toda política nueva debe escribirse así.**
 - `course_counts()`, `review_days()` y `learner_recent()` resuelven en la base lo que antes se bajaba por páginas de 1000 filas.
@@ -30,7 +30,7 @@ Medido en local con 5 cursos, 2000 tarjetas, 9000 repasos y 10 ms de espera por 
 
 Lo activa la persona por dispositivo (Flashcards o Mi cuenta). Vale para flashcards; tutor, ejercicios y simulacros necesitan conexión.
 
-1. `GET /api/offline` baja lo que vence en 7 días, hasta 200 tarjetas por curso, primero lo que ya toca.
+1. `GET /api/offline` baja lo que vence en 7 días, hasta 200 tarjetas por curso, primero lo que ya toca. Al repasar, las nuevas van después de los repasos.
 2. `public/sw.js` guarda el código de la app y la página `/sin-conexion`. Nunca guarda páginas con datos ni respuestas de la API.
 3. Toda respuesta, con o sin internet, entra primero en una cola del dispositivo y sale solo cuando el servidor contesta por ella.
 4. `POST /api/reviews/sync` guarda por lotes. El identificador lo pone el dispositivo y es único por cuenta: reenviar no duplica.

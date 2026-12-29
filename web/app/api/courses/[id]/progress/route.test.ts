@@ -11,7 +11,7 @@ vi.mock("server-only", () => ({}));
 function query(table: string) {
   const res = () => state.tables[table] ?? { data: [], error: null };
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "in", "not", "order", "limit", "range", "lte"]) q[m] = () => q;
+  for (const m of ["select", "eq", "in", "not", "order", "limit", "range", "lte", "gte"]) q[m] = () => q;
   q.maybeSingle = async () => (table === "courses" ? { data: state.course ? { id: "c" } : null, error: null } : { data: null, error: null });
   q.then = (f: (v: unknown) => unknown) => Promise.resolve(res()).then(f);
   return q;
@@ -46,7 +46,7 @@ describe("GET /api/courses/{id}/progress", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.topics).toEqual([]);
-    expect(body.totals).toEqual({ cards: 0, mastered: 0, due: 0 });
+    expect(body.totals).toEqual({ cards: 0, mastered: 0, due: 0, waiting: 0 });
     expect(body.upcoming).toHaveLength(7);
     expect(body.mocks).toEqual([]);
   });

@@ -15,6 +15,8 @@ export type OfflineCard = {
   interval_days: number;
   ease: number;
   reps: number;
+  /** Nunca vista. */
+  fresh: boolean;
 };
 export type OfflineDeck = { id: string; name: string; cards: OfflineCard[] };
 type StoredDeck = OfflineDeck & { userId: string; savedAt: number };
@@ -91,7 +93,7 @@ export async function turnOn(userId: string, store?: Store, load: typeof fetch =
   return download(userId, s, load);
 }
 
-/** Mazos con lo que toca repasar ahora, lo más atrasado primero. */
+/** Mazos con lo que toca repasar ahora, lo más atrasado primero y las nuevas al final. */
 export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userId: string; decks: OfflineDeck[] } | null> {
   const s = await get(store);
   const d = await device(s);
@@ -100,7 +102,7 @@ export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userI
   return {
     userId: d.userId,
     decks: decks
-      .map(({ id, name, cards }) => ({ id, name, cards: cards.filter((c) => Date.parse(c.due_at) <= now).sort((a, b) => a.due_at.localeCompare(b.due_at)) }))
+      .map(({ id, name, cards }) => ({ id, name, cards: cards.filter((c) => Date.parse(c.due_at) <= now).sort((a, b) => Number(a.fresh) - Number(b.fresh) || a.due_at.localeCompare(b.due_at)) }))
       .sort((a, b) => b.cards.length - a.cards.length || a.name.localeCompare(b.name, "es")),
   };
 }
@@ -119,7 +121,7 @@ export async function markAnswered(courseId: string, cardId: string, grade: Grad
       cards: deck.cards.map((c) => {
         if (c.id !== cardId) return c;
         const next = schedule({ intervalDays: c.interval_days, ease: c.ease, reps: c.reps }, grade);
-        return { ...c, interval_days: next.intervalDays, ease: next.ease, reps: next.reps, due_at: new Date(now + next.intervalDays * 86_400_000).toISOString() };
+        return { ...c, fresh: false, interval_days: next.intervalDays, ease: next.ease, reps: next.reps, due_at: new Date(now + next.intervalDays * 86_400_000).toISOString() };
       }),
     };
   });

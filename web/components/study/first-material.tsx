@@ -92,8 +92,11 @@ export function FirstMaterial({ section, courseId, stage }: { section: Section; 
   );
 }
 
+/** Secciones que sirven con tarjetas propias o importadas; las demás necesitan material del que generar. */
+const WITH_CARDS: readonly Section[] = ["tecnicas", "progreso", "perfil"];
+
 /** Envuelve una sección: hasta que haya con qué estudiar, explica qué falta en vez de ofrecer botones que fallan. */
 export async function NeedsMaterial({ section, courseId, children }: { section: Section; courseId: string; children: ReactNode }) {
-  const stage = await courseStage(courseId);
-  return stage === "listo" ? children : <FirstMaterial section={section} courseId={courseId} stage={stage} />;
+  const { stage, cards } = await courseStage(courseId);
+  return stage === "listo" || (cards && WITH_CARDS.includes(section)) ? children : <FirstMaterial section={section} courseId={courseId} stage={stage} />;
 }

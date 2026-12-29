@@ -4,6 +4,8 @@ import { ITEM_COLUMNS, itemJson, type ItemDb } from "@/lib/generation/items";
 import { orderDue } from "./learner/profile";
 import { DEFAULT_PREFERENCES, PREFERENCE_COLUMNS, preferencesSchema, type StudyPreferences } from "./preferences";
 import { daysUntil, suggest, weakestTopic, type TopicStrength, type Suggestion } from "./suggestions";
+import { newToday } from "./pace";
+import { dayStart } from "./today";
 import { computeProgress, type CardRow, type MockAnswer, type Progress } from "./progress";
 
 export type DueCard = ReturnType<typeof itemJson> & { due_at: string; reps: number; topic: string | null };
@@ -47,11 +49,13 @@ export async function courseSuggestions(sb: SupabaseClient, courseId: string, p:
 /**
  * Tarjetas con repaso vencido (due_at ≤ ahora), las más atrasadas primero. Con practice, en cambio,
  * las menos afianzadas del curso aunque no toque repasarlas todavía. Con personal, entran primero las que
- * corren más riesgo de olvidarse y los temas salen alternados (orderDue).
+ * corren más riesgo de olvidarse y los temas salen alternados (orderDue). Con daily, la tanda es lo de hoy
+ * (los repasos y las nuevas que caben en esa meta); ya cumplida, trae otra completa para quien quiera adelantar.
  */
-export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false): Promise<{ cards: DueCard[]; total: number } | { error: { code?: string } }> {
+export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100, practice = false, personal = false, daily?: number): Promise<{ cards: DueCard[]; total: number; /** Nunca vistas que no entran en esta tanda. */ freshLeft: number } | { error: { code?: string } }> {
   const nowIso = new Date().toISOString();
   const base = () => sb.from("card_schedule").select("study_item_id, topic_id, due_at, interval_days, ease, reps, last_reviewed_at", { count: "exact" }).eq("course_id", courseId);
+  const doneToday = daily === undefined || practice ? null : sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).gte("last_reviewed_at", dayStart()).then((x) => x);
   const size = personal && !practice ? Math.max(limit, 500) : limit;
   // Lo ya repasado y vencido va antes que lo nunca visto: un mazo recién importado no puede dejarlo fuera.
   // Con la fuerza por tema a la vez: sin ella se ordena igual, por atraso y dificultad.
@@ -65,6 +69,13 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
   ]);
   const error = found.find((f) => f.error)?.error;
   if (error) return { error };
+  if (doneToday && daily !== undefined) {
+    const done = await doneToday;
+    if (done.error) return { error: done.error };
+    const reviews = found[0].count ?? 0;
+    const today = reviews + newToday({ daily, done: done.count ?? 0, reviews, fresh: found[1].count ?? 0 });
+    if (today > 0) limit = Math.min(limit, today);
+  }
   const count = found.reduce((n, f) => n + (f.count ?? 0), 0);
   let rows = found.flatMap((f) => f.data ?? []);
   // Sin personalizar, el cupo se llena en ese orden; personalizando, orderDue elige entre todas.
@@ -74,7 +85,7 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     rows = orderDue(rows.map((r) => ({ ...r, ease: Number(r.ease) })), by, limit);
   }
   rows = rows.slice(0, limit);
-  if (rows.length === 0) return { cards: [], total: count };
+  if (rows.length === 0) return { cards: [], total: count, freshLeft: 0 };
   const { data: items, error: e2 } = await sb.from("study_items").select(ITEM_COLUMNS).in("id", rows.map((r) => r.study_item_id));
   if (e2) return { error: e2 };
   const byId = new Map(((items ?? []) as ItemDb[]).map((i) => [i.id, i]));
@@ -91,7 +102,8 @@ export async function dueCards(sb: SupabaseClient, courseId: string, limit = 100
     const it = byId.get(r.study_item_id);
     if (it) cards.push({ ...itemJson(it, names), due_at: r.due_at, reps: r.reps, topic: it.topic_id ? (topicNames.get(it.topic_id) ?? null) : null });
   }
-  return { cards, total: count };
+  const freshLeft = practice ? 0 : (found[1].count ?? 0) - rows.filter((r) => !r.last_reviewed_at).length;
+  return { cards, total: count, freshLeft };
 }
 
 /** Todas las filas de una consulta: la API devuelve como máximo 1000 por petición aunque se pidan más. */
@@ -108,15 +120,18 @@ async function allRows<T>(
 }
 
 /** Dominio por tema (tarjetas + simulacros) y próximos repasos. */
-export async function courseProgress(sb: SupabaseClient, courseId: string): Promise<(Progress & { mocks: MockSummary[] }) | { error: { code?: string } }> {
-  const [sched, topics, exams] = await Promise.all([
+export async function courseProgress(sb: SupabaseClient, courseId: string): Promise<(Progress & { mocks: MockSummary[]; daily: number }) | { error: { code?: string } }> {
+  const [sched, topics, exams, prefs, done] = await Promise.all([
     allRows<CardRow>((from, to) =>
       sb.from("card_schedule").select("topic_id, due_at, interval_days, reps, last_reviewed_at").eq("course_id", courseId).order("study_item_id").range(from, to),
     ),
     sb.from("topics").select("id, name").eq("course_id", courseId),
     sb.from("mock_exams").select("id, title, based_on:blueprint->>based_on").eq("course_id", courseId),
+    studyPreferences(sb),
+    // La meta diaria es de la cuenta: cuenta lo repasado hoy en todos los cursos.
+    sb.from("card_schedule").select("study_item_id", { count: "exact", head: true }).gte("last_reviewed_at", dayStart()),
   ]);
-  const err = sched.error ?? topics.error ?? exams.error;
+  const err = sched.error ?? topics.error ?? exams.error ?? done.error;
   if (err) return { error: err };
 
   const examIds = (exams.data ?? []).map((e) => e.id);
@@ -174,8 +189,8 @@ export async function courseProgress(sb: SupabaseClient, courseId: string): Prom
       if (mocks.length < 5) mocks.push(mockSummary(a));
     }
   }
-  const progress = computeProgress({ cards: sched.data, answers, topics: topics.data ?? [] });
-  return { ...progress, mocks };
+  const progress = computeProgress({ cards: sched.data, answers, topics: topics.data ?? [], pace: { daily: prefs.daily_cards, done: done.count ?? 0 } });
+  return { ...progress, mocks, daily: prefs.daily_cards };
 }
 
 export type MockSummary = {

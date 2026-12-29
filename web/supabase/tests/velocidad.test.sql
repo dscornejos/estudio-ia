@@ -41,9 +41,9 @@ declare r record; e jsonb;
 begin
   assert (select count(*) from public.course_counts()) = 2, 'faltan cursos';
   select * into r from public.course_counts() where course_id = current_setting('v.c')::uuid;
-  assert r.cards = 3 and r.due = 2 and r.materials = 1, format('conteos: %s', r);
+  assert r.cards = 3 and r.reviews + r.fresh = 2 and r.materials = 1, format('conteos: %s', r);
   select * into r from public.course_counts() where course_id <> current_setting('v.c')::uuid;
-  assert r.cards = 0 and r.due = 0 and r.materials = 0, 'el curso vacío no da cero';
+  assert r.cards = 0 and r.reviews = 0 and r.fresh = 0 and r.materials = 0, 'el curso vacío no da cero';
   select * into r from public.review_days();
   assert r.day = (now() at time zone 'America/Lima')::date - 1 and r.cards = 2, format('días: %s', r);
   e := public.learner_recent();

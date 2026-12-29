@@ -6,7 +6,7 @@ import { memoryStore } from "./store";
 const ANA = "ana";
 const BETO = "beto";
 const now = Date.now();
-const card = (id: string, inDays: number) => ({ id, front: "f", back: "b", topic: null, file: null, page: null, due_at: new Date(now + inDays * 86_400_000).toISOString(), interval_days: 1, ease: 2.5, reps: 1 });
+const card = (id: string, inDays: number) => ({ id, front: "f", back: "b", topic: null, file: null, page: null, due_at: new Date(now + inDays * 86_400_000).toISOString(), interval_days: 1, ease: 2.5, reps: 1, fresh: false });
 const decks = [{ id: "c1", name: "Anatomía", cards: [card("hoy", -1), card("luego", 3)] }];
 const ok = (async () => Response.json({ decks })) as typeof fetch;
 const status = (n: number) => (async () => new Response("{}", { status: n })) as typeof fetch;
@@ -18,6 +18,13 @@ describe("tarjetas en el dispositivo", () => {
     expect(await turnOn(ANA, s, ok)).toBe("ok");
     expect((await dueDecks(s, now))!.decks[0].cards.map((c) => c.id)).toEqual(["hoy"]);
     expect((await dueDecks(s, now + 4 * 86_400_000))!.decks[0].cards).toHaveLength(2);
+  });
+
+  it("los repasos van antes que las nuevas", async () => {
+    const s = memoryStore();
+    const mixed = [{ id: "c1", name: "A", cards: [{ ...card("nueva", -30), fresh: true }, card("repaso", -1)] }];
+    await turnOn(ANA, s, (async () => Response.json({ decks: mixed })) as typeof fetch);
+    expect((await dueDecks(s, now))!.decks[0].cards.map((c) => c.id)).toEqual(["repaso", "nueva"]);
   });
 
   it("lo respondido deja de tocar en la copia", async () => {
