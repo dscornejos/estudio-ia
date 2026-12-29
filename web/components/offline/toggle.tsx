@@ -66,7 +66,7 @@ export function OfflineToggle({ userId }: { userId: string }) {
         {busy
           ? "Preparando…"
           : state.on
-            ? `${state.savedAt ? `${state.cards} ${state.cards === 1 ? "tarjeta guardada" : "tarjetas guardadas"} el ${when(state.savedAt)}.` : "Guardaremos tus tarjetas la próxima vez que abras la app con conexión."} Sin internet, abre Estudiora como siempre. Al cerrar sesión se borran de aquí.`
+            ? `${state.savedAt ? `${state.cards} ${state.cards === 1 ? "tarjeta guardada" : "tarjetas guardadas"} (${when(state.savedAt)}).` : "Guardaremos tus tarjetas la próxima vez que abras la app con conexión."} Sin internet, abre Estudiora como siempre. Al cerrar sesión se borran de aquí.`
             : "Guarda aquí las tarjetas de los próximos 7 días. Quien use este dispositivo podrá verlas sin tu contraseña: no lo actives en uno compartido."}
       </p>
       {error && <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p>}

@@ -61,6 +61,32 @@ begin
   assert not (r::text like '%"q5"%'), 'bajó una oculta';
 end $$;
 
+-- Con el cupo lleno de repasos futuros, lo que toca hoy (aunque sea nuevo) entra primero.
+reset role;
+do $$
+declare
+  v_owner uuid := 'cccccccc-1111-4111-8111-111111111111';
+  v_course uuid;
+  v_new uuid;
+  r jsonb;
+begin
+  select course_id into v_course from public.study_items where id = current_setting('s.f1')::uuid;
+  with i as (
+    insert into public.study_items (owner_id, course_id, type, origin, body)
+    select v_owner, v_course, 'flashcard', 'propio', jsonb_build_object('front', 'relleno ' || g, 'back', 'x') from generate_series(1, 210) g
+    returning id
+  )
+  insert into public.reviews (owner_id, study_item_id, grade, reviewed_at, due_at, interval_days, ease, reps)
+  select v_owner, id, 3, now() - interval '1 day', now() + interval '2 days', 3, 2.5, 1 from i;
+  insert into public.study_items (owner_id, course_id, type, origin, body) values (v_owner, v_course, 'flashcard', 'propio', '{"front":"nueva de hoy","back":"x"}') returning id into v_new;
+  perform set_config('request.jwt.claim.sub', v_owner::text, false);
+  set local role authenticated;
+  r := public.offline_cards();
+  assert jsonb_array_length(r -> 0 -> 'cards') = 200, 'el tope es 200 por curso';
+  assert r::text like '%"' || v_new || '"%', 'lo que toca hoy quedó fuera por repasos futuros';
+end $$;
+set role authenticated;
+
 -- Otra cuenta no puede escribir sobre estas tarjetas ni ve nada; el mismo identificador no choca entre cuentas.
 do $$
 declare r jsonb;

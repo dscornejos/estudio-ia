@@ -143,12 +143,12 @@ grant execute on function public.record_reviews(jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 3. Lo que se guarda en el dispositivo: tarjetas que vencen en los próximos 7 días, hasta 200 por curso
---    (primero las ya repasadas, que son las que se pueden olvidar). Solo lo necesario para repasarlas.
+--    (primero lo que ya toca y, dentro de eso, lo ya repasado, que se puede olvidar). Solo lo necesario para repasarlas.
 -- ---------------------------------------------------------------------------
 create function public.offline_cards() returns jsonb
 language sql stable security invoker set search_path = '' as $$
   with due as (
-    select s.*, row_number() over (partition by s.course_id order by (s.last_reviewed_at is null), s.due_at, s.study_item_id) as n
+    select s.*, row_number() over (partition by s.course_id order by (s.due_at > now()), (s.last_reviewed_at is null), s.due_at, s.study_item_id) as n
     from public.card_schedule s
     where s.due_at <= now() + interval '7 days'
   ), decks as (
