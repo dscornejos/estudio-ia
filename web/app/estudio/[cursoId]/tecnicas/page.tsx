@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { btnPrimary, card, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
+import { courseRecommendations } from "@/lib/study/learner/queries";
 import { domainLabel } from "@/lib/study/domains";
 import { countMaterial } from "@/lib/study/technique-material";
 import { techniqueMaterial } from "@/lib/study/technique-queries";
@@ -24,27 +25,30 @@ async function Techniques({ params }: { params: Promise<{ cursoId: string }> }) 
   const { cursoId } = await params;
   if (!isUuid(cursoId)) notFound();
   const sb = await sessionOrRedirect();
-  const m = await techniqueMaterial(sb, cursoId);
+  const [m, recs] = await Promise.all([techniqueMaterial(sb, cursoId), courseRecommendations(sb, cursoId)]);
   if ("error" in m) return <EmptyState title="No pudimos cargar tus técnicas">Recarga la página en un momento.</EmptyState>;
   const counts = countMaterial(m.items);
   const all = techniquesFor(m.domain);
-  // Enganche: aquí entra el orden de courseRecommendations() (lib/study/learner) cuando exista.
-  const ready = all.filter((t) => isAvailable(t, counts));
+  // Primero lo que conviene por cómo responde; el resto, en el orden de la materia.
+  const byRec = new Map(recs.map((r, i) => [r.techniqueId, { ...r, rank: i }]));
+  const rank = (t: Technique) => byRec.get(t.id)?.rank ?? recs.length;
+  const ready = all.filter((t) => isAvailable(t, counts)).sort((a, b) => rank(a) - rank(b));
   const later = all.filter((t) => !isAvailable(t, counts));
   const [first, ...rest] = ready;
+  const rec = first && byRec.get(first.id);
   return (
     <div className="flex flex-col gap-8">
       <p className="max-w-prose">
-        Distintas formas de practicar lo que ya tienes, con las más útiles para {m.domain && m.domain !== "general" ? domainLabel(m.domain).toLowerCase() : "tu materia"} primero.
+        Distintas formas de practicar lo que ya tienes, con las más útiles {rec ? "según cómo respondes" : <>para {m.domain && m.domain !== "general" ? domainLabel(m.domain).toLowerCase() : "tu materia"}</>} primero.
         Salen de tu material y casi ninguna usa la IA.
       </p>
       {first && (
         <section aria-labelledby="primera" className={`${card} flex flex-col items-start gap-3 p-5 sm:p-7`}>
-          <h3 id="primera" className="text-2xl font-bold">{first.name}</h3>
+          <h3 id="primera" className="text-2xl font-bold">{first.name}{rec?.topicName && <> de <span className="font-serif">{rec.topicName}</span></>}</h3>
           <p className="max-w-prose text-lg">{first.what}</p>
-          <p className={`max-w-prose ${muted}`}>{first.why}</p>
+          <p className={`max-w-prose ${muted}`}>{rec ? rec.why : first.why}{rec && <> <Link href={`/estudio/${cursoId}/perfil`} className={linkBtn}>Ver cómo aprendo</Link></>}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href={techniqueHref(cursoId, first.id)} className={btnPrimary}>Empezar<span className="sr-only"> {first.name}</span></Link>
+            <Link href={techniqueHref(cursoId, first.id, rec?.topicId)} className={btnPrimary}>Empezar<span className="sr-only"> {first.name}</span></Link>
             <span className={`text-sm ${muted}`}>Unos {first.minutes} minutos</span>
           </div>
         </section>

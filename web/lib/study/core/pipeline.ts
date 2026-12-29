@@ -5,7 +5,7 @@
  */
 import { LlmError, type JsonRequest, type LlmClient } from "@/lib/llm/types";
 import { dedupeItems } from "./dedupe";
-import { preferencePrompt, type StudyPreferences } from "../preferences";
+import { preferencePrompt, type PromptPreferences } from "../preferences";
 import { chooseMethodology, type Domain, type Methodology } from "./methodology";
 import { chunkPages, docAliases, isEmptyPage, neutralizeTags, renderPages } from "./pages";
 import {
@@ -40,7 +40,7 @@ export type StudyPlan = {
   methodology: Methodology;
   fallback_used: boolean;
   /** Preferencias del estudiante (opciones cerradas); no cambian la metodología. */
-  preferences?: StudyPreferences | null;
+  preferences?: PromptPreferences | null;
   /** Temas que el curso ya tiene, para reutilizarlos. */
   topics?: string[];
   /** Qué se suele preguntar en esta materia (p. ej. "mecanismo de acción"), según el material. */

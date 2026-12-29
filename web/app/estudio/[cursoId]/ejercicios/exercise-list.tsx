@@ -79,7 +79,7 @@ function ExerciseList({ cursoId, practice, onAnswered }: { cursoId: string; prac
       Ver
       <select value={topic} onChange={(e) => setTopic(e.target.value)} className={`${field} w-auto min-w-0 max-w-full`}>
         <option value="">Todos los temas</option>
-        {topics.map((t) => <option key={t.id} value={t.id}>{t.name}{t.strength !== null && ` (${Math.round(t.strength * 100)}% de acierto)`}</option>)}
+        {topics.map((t) => <option key={t.id} value={t.id}>{t.name}{t.strength !== null && t.strength < 0.7 && " (tema flojo)"}</option>)}
       </select>
     </label>
   );

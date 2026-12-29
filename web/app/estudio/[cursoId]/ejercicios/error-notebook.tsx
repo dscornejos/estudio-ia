@@ -75,7 +75,7 @@ export function ErrorNotebook({ cursoId, onChange }: { cursoId: string; onChange
               item={e.item}
               courseId={cursoId}
               number={i + 1}
-              note={`${e.fails === 1 ? "Fallada 1 vez" : `Fallada ${e.fails} veces`}${e.recovering ? ". La última vez acertaste: confírmalo" : ""}`}
+              note={`${e.fails === 1 ? "Fallada 1 vez" : `Fallada ${e.fails} veces`}${e.recovering ? ". La última vez acertaste: confírmalo" : e.sure ? ". Estabas seguro de tu respuesta" : ""}`}
               onHide={() => void hide(e.item.id)}
               onAnswered={onChange}
             />

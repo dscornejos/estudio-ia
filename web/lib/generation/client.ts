@@ -30,11 +30,13 @@ export type ApiCorrection = {
 };
 
 export type ApiAttempt = { id: string; started_at: string; submitted_at: string | null; score: number | null; max_score: number | null; late: boolean };
-export type ApiError = { fails: number; recovering: boolean; due_at: string; due: boolean; item: ApiItem };
+export type ApiError = { fails: number; recovering: boolean; due_at: string; due: boolean; /** La falló estando seguro. */ sure: boolean; item: ApiItem };
 export type ApiPractice = {
   topics: { id: string; name: string; strength: number | null; answers: number }[];
   errors: { total: number; due: number };
   has_past_exam: boolean;
+  /** Dificultad que le conviene según sus últimas respuestas; null sin datos o si la fijó en su cuenta. */
+  level: { difficulty: "basico" | "intermedio" | "avanzado"; accuracy: number; answers: number } | null;
 };
 /** Autoevaluación: 0 no me salió, 0.5 a medias, 1 me salió. */
 export type SelfScore = 0 | 0.5 | 1;

@@ -173,6 +173,13 @@ do $$ begin
   -- SM-2 como web/lib/study/scheduler.ts: bien → 1 día; bien → 3 días; fácil → round(3 * 2.65 * 1.3) = 10.
   assert (public.record_review(current_setting('test.card')::uuid, 3)).interval_days = 1, 'primer repaso';
   assert (public.record_review(current_setting('test.card')::uuid, 3)).interval_days = 3, 'segundo repaso';
+end $$;
+-- El tercero, a su tiempo: repasar muy adelantado no hace crecer el intervalo (ver aprendizaje.test.sql).
+reset role;
+update public.reviews set reviewed_at = reviewed_at - interval '3 days', due_at = due_at - interval '3 days'
+where study_item_id = current_setting('test.card')::uuid;
+set role authenticated;
+do $$ begin
   assert (public.record_review(current_setting('test.card')::uuid, 4)).interval_days = 10, 'tercer repaso (fácil)';
   assert (select count(*) from public.card_schedule where due_at <= now()) = 0, 'el repaso no movió la fecha';
   assert (select reps from public.card_schedule) = 3, 'no tomó el último repaso';

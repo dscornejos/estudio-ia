@@ -5,7 +5,10 @@ import { courseExists } from "@/lib/study/queries";
 const ROUTE = "/api/courses/[id]/errors";
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Cuaderno de errores: preguntas falladas que aún no se dominan, primero las que tocan antes (≤ 50). */
+/**
+ * Cuaderno de errores: preguntas falladas que aún no se dominan, primero las que tocan antes (≤ 50). De
+ * las que tocan ya, van delante las que falló estando seguro (sure): son ideas equivocadas, no olvidos.
+ */
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   const s = await requireSession();
@@ -20,7 +23,12 @@ export async function GET(_req: Request, { params }: Ctx) {
     .limit(50);
   if (error) return fromDbError(error, ROUTE, s.userId);
   if (!data?.length) return Response.json({ errors: [], total: 0 });
-  const { data: items, error: iErr } = await s.supabase.from("study_items").select(ITEM_COLUMNS).in("id", data.map((e) => e.study_item_id));
+  const ids = data.map((e) => e.study_item_id);
+  const [{ data: items, error: iErr }, { data: sureRows }] = await Promise.all([
+    s.supabase.from("study_items").select(ITEM_COLUMNS).in("id", ids),
+    s.supabase.from("practice_answers").select("study_item_id").in("study_item_id", ids).eq("confidence", "seguro").lt("score", 1),
+  ]);
+  const sure = new Set((sureRows ?? []).map((r) => r.study_item_id as string));
   if (iErr) return fromDbError(iErr, ROUTE, s.userId);
   const rows = (items ?? []) as ItemDb[];
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -31,8 +39,8 @@ export async function GET(_req: Request, { params }: Ctx) {
       const r = byId.get(e.study_item_id);
       if (!r) return [];
       const topic = r.topic_id ? (names.topics.get(r.topic_id) ?? null) : null;
-      return [{ fails: e.fails, recovering: e.recovering, due_at: e.due_at, due: Date.parse(e.due_at) <= now, item: { ...itemJson(r, names.files), topic } }];
-    }),
+      return [{ fails: e.fails, recovering: e.recovering, due_at: e.due_at, due: Date.parse(e.due_at) <= now, sure: sure.has(e.study_item_id), item: { ...itemJson(r, names.files), topic } }];
+    }).sort((a, b) => Number(b.due && b.sure) - Number(a.due && a.sure)),
     total: count ?? data.length,
   });
 }

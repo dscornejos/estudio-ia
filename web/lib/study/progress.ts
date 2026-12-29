@@ -35,6 +35,9 @@ export type Progress = {
 
 const round = (n: number, d = 3) => Math.round(n * 10 ** d) / 10 ** d;
 
+/** Número de día en Lima (UTC-5 todo el año), para que «mañana» sea mañana y no dentro de 24 horas. */
+const limaDay = (ms: number) => Math.floor((ms - 5 * 3_600_000) / 86_400_000);
+
 export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]; topics: TopicRef[]; now?: Date }): Progress {
   const now = (input.now ?? new Date()).getTime();
   const names = new Map(input.topics.map((t) => [t.id, t.name]));
@@ -64,7 +67,7 @@ export function computeProgress(input: { cards: CardRow[]; answers: MockAnswer[]
       a.due++;
       totalDue++;
     }
-    const day = Math.max(0, Math.floor((dueMs - now) / 86_400_000));
+    const day = Math.max(0, limaDay(dueMs) - limaDay(now));
     if (day < UPCOMING_DAYS) upcoming[day].count++;
   }
   for (const m of input.answers) {

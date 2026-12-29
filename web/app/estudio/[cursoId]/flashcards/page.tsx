@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { btnSecondary, EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
 import { isUuid } from "@/lib/material/api";
+import { sessionCards, sessionLength } from "@/lib/study/learner/profile";
+import { learnerEvents, learnerSettings } from "@/lib/study/learner/queries";
 import { dueCards, studyPreferences } from "@/lib/study/queries";
 import { sessionOrRedirect } from "../../session";
 import { FocusMode } from "./focus-mode";
@@ -26,8 +28,11 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   const practice = (await searchParams).practica === "1";
   if (!isUuid(cursoId)) notFound();
   const sb = await sessionOrRedirect();
-  const prefs = await studyPreferences(sb);
-  const r = await dueCards(sb, cursoId, prefs.daily_cards, practice);
+  const [prefs, settings] = await Promise.all([studyPreferences(sb), learnerSettings(sb)]);
+  const adapt = !!settings?.adapt_session;
+  const events = adapt ? await learnerEvents(sb) : null;
+  const size = events ? sessionCards(prefs.daily_cards, sessionLength(events)) : { cards: prefs.daily_cards, reason: null };
+  const r = await dueCards(sb, cursoId, size.cards, practice, adapt);
   if ("error" in r) {
     return (
       <>
@@ -64,7 +69,8 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
       <div data-chrome className="mt-2 flex flex-col gap-4">
       <GenerateButton courseId={cursoId} reviewing={cards.length > 0} label={cards.length === 0 ? "Generar flashcards" : "Generar más flashcards"} />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Repasas hasta {prefs.daily_cards} por sesión.{" "}
+        {size.reason ?? `Repasas hasta ${prefs.daily_cards} por sesión.`}{adapt && " Primero salen las que más riesgo tienes de olvidar."}{" "}
+        <Link href={`/estudio/${cursoId}/perfil`} className={linkBtn}>Ver cómo aprendo</Link>{" · "}
         <Link href="/cuenta#preferencias" className={linkBtn}>Cambiar mis preferencias</Link>
       </p>
       </div>

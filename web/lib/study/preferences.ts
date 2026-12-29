@@ -3,6 +3,7 @@
  * archivo. Sin "server-only": lo usan el worker y los formularios.
  */
 import { z } from "zod";
+import { hintPrompt, type LearnerHint } from "./learner/hint";
 
 export const DIFFICULTIES = ["automatico", "basico", "intermedio", "avanzado"] as const;
 export const ANSWER_STYLES = ["breve", "equilibrado", "detallado"] as const;
@@ -63,9 +64,12 @@ const FOCUS_PROMPT: Record<StudyPreferences["focus"], string> = {
   aplicar: "prioriza aplicar lo aprendido en casos o problemas",
 };
 
-/** Línea para el prompt, o "" si todo está por defecto. */
-export function preferencePrompt(p: StudyPreferences | null | undefined): string {
+/** Preferencias elegidas más lo que la app aprendió de cómo falla (null si no hay datos o lo apagó). */
+export type PromptPreferences = StudyPreferences & { hint?: LearnerHint | null };
+
+/** Líneas para el prompt, o "" si todo está por defecto. */
+export function preferencePrompt(p: PromptPreferences | null | undefined): string {
   if (!p) return "";
   const parts = [DIFFICULTY_PROMPT[p.difficulty], STYLE_PROMPT[p.answer_style], FOCUS_PROMPT[p.focus]].filter(Boolean);
-  return parts.length ? `Preferencias del estudiante: ${parts.join("; ")}. Las reglas de cita mandan sobre ellas.\n` : "";
+  return (parts.length ? `Preferencias del estudiante: ${parts.join("; ")}. Las reglas de cita mandan sobre ellas.\n` : "") + hintPrompt(p.hint);
 }
