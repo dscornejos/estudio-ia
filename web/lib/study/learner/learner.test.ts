@@ -102,6 +102,11 @@ describe("temas", () => {
     const [v] = topicViews([topics[0]], [st("a", 0.4, { strength: 0.9, belief: "dominado" })], []);
     expect(v).toMatchObject({ state: "dominado", measured: 0.4, strength: 0.9 });
   });
+  it("la corrección anula el ajuste de memoria contrario", () => {
+    const fast = [{ topic_id: "a", reviews: 12, recalled: 5, factor: 0.6 }];
+    expect(topicViews([topics[0]], [st("a", 0.4, { belief: "dominado" })], fast)[0].forgets).toBeNull();
+    expect(topicViews([topics[0]], [st("a", 0.4, { belief: "flojo" })], fast)[0].forgets).toBe("rapido");
+  });
 });
 
 describe("orderDue", () => {

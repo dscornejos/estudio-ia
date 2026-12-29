@@ -29,7 +29,7 @@ export function personalizeToday(action: TodayAction, input: { due: number; card
   const fast = profile.topics.find((t) => t.forgets === "rapido");
   return {
     ...action,
-    why: `${fast ? `«${fast.name}» es lo que más rápido se te olvida, así que lo verás más seguido.` : action.why}${time}`,
+    why: `${fast ? `«${fast.name}» es lo que más rápido se te olvida. Primero salen las tarjetas en riesgo.` : action.why}${time}`,
     ...(rec ? { next: { label: `${name}${about}`, href } } : {}),
   };
 }

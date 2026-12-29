@@ -258,3 +258,11 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Tutor: cuadro para escribir fijo abajo; las respuestas se leen desde el comienzo. Opciones de generación plegadas. Cierre del repaso con la aurora de lo recordado.
 - `darkreader-lock`: la extensión Dark Reader recoloreaba la app y causaba un aviso de hidratación; la app ya tiene tema oscuro en Mi cuenta.
 - Verificado: lint, tipos, 374 pruebas, build; recorrido en navegador (390 y 1280 px, claro y oscuro) con un Supabase simulado: repasar, concentrarse, marcar, salir, retomar y enviar un simulacro, y preguntar al tutor. No verificado: Supabase real, teléfono físico ni Dark Reader instalado.
+
+## 2026-12-29 — La app aprende de cada estudiante (DU-09)
+
+- Diseño: `design_docs/aprendizaje.md`. Migración `20261229020000_aprendizaje.sql`, con reversión.
+- Página «Cómo aprendes»: memoria, motivos de los fallos, seguridad, dificultad, mejor hora y duración, por materia y tema. Se corrige, se apaga por partes o se borra. Si faltan datos, dice cuántos.
+- Cambia de verdad: fecha de cada repaso (con el motivo en pantalla), orden y tamaño de la sesión, «qué toca hoy», «Tu semana» en el plan, dificultad, técnica recomendada y pista para tutor y generación. Sin gastar IA.
+- Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; recorrido en navegador con Supabase local completo (repasar, responder, corregir, apagar, borrar; 390 y 1200 px, claro y oscuro).
+- No verificado: Gemini real con la pista, teléfono físico, ni semanas de uso real.

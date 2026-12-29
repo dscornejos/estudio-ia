@@ -161,13 +161,20 @@ grant execute on function public.learner_memory(uuid) to authenticated;
 -- web/lib/study/learner/profile.ts). Con menos, el intervalo es el normal.
 create function public.personal_factor(p_owner uuid, p_course uuid, p_topic uuid) returns numeric
 language sql stable security definer set search_path = '' as $$
-  select coalesce(
-    (select case when coalesce(ls.adapt_intervals, true) then null else 1 end
-     from public.learner_settings ls where ls.owner_id = p_owner),
-    (select m.factor from public.learner_memory_of(p_owner, p_course) m
-     where (m.topic_id = p_topic and m.reviews >= 10) or (m.topic_id is null and m.reviews >= 15)
-     order by m.topic_id nulls last limit 1),
-    1);
+  with f as (
+    select coalesce(
+      (select case when coalesce(ls.adapt_intervals, true) then null else 1 end
+       from public.learner_settings ls where ls.owner_id = p_owner),
+      (select m.factor from public.learner_memory_of(p_owner, p_course) m
+       where (m.topic_id = p_topic and m.reviews >= 10) or (m.topic_id is null and m.reviews >= 15)
+       order by m.topic_id nulls last limit 1),
+      1) as value)
+  -- La corrección del estudiante manda: lo que dice dominar no se acerca y lo que dice que le cuesta no se aleja.
+  select case (select lt.belief from public.learner_topics lt where lt.owner_id = p_owner and lt.topic_id = p_topic)
+           when 'dominado' then greatest(f.value, 1)
+           when 'flojo' then least(f.value, 1)
+           else f.value end
+  from f;
 $$;
 revoke all on function public.personal_factor(uuid, uuid, uuid) from public, anon, authenticated;
 

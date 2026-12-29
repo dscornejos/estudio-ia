@@ -108,7 +108,7 @@ function Findings({ p, adapt, bestTime }: { p: Profile; adapt: { intervals: bool
           (v) => (
             <>
               <Strong>{v.best ? `${BUCKET_LABELS[v.best]} recuerdas mejor.` : "Rindes parecido a cualquier hora."}</Strong>
-              <p>{v.buckets.map((b) => `${BUCKET_LABELS[b.bucket]}, ${pct(b.accuracy)} en ${b.answers} respuestas`).join("; ")}.</p>
+              <p>{v.buckets.map((b) => `${BUCKET_LABELS[b.bucket]}, ${pct(b.accuracy)} en ${b.answers} respuestas`).join(". ")}.</p>
             </>
           ),
           (n) => `Necesito verte estudiar en dos momentos distintos del día, tres días cada uno. Faltan al menos ${count(n, "respuesta", "respuestas")}.`,
@@ -137,7 +137,7 @@ function Findings({ p, adapt, bestTime }: { p: Profile; adapt: { intervals: bool
 
 const STATE: Record<TopicView["state"], string> = { flojo: "Te cuesta", en_camino: "En camino", dominado: "Lo dominas", sin_datos: "Faltan datos" };
 
-function Topics({ topics }: { topics: TopicView[] }) {
+function Topics({ topics, adapt }: { topics: TopicView[]; adapt: boolean }) {
   return (
     <ul className={`${card} divide-y divide-zinc-200 dark:divide-zinc-700/70`}>
       {topics.map((t) => (
@@ -150,8 +150,8 @@ function Topics({ topics }: { topics: TopicView[] }) {
               {t.measured !== null
                 ? `Aciertas ${pct(t.measured)} en ${t.answers} preguntas y tarjetas.`
                 : `Llevas ${t.answers} de las ${MIN_TOPIC_ANSWERS} respuestas que hacen falta.`}
-              {t.forgets === "rapido" && " Se te olvida antes de lo normal: lo verás más seguido."}
-              {t.forgets === "lento" && " Lo retienes bien: lo verás menos."}
+              {t.forgets === "rapido" && ` Se te olvida antes de lo normal${adapt ? ": lo verás más seguido" : ""}.`}
+              {t.forgets === "lento" && ` Lo retienes bien${adapt ? ": lo verás menos" : ""}.`}
             </p>
           </div>
           <TopicCorrection key={`${t.belief}`} topicId={t.id} name={t.name} belief={t.belief} hasData={t.answers > 0} />
@@ -205,7 +205,7 @@ async function Body({ params }: { params: Promise<{ cursoId: string }> }) {
       </section>
       <section aria-labelledby="temas" className="flex flex-col gap-3">
         <h3 id="temas" className="text-xl font-bold">Tema por tema</h3>
-        {profile.topics.length > 0 ? <Topics topics={profile.topics} /> : <p className={muted}>Los temas aparecen cuando generas tarjetas o ejercicios.</p>}
+        {profile.topics.length > 0 ? <Topics topics={profile.topics} adapt={settings.adapt_intervals} /> : <p className={muted}>Los temas aparecen cuando generas tarjetas o ejercicios.</p>}
       </section>
       <section aria-labelledby="cambia" className="flex flex-col gap-3">
         <h3 id="cambia" className="text-xl font-bold">Qué puede ajustar la app por ti</h3>

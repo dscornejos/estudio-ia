@@ -85,6 +85,17 @@ begin
   assert (select count(*) from public.learner_events where kind = 'nueva') = 40, 'primera vez mal contada';
 end $$;
 
+-- «Ya lo domino» anula el acercamiento de las fechas; «me cuesta» lo deja.
+insert into public.learner_topics (topic_id, belief) values (current_setting('a.t')::uuid, 'dominado');
+reset role;
+do $$ declare o uuid := 'aaaaaaaa-1111-4111-8111-111111111111'; c uuid := current_setting('a.c')::uuid; t uuid := current_setting('a.t')::uuid; begin
+  assert public.personal_factor(o, c, t) = 1, 'siguió acercando un tema dominado';
+  update public.learner_topics set belief = 'flojo' where topic_id = t;
+  assert public.personal_factor(o, c, t) < 0.7, 'dejó de acercar un tema flojo';
+  delete from public.learner_topics where topic_id = t;
+end $$;
+set role authenticated;
+
 -- Corregir un tema manda sobre lo medido; empezar de cero deja de contar lo anterior.
 do $$
 declare v_s record;

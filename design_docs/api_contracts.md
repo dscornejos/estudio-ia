@@ -43,8 +43,9 @@ Route Handlers del framework web bajo `/api`. Cuentas, archivos y privacidad sig
 | `GET /api/courses/{id}/reviews/due` | tarjetas pendientes hoy | — | DU-03 |
 | `GET /api/courses/{id}/jobs?kind=` | `{job_id}` de la generación activa de ese tipo, o `null` | 404, 422 | FU-06 |
 | `PATCH /api/study-items/{id}` | `{blocked}` → oculta o recupera un ítem propio | 404, 422 | DU-03 |
-| `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha; la calcula `record_review()` en la base (SM-2) | 404, 422 | DU-03 |
-| `POST /api/study-items/{id}/answers` | `{answer}` en opción múltiple (corrige la base) o `{self: 0\|0.5\|1}` en las demás; lo que no sale bien entra al cuaderno de errores | 404, 422 | DU-05 |
+| `POST /api/study-items/{id}/reviews` | `{grade: 1-4}` → próxima fecha y `reason` (normal\|olvido\|memoria\|examen); la calcula `record_review()` en la base (SM-2 con ajuste personal, ver [aprendizaje.md](aprendizaje.md)) | 404, 422 | DU-03 |
+| `POST /api/study-items/{id}/answers` | `{answer}` en opción múltiple (corrige la base) o `{self: 0\|0.5\|1}` en las demás, con `confidence?: seguro\|duda`; lo que no sale bien entra al cuaderno de errores | 404, 422 | DU-05 |
+| `PATCH /api/study-items/{id}/answers` | `{answer_id, cause: no_sabia\|confundi\|procedimiento\|distraccion}` → anota por qué falló | 404, 422 | DU-09 |
 | `POST /api/courses/{id}/mocks` | `{count≤60?, time_limit_min? (5-240), topic_id?, focus?: "flojos", difficulty?: basico\|intermedio\|avanzado, like_exam?: true}` → 202 `{job_id}`; `like_exam` copia la cantidad del examen pasado; sin examen pasado usa formato por materia y lo avisa en `result.warnings` | 409, 422, 429 | FU-06 |
 | `GET /api/courses/{id}/mocks` | `{mocks: [{id, title, time_limit_min, warnings, created_at}]}`, el más nuevo primero | 404 | DU-04 |
 | `POST /api/courses/{id}/mocks/from-bank` | `{source: errores\|flojos\|mezcla, count 3-60}` → 201 `{id}`: simulacro con preguntas que ya existen, sin usar IA | 404, 409 (menos de 3), 422 | DU-04 |

@@ -266,7 +266,8 @@ export function topicViews(topics: { id: string; name: string }[], strength: Str
       belief,
       state: belief ?? (measured === null ? "sin_datos" : measured < WEAK_BELOW ? "flojo" : measured >= STRONG_FROM ? "dominado" : "en_camino"),
       strength: belief ? (s?.strength ?? null) : measured,
-      forgets: !m.known ? null : m.value.factor <= 0.85 ? "rapido" : m.value.factor >= 1.15 ? "lento" : null,
+      // Como personal_factor en la base: la corrección del estudiante anula el ajuste contrario.
+      forgets: !m.known ? null : m.value.factor <= 0.85 && belief !== "dominado" ? "rapido" : m.value.factor >= 1.15 && belief !== "flojo" ? "lento" : null,
     };
   });
   return views.sort((a, b) => (a.strength ?? 2) - (b.strength ?? 2) || a.name.localeCompare(b.name, "es"));
