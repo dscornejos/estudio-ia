@@ -1,22 +1,64 @@
-import { ListSkeleton } from "@/components/study-ui";
+import { EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { requireSession } from "@/lib/auth/page-session";
-import { TextViewer } from "./text-viewer";
+import { isUuid } from "@/lib/material/api";
+import { HIGHLIGHT_COLUMNS, type Highlight } from "@/lib/reader/types";
+import { sessionOrRedirect } from "../../../session";
+import { Reader } from "./reader";
 
-export const metadata: Metadata = { title: "Texto extraído · Estudiora" };
+export const metadata: Metadata = { title: "Leer · Estudiora" };
 
-async function Viewer({ params }: { params: Promise<{ cursoId: string; uploadId: string }> }) {
-  await requireSession();
+type Props = PageProps<"/estudio/[cursoId]/archivos/[uploadId]">;
+
+async function Body({ params, searchParams }: Props) {
   const { cursoId, uploadId } = await params;
-  return <TextViewer courseId={cursoId} uploadId={uploadId} />;
+  if (!isUuid(cursoId) || !isUuid(uploadId)) notFound();
+  const asked = Number((await searchParams).page);
+  const sb = await sessionOrRedirect();
+  const [upload, position, highlights] = await Promise.all([
+    sb.from("uploads").select("file_name, status, pages, mime, bytes").eq("id", uploadId).eq("course_id", cursoId).maybeSingle(),
+    sb.from("reading_positions").select("page").eq("upload_id", uploadId).maybeSingle(),
+    sb.from("highlights").select(HIGHLIGHT_COLUMNS).eq("upload_id", uploadId).order("page").order("start_at").limit(1000),
+  ]);
+  if (upload.error) throw new Error("No se pudo abrir el archivo");
+  if (!upload.data) notFound();
+  const { file_name, status, pages, mime, bytes } = upload.data;
+  const back = <Link href={`/estudio/${cursoId}/material`} className={linkBtn}>Volver al material</Link>;
+  if (status !== "listo" || !pages) {
+    return <EmptyState title="Este archivo todavía no se puede leer" action={back}>Cuando termine de procesarse podrás leerlo y subrayarlo aquí.</EmptyState>;
+  }
+  const inRange = (p: number) => Number.isInteger(p) && p >= 1 && p <= pages;
+  const saved = position.data?.page as number | undefined;
+  const page = inRange(asked) ? asked : saved && inRange(saved) ? saved : 1;
+  return (
+    <>
+      <div>
+        {back}
+        <h2 className="mt-3 font-serif text-2xl font-semibold [overflow-wrap:anywhere]">{file_name}</h2>
+      </div>
+      <Reader
+        key={`${uploadId}-${page}`}
+        courseId={cursoId}
+        uploadId={uploadId}
+        firstPage={page}
+        resumed={!inRange(asked) && page > 1}
+        total={pages}
+        bytes={bytes}
+        isPdf={mime === "application/pdf"}
+        initial={(highlights.data ?? []) as Highlight[]}
+        listFailed={highlights.error !== null}
+      />
+    </>
+  );
 }
 
-export default function Page({ params }: PageProps<"/estudio/[cursoId]/archivos/[uploadId]">) {
+export default function Page(props: Props) {
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex flex-col gap-5">
       <Suspense fallback={<ListSkeleton label="Cargando el texto…" />}>
-        <Viewer params={params} />
+        <Body params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </section>
   );

@@ -58,14 +58,14 @@ function Waiting() {
   );
 }
 
-export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread }: { courseId: string; canAsk: boolean; focus: FocusItem | null; initialThread: string | null }) {
+export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread, draft = "" }: { courseId: string; draft?: string; canAsk: boolean; focus: FocusItem | null; initialThread: string | null }) {
   const [threadId, setThreadId] = useState(initialThread);
   const [focus, setFocus] = useState(initialFocus);
   const [messages, setMessages] = useState<ApiTutorMessage[]>([]);
   const [threads, setThreads] = useState<ApiTutorSummary[]>([]);
   const [loading, setLoading] = useState(initialThread !== null);
   const [mode, setMode] = useState<TutorMode>("explicar");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [pollProblem, setPollProblem] = useState<"red" | "auth" | null>(null);
@@ -257,6 +257,17 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
       setError("No se pudo borrar la conversación. Inténtalo de nuevo.");
     }
   }
+
+  // Next guarda esta pantalla y la reutiliza: al volver desde el mismo subrayado hay que empezar de nuevo.
+  const reopen = useRef(() => {});
+  useEffect(() => {
+    reopen.current = () => {
+      if (!draft || !new URLSearchParams(window.location.search).has("subrayado")) return;
+      if (visible.current) open(null);
+      setText((t) => t || draft);
+    };
+  });
+  useEffect(() => reopen.current(), []);
 
   /** Prepara un mensaje sin enviarlo: cada envío gasta una petición a la IA. */
   function prepare(m: TutorMode, value: string) {
