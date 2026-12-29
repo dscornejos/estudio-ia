@@ -38,6 +38,8 @@ Lo activa la persona por dispositivo (Flashcards o Mi cuenta). Vale para flashca
 
 Una tarjeta respondida y sin enviar no vuelve a salir en el repaso (`components/offline/due-review.tsx`).
 
+El ritmo de tarjetas nuevas es el mismo que con internet: `/api/offline` envía la meta diaria y lo ya hecho hoy, y el dispositivo descuenta lo que se responde sin conexión. Cumplida la meta, las nuevas que quedan se ofrecen como adelanto.
+
 ### Qué queda en el dispositivo
 
 | Situación | Tarjetas | Respuestas por enviar |

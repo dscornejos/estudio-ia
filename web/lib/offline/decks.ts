@@ -1,4 +1,6 @@
+import { newToday } from "@/lib/study/pace";
 import { schedule } from "@/lib/study/scheduler";
+import { dayKey } from "@/lib/study/today";
 import type { Grade } from "@/lib/study/types";
 import { pending } from "./outbox";
 import { deviceStore, everyStore, type Store } from "./store";
@@ -18,10 +20,14 @@ export type OfflineCard = {
   /** Nunca vista. */
   fresh: boolean;
 };
+/** Meta diaria de la cuenta y cuántas tarjetas distintas lleva repasadas ese día, en todos los cursos. */
+export type Pace = { daily: number; day: string; done: number };
 export type OfflineDeck = { id: string; name: string; cards: OfflineCard[] };
+/** Un mazo con lo que ya toca; today: cuántas de ellas caben hoy (repasos y nuevas hasta la meta), como en la portada. */
+export type DueDeck = OfflineDeck & { today: number };
 type StoredDeck = OfflineDeck & { userId: string; savedAt: number };
 /** De quién es el dispositivo. Un solo registro: activar el guardado con otra cuenta lo reemplaza. */
-export type Device = { id: "dispositivo"; userId: string; on: boolean; savedAt: number | null; /** Sube al borrar o responder: una descarga empezada antes no se guarda. */ rev: number };
+export type Device = { id: "dispositivo"; userId: string; on: boolean; savedAt: number | null; /** Sube al borrar o responder: una descarga empezada antes no se guarda. */ rev: number; pace?: Pace };
 
 const get = async (s?: Store) => s ?? (await deviceStore());
 
@@ -72,7 +78,7 @@ export async function download(userId: string, store?: Store, load: typeof fetch
     await wipeDecks(store);
     return res.status === 401 ? "sesion" : "otra-cuenta";
   }
-  const body = res.ok ? ((await res.json().catch(() => null)) as { decks?: OfflineDeck[] } | null) : null;
+  const body = res.ok ? ((await res.json().catch(() => null)) as { decks?: OfflineDeck[]; pace?: Pace } | null) : null;
   if (!body?.decks) return "sin-red";
   // Si mientras bajaba se cerró sesión, se apagó o se respondió algo, esta copia ya es vieja.
   const now = await device(s);
@@ -81,7 +87,7 @@ export async function download(userId: string, store?: Store, load: typeof fetch
   const keep = new Set(body.decks.map((d) => d.id));
   await s.remove("mazos", (await s.all<StoredDeck>("mazos")).filter((d) => !keep.has(d.id)).map((d) => d.id));
   for (const d of body.decks) await s.update<StoredDeck>("mazos", d.id, () => ({ ...d, userId, savedAt }));
-  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, savedAt } : null));
+  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, savedAt, pace: body.pace } : null));
   return "ok";
 }
 
@@ -94,16 +100,24 @@ export async function turnOn(userId: string, store?: Store, load: typeof fetch =
 }
 
 /** Mazos con lo que toca repasar ahora, lo más atrasado primero y las nuevas al final. */
-export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userId: string; decks: OfflineDeck[] } | null> {
+export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userId: string; daily: number | null; decks: DueDeck[] } | null> {
   const s = await get(store);
   const d = await device(s);
   if (!d?.on) return null;
   const decks = (await s.all<StoredDeck>("mazos")).filter((m) => m.userId === d.userId);
+  // Otro día sin conexión empieza la cuenta de nuevo.
+  const done = d.pace && d.pace.day === dayKey(new Date(now)) ? d.pace.done : 0;
   return {
     userId: d.userId,
+    daily: d.pace?.daily ?? null,
     decks: decks
       .map(({ id, name, cards }) => ({ id, name, cards: cards.filter((c) => Date.parse(c.due_at) <= now).sort((a, b) => Number(a.fresh) - Number(b.fresh) || a.due_at.localeCompare(b.due_at)) }))
-      .sort((a, b) => b.cards.length - a.cards.length || a.name.localeCompare(b.name, "es")),
+      .map((m) => {
+        const fresh = m.cards.filter((c) => c.fresh).length;
+        const reviews = m.cards.length - fresh;
+        return { ...m, today: d.pace ? reviews + newToday({ daily: d.pace.daily, done, reviews, fresh }) : m.cards.length };
+      })
+      .sort((a, b) => b.today - a.today || b.cards.length - a.cards.length || a.name.localeCompare(b.name, "es")),
   };
 }
 
@@ -113,7 +127,8 @@ export async function dueDecks(store?: Store, now = Date.now()): Promise<{ userI
  */
 export async function markAnswered(courseId: string, cardId: string, grade: Grade, store?: Store, now = Date.now()): Promise<void> {
   const s = await get(store);
-  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, rev: d.rev + 1 } : null));
+  const day = dayKey(new Date(now));
+  await s.update<Device>("ajustes", "dispositivo", (d) => (d ? { ...d, rev: d.rev + 1, pace: d.pace && { ...d.pace, day, done: (d.pace.day === day ? d.pace.done : 0) + 1 } } : null));
   await s.update<StoredDeck>("mazos", courseId, (deck) => {
     if (!deck?.cards.some((c) => c.id === cardId)) return null;
     return {

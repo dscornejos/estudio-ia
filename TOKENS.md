@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T14:49:31Z }
+generated: { by: process:abm-tokens, at: 2026-12-29T14:53:18Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,484,168 tokens (entrada 1,863,126 · salida 621,042) en 23 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 23 eventos.
+- **Total:** 2,527,944 tokens (entrada 1,895,958 · salida 631,986) en 24 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 24 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 23 | 1,863,126 | 621,042 | n/d |
+| build | 24 | 1,895,958 | 631,986 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -40,6 +40,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T14:49:31Z }
 | FU-04 | 2 | 69,957 | 23,319 | n/d |
 | DU-07 | 1 | 63,393 | 21,131 | n/d |
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
+| E2E-2912 | 1 | 32,832 | 10,944 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
 | FU-01 | 1 | 16,437 | 5,479 | n/d |
 | init-project | 1 | 13,560 | 4,520 | n/d |
@@ -50,13 +51,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T14:49:31Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 23 | 1,863,126 | 621,042 | n/d |
+| — | 24 | 1,895,958 | 631,986 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,484,168 | 3000000 | 6000000 | ok |
+| total | 2,527,944 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -77,4 +78,5 @@ generated: { by: process:abm-tokens, at: 2026-12-29T14:49:31Z }
 | unit:DU-11 | 121,112 | 200000 | 800000 | ok |
 | unit:SEG-2912 | 121,304 | 200000 | 800000 | ok |
 | unit:DU-12 | 93,432 | 200000 | 800000 | ok |
+| unit:E2E-2912 | 43,776 | 200000 | 800000 | ok |
 | unit:SEG-3 | 15,548 | 200000 | 800000 | ok |

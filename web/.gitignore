@@ -43,3 +43,6 @@ next-env.d.ts
 
 # copiado de pdfjs-dist por scripts/pdf-assets.mjs
 /public/pdfjs/
+
+# salida de las pruebas de recorrido (npm run e2e)
+/e2e/.salida/

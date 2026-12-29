@@ -353,6 +353,14 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, tipos, tests, build, tests SQL con reversión y reaplicación; recorrido con navegador y Supabase local a 390 y 1280 px, también con el ajuste apagado, con dos cursos y con la base sin la migración. axe señaló un contraste, corregido; tras corregirlo se repitió en la vista principal del plan, sin fallos.
 - No verificado: uso real durante semanas, teléfono físico, lector de pantalla. La migración no está aplicada en línea ni en la laptop; sin ella la app sigue como antes, sin el camino.
 
+## 2026-12-29 · Tercera prueba completa y pruebas de recorrido automáticas
+
+- Alcance: cómo encajan velocidad, sin conexión, seguridad y camino al examen con el resto. Sin migraciones nuevas.
+- Corregido: «Progreso» sugería algo distinto del camino; sin conexión se ignoraba la meta diaria; el primer simulacro del camino obligaba a usar la IA aunque ya hubiera preguntas; el repaso no avisaba que la meta del día estaba cumplida; error interno al preparar «Simulacros» (hora actual leída antes de la conexión).
+- Producido: `npm run e2e` (`web/e2e/`), 15 recorridos con navegador, base local y Gemini falso. No corre en CI. Uso en `web/README.md`.
+- Verificado: lint, tipos, 638 tests, build y los 15 recorridos (1,1 min), también con los topes de datos del PR 41. La orden se niega a correr con una base remota, con un worker abierto o con trabajos en cola, y no deja cuentas de prueba.
+- No verificado: `npm run e2e` en Windows, Gemini real, teléfono físico, Safari, lector de pantalla.
+
 ## 2026-12-29 · Antivirus en la nube y topes de datos por cuenta
 
 - Antivirus: ClamAV en una máquina aislada del plan gratuito, con la red limitada al servidor de firmas (`web/lib/ingest/scan-cloud.ts`). Se activa con `ANTIVIRUS=vercel-sandbox`, que guarda `npm run nube`; sin ella nada cambia. Opciones descartadas y mediciones en `design_docs/antivirus.md`. No se contrató nada.

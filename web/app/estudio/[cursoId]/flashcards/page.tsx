@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { btnSecondary, EmptyState, linkBtn, ListSkeleton } from "@/components/study-ui";
+import { btnSecondary, EmptyState, linkBtn, ListSkeleton, muted } from "@/components/study-ui";
 import { FirstMaterial } from "@/components/study/first-material";
 import { SectionTitle } from "@/components/study/section-title";
 import { isUuid } from "@/lib/material/api";
@@ -76,7 +76,10 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
       ) : practice ? (
         <ReviewSession key={cards.map((c) => c.id).join()} practiceOnly cards={cards} total={r.total} courseId={cursoId} userId={userId} />
       ) : (
+        <>
+        {r.ahead && <p className={muted}>Ya terminaste lo de hoy. Estas son nuevas, por si quieres adelantar.</p>}
         <DueReview cards={cards} total={r.total} freshLeft={r.freshLeft} courseId={cursoId} userId={userId} />
+        </>
       )}
       {(owned || cards.length > 0) && <div data-chrome className="mt-2 flex flex-col gap-4">
       {stage === "listo" ? (

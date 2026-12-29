@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deckSummary, device, download, dueDecks, markAnswered, turnOff, turnOn, verify, wipeDecks } from "./decks";
 import { enqueue, pending } from "./outbox";
+import { dayKey } from "@/lib/study/today";
 import { memoryStore } from "./store";
 
 const ANA = "ana";
@@ -25,6 +26,24 @@ describe("tarjetas en el dispositivo", () => {
     const mixed = [{ id: "c1", name: "A", cards: [{ ...card("nueva", -30), fresh: true }, card("repaso", -1)] }];
     await turnOn(ANA, s, (async () => Response.json({ decks: mixed })) as typeof fetch);
     expect((await dueDecks(s, now))!.decks[0].cards.map((c) => c.id)).toEqual(["repaso", "nueva"]);
+  });
+
+  it("las nuevas entran al ritmo de la meta, contando lo repasado hoy", async () => {
+    const s = memoryStore();
+    const many = [{ id: "c1", name: "A", cards: [card("r1", -1), card("r2", -1), ...Array.from({ length: 50 }, (_, i) => ({ ...card(`n${i}`, -5), fresh: true }))] }];
+    const pace = { daily: 10, day: dayKey(new Date(now)), done: 3 };
+    await turnOn(ANA, s, (async () => Response.json({ decks: many, pace })) as typeof fetch);
+    const today = async (at = now) => (await dueDecks(s, at))!.decks[0].today;
+    expect(await today()).toBe(7);
+    await markAnswered("c1", "r1", "good", s, now);
+    expect(await today()).toBe(6);
+    await markAnswered("c1", "r2", "good", s, now);
+    for (let i = 0; i < 5; i++) await markAnswered("c1", `n${i}`, "good", s, now);
+    // Meta cumplida: quedan nuevas para adelantar, pero ninguna toca hoy.
+    expect(await today()).toBe(0);
+    expect((await dueDecks(s, now))!.decks[0].cards).toHaveLength(45);
+    // Al día siguiente, sin haber tenido conexión, vuelve a haber cupo.
+    expect(await today(now + 86_400_000)).toBe(10);
   });
 
   it("lo respondido deja de tocar en la copia", async () => {
@@ -102,7 +121,7 @@ describe("tarjetas en el dispositivo", () => {
     const s = memoryStore();
     await turnOn(ANA, s, ok);
     await turnOn(BETO, s, status(500));
-    expect(await dueDecks(s)).toEqual({ userId: BETO, decks: [] });
+    expect(await dueDecks(s)).toMatchObject({ userId: BETO, decks: [] });
     expect((await deckSummary(s)).cards).toBe(0);
   });
 });

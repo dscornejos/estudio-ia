@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stageOf, type CourseStage } from "./course-stage";
 
@@ -11,6 +12,7 @@ export type CourseState = { stage: CourseStage; cards: boolean };
 
 /** Una sola lectura por petición: la usan el encabezado del curso y la sección. Si falla, no estorba. */
 export const courseStage = cache(async (courseId: string): Promise<CourseState> => {
+  await connection(); // la sesión mira la hora: al prerenderizar un enlace, Next lo registra como error
   const sb = await createClient();
   const [uploads, made, plans, own] = await Promise.all([
     sb.from("uploads").select("status").eq("course_id", courseId),

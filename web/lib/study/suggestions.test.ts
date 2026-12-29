@@ -14,6 +14,12 @@ describe("suggest", () => {
     expect(ids({ hasPlan: false, cards: 0, mocksTaken: 0, hasPastExam: false })).toEqual(["plan", "tarjetas", "examen"]));
   it("con el examen cerca prioriza repaso y simulacro", () =>
     expect(ids({ due: 4, daysToExam: 3, weakest: { name: "IECA", pct: 20 } })).toEqual(["repaso", "simulacro", "debil"]));
+  it("con camino al examen manda lo de hoy, no otro simulacro ni otro tema", () => {
+    const path = [{ title: "Gasto cardíaco", why: "Tema nuevo. Recuerdo libre", tab: "tecnicas/recuerdo-libre?tema=t1", cta: "Empezar" }];
+    const near = { daysToExam: 6, weakest: { name: "IECA", pct: 20 }, mocksTaken: 0 };
+    expect(ids({ ...near, due: 4, path })).toEqual(["repaso", "camino-0"]);
+    expect(suggest({ ...base, ...near, path: [] })).toMatchObject([{ id: "aldia", tab: "plan" }]);
+  });
   it("al día si no hay tema flojo", () => expect(ids({})).toEqual(["aldia"]));
   it("nunca pasa de tres", () =>
     expect(ids({ hasPlan: false, due: 1, mocksTaken: 0, hasPastExam: false, weakest: { name: "x", pct: 1 } })).toHaveLength(3));

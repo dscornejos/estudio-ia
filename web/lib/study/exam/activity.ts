@@ -67,6 +67,14 @@ export function examToday(action: TodayAction, input: { due: number; examDays: n
   return { courseId: action.courseId, title: today.kind === "descanso" ? `Hoy descansas de ${courseName}` : `Listo por hoy con ${courseName}`, why: `${daysLeft(examDays)} ${today.kind === "descanso" ? "Vas con tus repasos al día." : "Ya hiciste lo que tocaba."}`, href: planHref, cta: "Ver mi camino" };
 }
 
+/** Lo que falta hoy del camino, como pasos de «Qué te conviene hacer ahora» (tab es relativo al curso). */
+export function pathSteps(courseId: string, input: { path: ExamPath; activity: (t: PathTask) => Activity }): { title: string; why: string; tab: string; cta: string }[] {
+  return input.path.days[0].tasks.filter((t) => !t.done).map((t) => {
+    const a = input.activity(t);
+    return { title: t.kind === "tema" ? `Estudia «${t.name}»` : a.title, why: `${a.detail}.`, tab: a.href.replace(`/estudio/${courseId}/`, ""), cta: "Empezar" };
+  });
+}
+
 /** Cuando hoy manda el repaso de otro curso: lo pendiente del examen queda como segundo paso. */
 export function examAside(action: TodayAction, input: { courseName: string; path: ExamPath; activity: (t: PathTask) => Activity }): TodayAction {
   const todo = input.path.days[0].tasks.find((t) => !t.done);

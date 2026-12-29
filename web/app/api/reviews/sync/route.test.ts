@@ -9,11 +9,15 @@ vi.mock("@/lib/supabase/server", () => ({
       state.calls.push({ fn, args });
       return state.rpc;
     },
+    from: (table: string) => ({
+      select: () => (table === "study_preferences" ? { maybeSingle: async () => ({ data: null }) } : { gte: async () => ({ count: 4, error: null }) }),
+    }),
   }),
   authUnavailable: async () => state.down,
   currentUser: async () => (state.sub ? { id: state.sub, email: null } : null),
 }));
 
+import { dayKey } from "@/lib/study/today";
 import { GET } from "../../offline/route";
 import { POST } from "./route";
 
@@ -54,7 +58,7 @@ describe("GET /api/offline", () => {
     expect((await GET(new Request("http://x/api/offline?user_id=otra"))).status).toBe(409);
     const res = await GET(new Request(`http://x/api/offline?user_id=${ME}`));
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ decks: [] });
+    expect(await res.json()).toEqual({ decks: [], pace: { daily: 30, day: dayKey(new Date()), done: 4 } });
     state.sub = null;
     expect((await GET(new Request(`http://x/api/offline?user_id=${ME}`))).status).toBe(401);
   });
