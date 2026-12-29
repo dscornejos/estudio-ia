@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T19:40:32Z }
+generated: { by: process:abm-tokens, at: 2026-12-29T20:19:54Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,720,388 tokens (entrada 2,040,291 · salida 680,097) en 27 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 27 eventos.
+- **Total:** 2,725,920 tokens (entrada 2,044,440 · salida 681,480) en 28 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 28 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 27 | 2,040,291 | 680,097 | n/d |
+| build | 28 | 2,044,440 | 681,480 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -49,18 +49,19 @@ generated: { by: process:abm-tokens, at: 2026-12-29T19:40:32Z }
 | init-project | 1 | 13,560 | 4,520 | n/d |
 | SEG-3 | 1 | 11,661 | 3,887 | n/d |
 | DU-02 | 1 | 9,810 | 3,270 | n/d |
+| MOV-2912 | 1 | 4,149 | 1,383 | n/d |
 
 ## Por modelo
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 27 | 2,040,291 | 680,097 | n/d |
+| — | 28 | 2,044,440 | 681,480 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,720,388 | 3000000 | 6000000 | ok |
+| total | 2,725,920 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -86,3 +87,4 @@ generated: { by: process:abm-tokens, at: 2026-12-29T19:40:32Z }
 | unit:MAT-2912 | 81,192 | 200000 | 800000 | ok |
 | unit:OCR-2912 | 68,432 | 200000 | 800000 | ok |
 | unit:ENC-2912 | 42,820 | 200000 | 800000 | ok |
+| unit:MOV-2912 | 5,532 | 200000 | 800000 | ok |

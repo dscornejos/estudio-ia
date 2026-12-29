@@ -1,16 +1,18 @@
-import type { Browser } from "@playwright/test";
+import { chromium } from "@playwright/test";
 import { expect, main, PAGES, review, test } from "./support";
 
 /** El material de prueba como PDF de verdad, una página por tema. */
-async function pdf(browser: Browser): Promise<Buffer> {
+async function pdf(): Promise<Buffer> {
+  // Solo Chromium sabe imprimir a PDF, también cuando el recorrido va en WebKit.
+  const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setContent(PAGES.map(([title, ...lines]) => `<section style="break-after:page;font:14pt serif"><h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join("")}</section>`).join(""));
   const file = await page.pdf({ format: "A4" });
-  await page.close();
+  await browser.close();
   return file;
 }
 
-test("subir un PDF, generar, subrayar, preguntar al tutor y borrar el archivo", async ({ page, ana, browser }) => {
+test("subir un PDF, generar, subrayar, preguntar al tutor y borrar el archivo", async ({ page, ana }) => {
   test.setTimeout(150_000);
   expect(ana.id).toBeTruthy();
   await main(page).getByRole("textbox").first().fill("Fisiología");
@@ -19,15 +21,17 @@ test("subir un PDF, generar, subrayar, preguntar al tutor y borrar el archivo", 
   const base = `/estudio/${page.url().match(/[0-9a-f-]{36}/)![0]}`;
 
   await page.goto(`${base}/material`);
-  await main(page).locator("#file").setInputFiles({ name: "Apuntes.pdf", mimeType: "application/pdf", buffer: await pdf(browser) });
+  await main(page).locator("#file").setInputFiles({ name: "Apuntes.pdf", mimeType: "application/pdf", buffer: await pdf() });
   await main(page).getByRole("button", { name: "Subir material" }).click();
   await expect(main(page).getByText("Listo", { exact: true })).toBeVisible({ timeout: 30_000 });
 
   // Plan y tarjetas con la IA de mentira.
+  // La pantalla se refresca al quedar listo; en WebKit, cambiar de dirección a mitad de eso te devuelve a ella.
+  await page.waitForLoadState("networkidle");
   await page.goto(`${base}/plan`);
   const generate = main(page).getByRole("button", { name: /Generar|Crear|Analizar/ }).first();
   await generate.click();
-  await expect(main(page).getByText("Recuerdo activo + repetición espaciada + casos clínicos").first()).toBeVisible({ timeout: 30_000 });
+  await expect(main(page).getByText("Recuerdo activo + repetición espaciada + casos clínicos").filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   await page.goto(`${base}/flashcards`);
   await main(page).getByRole("button", { name: /^(Generar|Crear)/ }).first().click();
   await expect(main(page).getByRole("button", { name: /Mostrar respuesta/ })).toBeVisible({ timeout: 40_000 });
@@ -56,12 +60,20 @@ test("subir un PDF, generar, subrayar, preguntar al tutor y borrar el archivo", 
   // El tutor contesta con la página, y dice cuándo algo no está.
   await page.goto(`${base}/tutor`);
   const box = main(page).getByRole("textbox").first();
-  await box.fill("¿De qué depende la precarga?");
-  await box.press("Enter");
+  // El botón: en el teléfono, Enter salta de línea.
+  const send = main(page).getByRole("button", { name: "Enviar", exact: true });
+  // Se vuelve a escribir si la página aún no estaba lista o el tutor seguía contestando.
+  const ask = async (question: string) => {
+    await expect(async () => {
+      await box.fill(question);
+      await expect(send).toBeEnabled({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await send.click();
+  };
+  await ask("¿De qué depende la precarga?");
   await expect(main(page).getByText(/retorno venoso/).first()).toBeVisible({ timeout: 20_000 });
   await expect(main(page).getByText(/Apuntes\.pdf/).first()).toBeVisible();
-  await box.fill("¿Cuál es la capital de Francia?");
-  await box.press("Enter");
+  await ask("¿Cuál es la capital de Francia?");
   await expect(main(page).getByText(/No aparece en tu material/)).toBeVisible({ timeout: 20_000 });
 
   // Al borrar el archivo, el lector ya no lo abre y las tarjetas siguen.

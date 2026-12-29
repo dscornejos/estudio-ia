@@ -4,7 +4,7 @@ test("camino al examen: poner la fecha, hacer lo de hoy y verlo hecho en todas p
   const course = await newCourse(ana);
   const plan = `/estudio/${course.id}/plan`;
   await page.goto(plan);
-  await main(page).getByRole("region", { name: "¿Tienes un examen?" }).getByRole("button", { name: /Añadir fecha/ }).click();
+  await main(page).getByRole("region", { name: "¿Tienes un examen?" }).getByRole("button", { name: /Añadir fecha|Fecha de examen/ }).click();
   await page.getByLabel("Fecha del examen").fill(dateIn(8));
   await page.getByRole("button", { name: "Guardar" }).click();
   const exam = main(page).getByRole("region", { name: "Faltan 8 días para tu examen" });

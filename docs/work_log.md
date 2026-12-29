@@ -403,3 +403,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Corregido, corrector de resultados: «pH 7.4» se marcaba mal si la respuesta era «pH = 7.4», y «70 × 72 = 5040 mL/min» se tomaba por una ecuación.
 - Verificado: lint, tipos, tests, build, tests SQL con ida y vuelta de la migración y los 20 recorridos de `npm run e2e`.
 - No verificado: la laptop y la nube reales (`npm run nube` solo se probó hasta el punto en que se detiene), Gemini real, teléfono físico.
+
+## 2026-12-29 · Uso en iPhone y Safari (MOV-2912)
+
+- Alcance: los recorridos en tamaño de iPhone (WebKit) y Android (Chromium), más letra grande, teclado y gestos.
+- Corregido: en WebKit, «Leer y subrayar» podía no hacer nada si se tocaba mientras la pantalla de Material se actualizaba (era un enlace de página completa; ahora es navegación interna). Con la letra al doble, «Mi cuenta» quedaba fuera de la pantalla y los rótulos de la barra de abajo se pisaban. El iPad no recibía la indicación para instalar. Bordes seguros para un iPhone acostado.
+- Producido: `E2E_MOVIL=1 npm run e2e` (ver `web/README.md`) y un recorrido nuevo de letra grande. Sin migraciones.
+- Verificado: lint, tipos, 863 tests, 21 recorridos de computadora y los de teléfono; en WebKit, repaso sin conexión apagando el servidor; en Android, deslizar tarjetas y tocar frases con eventos táctiles.
+- No verificado: iPhone o Android reales, VoiceOver/TalkBack, seleccionar texto manteniendo el dedo, instalar en la pantalla de inicio, cámara, muesca en horizontal.
+- Riesgos residuales: el recorrido de fotos en iPhone falló una vez con la máquina cargada y no se repitió en 8 corridas; causa no identificada.

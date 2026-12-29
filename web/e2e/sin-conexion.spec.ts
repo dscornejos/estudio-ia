@@ -1,5 +1,8 @@
 import { db, expect, main, newAccount, newCourse, review, signIn, test } from "./support";
 
+// El «sin internet» de Playwright no funciona en su WebKit con un service worker («internal error»).
+test.skip(({ browserName }) => browserName === "webkit", "Playwright no simula la falta de red en WebKit");
+
 test("repasar sin internet y que las respuestas lleguen solas al volver", async ({ page, ana, context }) => {
   const course = await newCourse(ana);
   await db.from("study_preferences").upsert({ owner_id: ana.id, daily_cards: 5 });

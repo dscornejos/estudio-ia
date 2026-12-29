@@ -50,5 +50,6 @@ test("otra cuenta no ve ni toca nada ajeno", async ({ page, ana, browser }) => {
   }
   await context.close();
   await page.goto(`/estudio/${course.id}/plan`);
-  await expect(page.getByText("Faltan 9 días para tu examen").first()).toBeVisible();
+  // En el teléfono la cuenta regresiva es el botón de la fecha.
+  await expect(page.getByText(/Faltan 9 días para tu examen|Examen en 9 días/).filter({ visible: true }).first()).toBeVisible();
 });
