@@ -1,13 +1,13 @@
 "use client";
 
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/form";
 import { card, linkBtn } from "@/components/styles";
 import { openPdf, signedUrl } from "@/lib/pdf/browser";
 
 /** Una página del PDF original, con sus figuras y fórmulas. */
-export function PdfPage({ uploadId, page }: { uploadId: string; page: number }) {
+export function PdfPage({ uploadId, bytes, page, visible, onOpen }: { uploadId: string; bytes: number; page: number; visible: boolean; onOpen: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -17,17 +17,27 @@ export function PdfPage({ uploadId, page }: { uploadId: string; page: number }) 
   const [attempt, setAttempt] = useState(0);
   /** El enlace firmado dura 5 minutos: si caduca a mitad de lectura se abre otra vez, sin preguntar. */
   const openedAt = useRef(0);
+  const retry = useCallback(() => {
+    if (Date.now() - openedAt.current > 240_000) setAttempt((n) => n + 1);
+    else setFailed(true);
+  }, []);
+  const opening = useRef(onOpen);
+  useEffect(() => {
+    opening.current = onOpen;
+  });
 
   useEffect(() => {
     let live = true;
     let opened: PDFDocumentProxy | null = null;
+    const lost = () => live && retry();
     signedUrl(uploadId)
-      .then(openPdf)
+      .then((url) => openPdf(url, { bytes, onLost: lost }))
       .then((d) => {
         if (!live) return void d.loadingTask.destroy();
         opened = d;
         openedAt.current = Date.now();
         setDoc(d);
+        opening.current();
       })
       .catch(() => live && setFailed(true));
     return () => {
@@ -35,7 +45,7 @@ export function PdfPage({ uploadId, page }: { uploadId: string; page: number }) 
       void opened?.loadingTask.destroy();
       setDoc(null);
     };
-  }, [uploadId, attempt]);
+  }, [uploadId, bytes, attempt, retry]);
 
   useEffect(() => {
     const el = box.current;
@@ -46,7 +56,7 @@ export function PdfPage({ uploadId, page }: { uploadId: string; page: number }) 
   }, []);
 
   useEffect(() => {
-    if (!doc || !width) return;
+    if (!doc || !width || !visible) return;
     let live = true;
     let task: RenderTask | null = null;
     (async () => {
@@ -69,16 +79,12 @@ export function PdfPage({ uploadId, page }: { uploadId: string; page: number }) 
       el.height = draft.height;
       el.getContext("2d")!.drawImage(draft, 0, 0);
       setShown(page);
-    })().catch(() => {
-      if (!live) return;
-      if (Date.now() - openedAt.current > 240_000) setAttempt((n) => n + 1);
-      else setFailed(true);
-    });
+    })().catch(() => live && retry());
     return () => {
       live = false;
       task?.cancel();
     };
-  }, [doc, page, width]);
+  }, [doc, page, width, visible, retry]);
 
   return (
     <div ref={box} aria-busy={shown !== page}>

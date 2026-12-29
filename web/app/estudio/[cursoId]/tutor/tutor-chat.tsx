@@ -258,6 +258,17 @@ export function TutorChat({ courseId, canAsk, focus: initialFocus, initialThread
     }
   }
 
+  // Next guarda esta pantalla y la reutiliza: al volver desde el mismo subrayado hay que empezar de nuevo.
+  const reopen = useRef(() => {});
+  useEffect(() => {
+    reopen.current = () => {
+      if (!draft || !new URLSearchParams(window.location.search).has("subrayado")) return;
+      if (visible.current) open(null);
+      setText((t) => t || draft);
+    };
+  });
+  useEffect(() => reopen.current(), []);
+
   /** Prepara un mensaje sin enviarlo: cada envío gasta una petición a la IA. */
   function prepare(m: TutorMode, value: string) {
     setMode(m);

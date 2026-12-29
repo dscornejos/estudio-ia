@@ -24,6 +24,7 @@ export function Reader({
   firstPage,
   resumed,
   total,
+  bytes,
   isPdf,
   initial,
   listFailed,
@@ -33,6 +34,7 @@ export function Reader({
   firstPage: number;
   resumed: boolean;
   total: number;
+  bytes: number;
   isPdf: boolean;
   initial: Highlight[];
   listFailed: boolean;
@@ -49,7 +51,10 @@ export function Reader({
   const [draft, setDraft] = useState<Span | null>(null);
   const [tapping, setTapping] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [cita, setCita] = useState<string | null>(null);
+  /** A qué se vino: la cita o el subrayado del enlace, con su página. */
+  const [target, setTarget] = useState<{ page: number; cita: string | null; sub: string | null } | null>(null);
+  const [unsaved, setUnsaved] = useState<{ id: string; note: string } | null>(null);
+  const [openedPdf, setOpenedPdf] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,6 +62,8 @@ export function Reader({
   const topRef = useRef<HTMLDivElement>(null);
   /** Un dedo sobre la barra puede deshacer la selección antes del clic: mientras tanto se ignora el cambio. */
   const holding = useRef(false);
+  /** Sube con cada cambio propio: una lista pedida antes no debe pisarlo. */
+  const changes = useRef(0);
 
   const text = data?.page === page ? data.content : null;
   const empty = text !== null && !text.trim();
@@ -85,17 +92,54 @@ export function Reader({
     return () => clearTimeout(t);
   }, [uploadId, page]);
 
-  // La cita o el subrayado que se viene a ver llega en el fragmento del enlace.
+  // Next conserva esta pantalla oculta y la vuelve a mostrar tal cual quedó: al aparecer (los efectos se
+  // repiten) manda el enlace, que puede traer otra página, una cita o un subrayado.
   useEffect(() => {
     const read = () => {
+      const p = Number(new URLSearchParams(window.location.search).get("page"));
+      const valid = Number.isInteger(p) && p >= 1 && p <= total;
       const h = readHash(window.location.hash);
-      setCita(h.cita);
-      if (h.sub) setActiveId(h.sub);
+      if (valid) setPage(p);
+      if (h.cita || h.sub) {
+        setTarget({ page: valid ? p : firstPage, ...h });
+        setActiveId(h.sub);
+        setView("texto");
+      }
     };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
+  }, [total, firstPage]);
+
+  useEffect(() => {
+    let live = true;
+    const before = changes.current;
+    api<{ highlights: Highlight[] }>(`/api/uploads/${uploadId}/highlights`)
+      .then((r) => live && changes.current === before && setHighlights(r.highlights))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [uploadId]);
+
+  const change = useCallback((f: (hs: Highlight[]) => Highlight[]) => {
+    changes.current++;
+    setHighlights(f);
   }, []);
+
+  /** Guarda la nota de un panel que ya se cerró; si falla, se ofrece reintentar sin perder el texto. */
+  const saveLater = useCallback(
+    async (id: string, note: string) => {
+      setUnsaved(null);
+      try {
+        const r = await api<{ highlight: Highlight }>(`/api/highlights/${id}`, { method: "PATCH", body: JSON.stringify({ note }), keepalive: true });
+        change((hs) => hs.map((x) => (x.id === id ? r.highlight : x)));
+      } catch {
+        setUnsaved({ id, note });
+      }
+    },
+    [change],
+  );
 
   const onPage = useMemo(() => highlights.filter((h) => h.page === page), [highlights, page]);
   const placed = useMemo<Placed[]>(
@@ -105,19 +149,19 @@ export function Reader({
     })),
     [onPage, text],
   );
-  const citaSpan = useMemo(() => (cita && page === firstPage && text ? locateQuote(text, cita) : null), [cita, text, page, firstPage]);
+  const cita = target?.page === page ? target.cita : null;
+  const citaSpan = useMemo(() => (cita && text ? locateQuote(text, cita) : null), [cita, text]);
   const active = onPage.find((h) => h.id === activeId) ?? null;
 
   // Al llegar desde una cita o un subrayado se baja hasta él, una sola vez.
-  const jumped = useRef(false);
+  const jumped = useRef<typeof target>(null);
   useEffect(() => {
-    if (jumped.current || text === null) return;
-    const { sub } = readHash(window.location.hash);
-    const el = textRef.current?.querySelector(sub && /^[\w-]+$/.test(sub) ? `[data-sub="${sub}"]` : "[data-cita]");
+    if (!target || jumped.current === target || target.page !== page || text === null) return;
+    const el = textRef.current?.querySelector(target.sub ? `[data-sub="${CSS.escape(target.sub)}"]` : "[data-cita]");
     if (!el) return;
-    jumped.current = true;
+    jumped.current = target;
     el.scrollIntoView({ block: "center" });
-  }, [text, citaSpan, placed]);
+  }, [target, page, text, citaSpan, placed]);
 
   // Selección con el ratón o el dedo.
   useEffect(() => {
@@ -133,8 +177,23 @@ export function Reader({
       // Lo que se sale del texto se recorta a sus bordes.
       setDraft(snap(text, { start: domOffset(root, r.startContainer, r.startOffset) ?? 0, end: domOffset(root, r.endContainer, r.endOffset) ?? text.length }));
     };
+    // En window: el dedo puede soltarse fuera de la barra. Al soltar se vuelve a leer lo que quede elegido.
+    const release = () => {
+      if (!holding.current) return;
+      setTimeout(() => {
+        holding.current = false;
+        read();
+      }, 400);
+    };
     document.addEventListener("selectionchange", read);
-    return () => document.removeEventListener("selectionchange", read);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      holding.current = false;
+      document.removeEventListener("selectionchange", read);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
   }, [tapping, original, text]);
 
   const go = useCallback((p: number) => {
@@ -146,17 +205,6 @@ export function Reader({
     window.history.replaceState(null, "", `?page=${p}`);
     topRef.current?.scrollIntoView({ block: "start" });
   }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if ((e.target as HTMLElement).closest("input, textarea, select, section[aria-label='Subrayado']")) return;
-      if (e.key === "ArrowRight" && page < total) go(page + 1);
-      if (e.key === "ArrowLeft" && page > 1) go(page - 1);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [page, total, go]);
 
   function onGoto(e: FormEvent) {
     e.preventDefault();
@@ -194,7 +242,7 @@ export function Reader({
     setError("");
     try {
       const { highlight: h } = await api<{ highlight: Highlight }>(`/api/uploads/${uploadId}/highlights`, { method: "POST", body: JSON.stringify({ page, start, end, kind }) });
-      setHighlights((hs) => [...hs.filter((x) => x.id !== h.id), h].sort(byPlace));
+      change((hs) => [...hs.filter((x) => x.id !== h.id), h].sort(byPlace));
       clearDraft();
       setActiveId(h.id);
     } catch (e) {
@@ -203,6 +251,23 @@ export function Reader({
       setSaving(false);
     }
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, section[aria-label='Subrayado']")) return;
+      if (draft) {
+        // Con teclado la barra queda lejos en el orden de foco: 1, 2 y 3 subrayan desde el texto.
+        const kind = HIGHLIGHT_KINDS[Number(e.key) - 1];
+        if (kind) return void mark(kind);
+        if (e.key === "Escape") return clearDraft();
+      }
+      if (e.key === "ArrowRight" && page < total) go(page + 1);
+      if (e.key === "ArrowLeft" && page > 1) go(page - 1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   // El panel tapa la parte baja de la pantalla: el subrayado abierto se sube para que quede a la vista.
   const panelRef = useRef<HTMLDivElement>(null);
@@ -257,10 +322,18 @@ export function Reader({
         {original && !empty && <p className={`text-[0.95rem] ${muted}`}>Para subrayar, vuelve a Texto.</p>}
       </div>
 
+      {unsaved && (
+        <div className="flex flex-col items-start gap-2">
+          <Notice>No se guardó tu nota: «{unsaved.note}»</Notice>
+          <button type="button" className={linkBtn} onClick={() => void saveLater(unsaved.id, unsaved.note)}>Guardarla ahora</button>
+        </div>
+      )}
       {listFailed && <Notice>No pudimos cargar tus subrayados. Recarga la página para verlos.</Notice>}
-      {cita && page === firstPage && text !== null && !citaSpan && !original && (
+      {cita && text !== null && !citaSpan && !original && (
         <p className={`text-[0.95rem] ${muted}`}>No encontramos la frase exacta en esta página: <q className="font-serif italic">{cita}</q></p>
       )}
+
+      <p role="status" className="sr-only">{draft ? "Fragmento elegido. Pulsa 1 para importante, 2 para memorizar, 3 si no lo entiendes o Escape para cancelar." : ""}</p>
 
       {loadError && text === null ? (
         <div className="flex flex-col items-start gap-2">
@@ -270,10 +343,7 @@ export function Reader({
       ) : text === null ? (
         <ListSkeleton label="Cargando el texto…" />
       ) : original ? (
-        <>
-          {empty && <p className={muted}>Esta página no tiene texto reconocido, así que ves la original y no se puede subrayar.</p>}
-          <PdfPage uploadId={uploadId} page={page} />
-        </>
+        empty && <p className={muted}>Esta página no tiene texto reconocido, así que ves la original y no se puede subrayar.</p>
       ) : empty ? (
         <p className={`${card} p-8 text-center ${muted}`}>Esta página no tiene texto.</p>
       ) : (
@@ -293,6 +363,9 @@ export function Reader({
           />
         </article>
       )}
+
+      {/* Se deja montado al volver a Texto: cerrarlo obligaría a descargar otra vez el PDF. */}
+      {(original || openedPdf) && <div hidden={!original}><PdfPage uploadId={uploadId} bytes={bytes} page={page} visible={original} onOpen={() => setOpenedPdf(true)} /></div>}
 
       {text !== null && !original && !empty && onPage.length === 0 && !draft && (
         <p className={muted}>{tapping ? "Toca una oración para subrayarla; toca otra para alargar el subrayado." : "Selecciona un fragmento para subrayarlo, anotarlo, hacer una flashcard o preguntar al tutor."}</p>
@@ -332,9 +405,7 @@ export function Reader({
               role="group"
               aria-label="Subrayar el fragmento elegido"
               // Sin esto, pulsar un botón quitaría la selección del texto.
-              onPointerDown={() => { holding.current = true; }}
-              onPointerUp={() => setTimeout(() => { holding.current = false; }, 400)}
-              onPointerCancel={() => { holding.current = false; }}
+              onPointerDown={() => { holding.current = !tapping; }}
               onMouseDown={(e) => e.preventDefault()}
               className="flex flex-wrap items-center gap-2"
             >
@@ -351,9 +422,10 @@ export function Reader({
                 key={active.id}
                 courseId={courseId}
                 highlight={active}
-                onChange={(h) => setHighlights((hs) => hs.map((x) => (x.id === h.id ? h : x)))}
+                onChange={(h) => change((hs) => hs.map((x) => (x.id === h.id ? h : x)))}
+                onLeave={(id, note) => void saveLater(id, note)}
                 onRemoved={(id) => {
-                  setHighlights((hs) => hs.filter((x) => x.id !== id));
+                  change((hs) => hs.filter((x) => x.id !== id));
                   setActiveId(null);
                 }}
                 onClose={close}

@@ -19,9 +19,22 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return notFound();
   const { data: upload } = await s.supabase.from("uploads").select("id").eq("id", id).maybeSingle();
   if (!upload) return notFound();
-  const { data, error } = await s.supabase.from("highlights").select(HIGHLIGHT_COLUMNS).eq("upload_id", id).order("page").order("start_at").limit(1000);
-  if (error) return fromDbError(error, ROUTE, s.userId);
-  return Response.json({ highlights: data ?? [] });
+  const highlights: unknown[] = [];
+  // La base entrega 1000 filas por consulta y una cuenta admite 10 000 subrayados.
+  for (let from = 0; from < 10_000; from += 1000) {
+    const { data, error } = await s.supabase
+      .from("highlights")
+      .select(HIGHLIGHT_COLUMNS)
+      .eq("upload_id", id)
+      .order("page")
+      .order("start_at")
+      .order("id")
+      .range(from, from + 999);
+    if (error) return fromDbError(error, ROUTE, s.userId);
+    highlights.push(...data);
+    if (data.length < 1000) break;
+  }
+  return Response.json({ highlights });
 }
 
 /** Subraya un fragmento. start y end cuentan caracteres Unicode del texto de la página; la cita la copia la base. */

@@ -46,7 +46,7 @@ async function Body({ params, searchParams }: { params: Promise<{ cursoId: strin
   // Desde un subrayado del lector: el mensaje queda escrito, sin enviar.
   const h = highlight?.data as unknown as { quote: string; note: string; page: number; uploads: { file_name: string } | null } | null | undefined;
   const draft = h ? tutorDraft(h, h.uploads?.file_name ?? "mi material", MAX_MESSAGE_CHARS) : "";
-  return <TutorChat key={`${itemId}-${threadId}-${highlightId}`} draft={draft} courseId={cursoId} canAsk={!noMaterial} focus={focus} initialThread={isUuid(threadId) ? threadId : null} />;
+  return <TutorChat key={`${itemId}-${threadId}-${highlightId}-${draft}`} draft={draft} courseId={cursoId} canAsk={!noMaterial} focus={focus} initialThread={isUuid(threadId) ? threadId : null} />;
 }
 
 export default function Page(props: PageProps<"/estudio/[cursoId]/tutor">) {

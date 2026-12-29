@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/components/material/api";
 import { btnSecondary, field, linkBtn, muted } from "@/components/styles";
@@ -15,12 +15,15 @@ export function HighlightPanel({
   courseId,
   highlight: h,
   onChange,
+  onLeave,
   onRemoved,
   onClose,
 }: {
   courseId: string;
   highlight: Highlight;
   onChange: (h: Highlight) => void;
+  /** El panel se cierra con la nota a medio escribir: quien lo abrió la guarda. */
+  onLeave: (id: string, note: string) => void;
   onRemoved: (id: string) => void;
   onClose: () => void;
 }) {
@@ -30,7 +33,20 @@ export function HighlightPanel({
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
   const box = useRef<HTMLElement>(null);
+  const router = useRouter();
   const dirty = note.trim() !== h.note;
+  // Cambiar de página, abrir otro subrayado o salir de la pantalla no pierde lo escrito.
+  const pending = useRef<{ note: string; leave: typeof onLeave } | null>(null);
+  useEffect(() => {
+    pending.current = dirty ? { note: note.trim(), leave: onLeave } : null;
+  });
+  useEffect(
+    () => () => {
+      pending.current?.leave(h.id, pending.current.note);
+      pending.current = null;
+    },
+    [h.id],
+  );
 
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
@@ -57,6 +73,7 @@ export function HighlightPanel({
     setError("");
     try {
       await api(`/api/highlights/${h.id}`, { method: "DELETE" });
+      pending.current = null;
       onRemoved(h.id);
     } catch (e) {
       setConfirming(false);
@@ -117,15 +134,16 @@ export function HighlightPanel({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {dirty && <button type="button" className={btnSecondary} onClick={() => void saveNote()}>Guardar nota</button>}
             <button type="button" className={btnSecondary} onClick={() => { setStatus(""); setView("tarjeta"); }}>{h.card_item_id ? "Crear otra flashcard" : "Crear flashcard"}</button>
-            <Link
-              href={`/estudio/${courseId}/tutor?subrayado=${h.id}`}
+            <button
+              type="button"
               className={btnSecondary}
-              onClick={() => {
-                if (dirty) void saveNote();
+              onClick={async () => {
+                // El mensaje del tutor incluye la nota: se guarda antes de ir.
+                if (!dirty || (await saveNote())) router.push(`/estudio/${courseId}/tutor?subrayado=${h.id}`);
               }}
             >
               Preguntar al tutor
-            </Link>
+            </button>
             {confirming ? (
               <span role="group" aria-label="Confirmar" className="flex items-center gap-3 text-[0.95rem]">
                 ¿Quitarlo{h.note ? " con su nota" : ""}?

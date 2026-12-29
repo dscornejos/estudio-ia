@@ -274,3 +274,10 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Cambia de verdad: fecha de cada repaso (con el motivo en pantalla), orden y tamaño de la sesión, «qué toca hoy», «Tu semana» en el plan, dificultad, técnica recomendada y pista para tutor y generación. Sin gastar IA.
 - Verificado: lint, tipos, pruebas, build, tests SQL con reversión y reaplicación; revisión independiente con diez hallazgos corregidos; recorrido en navegador con Supabase local completo (repasar, responder, corregir, apagar, borrar; 390 y 1200 px, claro y oscuro).
 - No verificado: Gemini real con la pista, teléfono físico, ni semanas de uso real.
+
+## 2026-12-29 — DU-10 lector del material
+
+- Producido: lector con subrayados, notas, flashcard desde un subrayado, paso al tutor, página original del PDF, sección Subrayados y citas que abren en su frase. Diseño: `design_docs/lector.md`. Migración `20261229120000_lector.sql` con reversión.
+- Verificado: tests unitarios y SQL, reversión y reaplicación, lint, tipos y build; recorrido en Chromium contra Supabase local (computadora y celular simulado, claro y oscuro).
+- Revisión independiente: 8 hallazgos (2 mayores: nota perdida al cambiar de página y enlaces que reabrían otra página). Corregidos; comprobados en navegador los de nota, enlaces, selección, tutor, PDF y teclado.
+- No verificado: Safari, teléfono físico, lector de pantalla, trozos de PDF contra Supabase en la nube.

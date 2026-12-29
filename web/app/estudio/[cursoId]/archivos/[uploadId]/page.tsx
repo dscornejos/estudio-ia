@@ -18,13 +18,13 @@ async function Body({ params, searchParams }: Props) {
   const asked = Number((await searchParams).page);
   const sb = await sessionOrRedirect();
   const [upload, position, highlights] = await Promise.all([
-    sb.from("uploads").select("file_name, status, pages, mime").eq("id", uploadId).eq("course_id", cursoId).maybeSingle(),
+    sb.from("uploads").select("file_name, status, pages, mime, bytes").eq("id", uploadId).eq("course_id", cursoId).maybeSingle(),
     sb.from("reading_positions").select("page").eq("upload_id", uploadId).maybeSingle(),
     sb.from("highlights").select(HIGHLIGHT_COLUMNS).eq("upload_id", uploadId).order("page").order("start_at").limit(1000),
   ]);
   if (upload.error) throw new Error("No se pudo abrir el archivo");
   if (!upload.data) notFound();
-  const { file_name, status, pages, mime } = upload.data;
+  const { file_name, status, pages, mime, bytes } = upload.data;
   const back = <Link href={`/estudio/${cursoId}/material`} className={linkBtn}>Volver al material</Link>;
   if (status !== "listo" || !pages) {
     return <EmptyState title="Este archivo todavía no se puede leer" action={back}>Cuando termine de procesarse podrás leerlo y subrayarlo aquí.</EmptyState>;
@@ -45,6 +45,7 @@ async function Body({ params, searchParams }: Props) {
         firstPage={page}
         resumed={!inRange(asked) && page > 1}
         total={pages}
+        bytes={bytes}
         isPdf={mime === "application/pdf"}
         initial={(highlights.data ?? []) as Highlight[]}
         listFailed={highlights.error !== null}
