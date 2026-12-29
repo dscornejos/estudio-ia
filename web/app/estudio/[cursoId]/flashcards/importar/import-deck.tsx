@@ -115,9 +115,9 @@ export function ImportDeck({ courseId, topics }: { courseId: string; topics: { i
           {(report.skipped > 0 || report.truncated > 0 || report.media > 0 || report.limited) && (
             <ul className={warning}>
               {report.limited && <li>Se importan las primeras {MAX_IMPORT}; divide el mazo para traer el resto.</li>}
-              {report.skipped > 0 && <li>Se saltan {report.skipped} vacías, repetidas o que no son de texto.</li>}
-              {report.truncated > 0 && <li>{report.truncated} muy largas se recortan.</li>}
-              {report.media > 0 && <li>{report.media} imágenes o audios no se importan.</li>}
+              {report.skipped > 0 && <li>{report.skipped === 1 ? "Se salta 1 vacía, repetida o sin texto." : `Se saltan ${report.skipped} vacías, repetidas o sin texto.`}</li>}
+              {report.truncated > 0 && <li>{report.truncated === 1 ? "1 muy larga se recorta." : `${report.truncated} muy largas se recortan.`}</li>}
+              {report.media > 0 && <li>{report.media === 1 ? "1 imagen o audio no se importa." : `${report.media} imágenes o audios no se importan.`}</li>}
             </ul>
           )}
           <ul aria-label="Primeras tarjetas" className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-700">

@@ -91,3 +91,14 @@ El generador (`web/lib/study/core`, FU-04) recibe texto por página (`SourcePage
 ## Superficie agéntica
 
 `ads.yaml` expone las mismas capacidades vía MCP/CLI `--json` (FU-05): `status`, `list_courses`, `generate_flashcards`, `due_reviews` (lectura y escritura acotadas al usuario autenticado; borrar es `destructive` con HITL).
+
+## Tarjetas (flashcards)
+
+| Método y ruta | Cuerpo o consulta | Respuesta |
+|---|---|---|
+| `GET /api/courses/{id}/cards` | `q`, `topic` (id o `ninguno`), `tag`, `hidden=1`, `offset` | `{cards, total, tags}` (50 por página) |
+| `POST /api/courses/{id}/cards` | `{origin: propio\|importado, cards: [{front, back, tags?, topic_id?}]}` (≤ 200) | 201 `{created, skipped}`; 429 al pasar de 20 000 |
+| `PATCH /api/study-items/{id}` | `{front, back, topic_id, tags}` (o `{blocked}`) | `{id}` |
+| `DELETE /api/study-items/{id}` | solo flashcards | `{id}` |
+| `POST /api/courses/{id}/cards/bulk` | `{ids (≤ 500), action: ocultar\|mostrar\|borrar\|mover\|etiquetar\|quitar_etiqueta, topic_id?, tag?}` | `{changed}` |
+| `GET /api/courses/{id}/cards/export` | `format=csv\|anki` y los filtros de arriba | archivo descargable |

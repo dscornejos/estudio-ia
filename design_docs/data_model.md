@@ -89,3 +89,8 @@ erDiagram
 ## Borrado
 
 Borrar un `upload` borra sus `chunks` y texto; los `study_items` que lo citan quedan con `source_deleted = true` y sin `source_quote` (spec REQ-016). Borrar un curso borra todo lo que cuelga de él.
+
+## Tarjetas propias e importadas (20261229130000_tarjetas.sql)
+
+- `study_items.origin` admite `propio` e `importado`, sin cita del material. `tags` (hasta 10) y `edited_at`.
+- Escritura solo por `create_cards`, `update_card` y `bulk_cards`; lectura con `search_cards` y `card_tags` (permisos de quien llama, RLS). Decisiones en `planning/tarjetas.md`.
