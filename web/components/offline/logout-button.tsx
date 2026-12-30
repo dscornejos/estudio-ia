@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { btnSecondary } from "@/components/styles";
+import { disablePush } from "@/components/reminders/device";
 import { wipeDecks } from "@/lib/offline/decks";
 import { pending } from "@/lib/offline/outbox";
 import { sync } from "@/lib/offline/sync";
@@ -20,6 +21,8 @@ export function LogoutButton({ userId, logout }: { userId: string; logout: () =>
           try {
             if ((await pending(userId)).length > 0) await Promise.race([sync(userId), wait(5000)]);
           } catch {}
+          // Los avisos son de la cuenta: al salir se apagan en este dispositivo.
+          await Promise.race([disablePush().catch(() => {}), wait(5000)]);
           await wipeDecks().catch(() => {});
           await logout().catch((e: unknown) => {
             // redirect() llega como excepción de Next y debe seguir su curso.

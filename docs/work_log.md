@@ -413,3 +413,9 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: iPhone o Android reales, VoiceOver/TalkBack, seleccionar texto manteniendo el dedo, instalar en la pantalla de inicio, cámara, muesca en horizontal.
 - Riesgos residuales: el recorrido de fotos en iPhone falló una vez (ver abajo).
 - Después: se reprodujo 1 vez en 30. Era de la prueba: el clic llegaba mientras la página aún se desplazaba con suavidad y no se enviaba nada. Las pruebas piden ahora movimiento reducido; 150 repeticiones limpias, 50 de ellas con la máquina cargada.
+
+## 2026-12-30 · Recordatorios de repaso en el celular (REC-3012)
+
+- Alcance: aviso web diario a la hora elegida, activable y apagable por dispositivo (`design_docs/recordatorios.md`). Migración `20261230170000_recordatorios.sql`; dependencia nueva `web-push` 4.0.0.
+- Verificado: lint, tipos, tests, tests SQL, build y recorridos de `npm run e2e`; en Supabase local, el reloj (`pg_cron`, `pg_net`) y la ruta con su secreto; en Chromium, el aviso entregado al trabajador real; en WebKit, el texto para instalar en iPhone.
+- No verificado: entrega por Apple a un iPhone real y envío por un servicio de avisos real (la suscripción se imita en las pruebas).

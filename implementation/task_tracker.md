@@ -35,6 +35,7 @@ generated: { by: claude-code/web, at: 2026-12-13T15:55:00Z }
 | MAT-2912 | DU | Matemática: comprobar resultados y desarrollos sin IA, escribir fórmulas en el celular | M3 Práctica | review |
 | OCR-2912 | DU | Subir apuntes en cualquier formato: fotos, escaneos, texto pegado y mensajes claros | M2 Material y plan | review |
 | MOV-2912 | DU | Usar la app en iPhone y Safari, letra grande e instalación | M4 Pulido | review |
+| REC-3012 | DU | Recordatorios de repaso en el celular (avisos web) | M4 Pulido | review |
 
 ## Trabajo en paralelo (desde 2026-12-14)
 

@@ -21,8 +21,8 @@ const SCOPE = process.env.NUBE_VERCEL_SCOPE ?? "dscornejos-7547";
 const SITE = process.env.NUBE_SITE_URL ?? "https://estudiora-kappa.vercel.app";
 const CLOUD_URL = `https://${REF}.supabase.co`;
 const BUCKETS = { material: "material", laminas: "laminas" };
-/** No se copian: la auditoría y los intentos de entrada son de cada base; lo demás es interno. */
-const SKIP = new Set(["audit_log", "login_attempts", "signup_allowlist", "job_llm_responses"]);
+/** No se copian: la auditoría, los intentos de entrada y los avisos son de cada base; lo demás es interno. */
+const SKIP = new Set(["audit_log", "login_attempts", "signup_allowlist", "job_llm_responses", "push_subscriptions", "reminder_settings", "reminder_config"]);
 const BATCH_BYTES = 400_000;
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");

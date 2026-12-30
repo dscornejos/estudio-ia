@@ -21,6 +21,7 @@ export async function installWorker(): Promise<void> {
 
 export async function removeWorker(): Promise<void> {
   const reg = await navigator.serviceWorker.getRegistration("/");
-  await reg?.unregister();
+  // Con recordatorios activados el trabajador se queda: sin él no llegan los avisos.
+  if (!(await reg?.pushManager?.getSubscription().catch(() => null))) await reg?.unregister();
   for (const key of await caches.keys()) if (key.startsWith("estudiora-")) await caches.delete(key);
 }

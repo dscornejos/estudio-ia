@@ -114,3 +114,16 @@ El generador (`web/lib/study/core`, FU-04) recibe texto por página (`SourcePage
 | `DELETE /api/study-items/{id}` | solo flashcards | `{id}` |
 | `POST /api/courses/{id}/cards/bulk` | `{ids (≤ 500), action: ocultar\|mostrar\|borrar\|mover\|etiquetar\|quitar_etiqueta, topic_id?, tag?}` | `{changed}` |
 | `GET /api/courses/{id}/cards/export` | `format=csv\|anki` y los filtros de arriba | archivo descargable |
+
+## Recordatorios
+
+| Método y ruta | Cuerpo o consulta | Respuesta |
+|---|---|---|
+| `GET /api/reminders` | `endpoint` (opcional) | `{publicKey, hour, active}` |
+| `POST /api/reminders` | `{subscription, hour}` | 201 `{ok}` |
+| `PATCH /api/reminders` | `{hour}` (0–23, hora de Lima) | `{ok}` |
+| `DELETE /api/reminders` | `{endpoint}` | `{ok}` |
+| `POST /api/reminders/test` | `{endpoint}` | `{ok}`; 429 antes de 30 s |
+| `POST /api/reminders/run` | `Authorization: Bearer` (solo el reloj de la base) | `{sent, failed}`; 404 sin el secreto |
+
+Diseño: `recordatorios.md`.

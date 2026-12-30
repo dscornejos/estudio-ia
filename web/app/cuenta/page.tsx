@@ -12,6 +12,7 @@ import { PreferencesForm } from "./preferences-form";
 import { LogoutButton } from "@/components/offline/logout-button";
 import { OfflineToggle } from "@/components/offline/toggle";
 import { ThemeChoice } from "./theme-choice";
+import { Reminders } from "@/components/reminders/reminders";
 
 export const metadata: Metadata = { title: "Mi cuenta · Estudiora" };
 
@@ -43,6 +44,10 @@ async function Account() {
         <h2 id="preferencias" className="scroll-mt-6 text-xl font-bold">Cómo prefieres estudiar</h2>
         <p className={muted}>La IA las tiene en cuenta en lo que generes desde ahora. Lo que ya tienes no cambia.</p>
         <PreferencesForm prefs={prefs} />
+      </section>
+      <section aria-labelledby="recordatorios" className="flex flex-col gap-4 border-t border-zinc-300 pt-7 dark:border-zinc-700">
+        <h2 id="recordatorios" className="scroll-mt-6 text-xl font-bold">Recordatorios de repaso</h2>
+        <Reminders />
       </section>
       <section aria-labelledby="apariencia" className="flex flex-col gap-4 border-t border-zinc-300 pt-7 dark:border-zinc-700">
         <h2 id="apariencia" className="text-xl font-bold">Este dispositivo</h2>
