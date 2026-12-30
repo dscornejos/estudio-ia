@@ -40,7 +40,8 @@ async function fromCache(request) {
   const hit = await cache.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok && res.status === 200) void cache.put(request, res.clone()).catch(() => {});
+  // Sin la página sin conexión guardada (solo recordatorios, o modo apagado) no se guarda nada más.
+  if (res.ok && res.status === 200 && (await cache.match(PAGE))) void cache.put(request, res.clone()).catch(() => {});
   return res;
 }
 
@@ -62,4 +63,33 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/static/")) event.respondWith(fromCache(request));
   // Descargas y enlaces de correo (/api, /auth) siguen su camino normal.
   else if (request.mode === "navigate" && !/^\/(api|auth)\//.test(url.pathname)) event.respondWith(navigate(event, url));
+});
+
+// Recordatorios de repaso (lib/reminders). El aviso debe mostrarse siempre: Safari retira el permiso si no.
+self.addEventListener("push", (event) => {
+  let notice = {};
+  try {
+    notice = event.data.json();
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(notice.title || "Te toca repasar", {
+      body: notice.body || "Abre Estudiora para ver tus tarjetas de hoy.",
+      icon: "/icons/icon-192.png",
+      tag: "estudiora-repaso",
+      data: { url: notice.url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const wanted = new URL(event.notification.data?.url || "/estudio", self.location.origin);
+  const url = wanted.origin === self.location.origin ? wanted.href : new URL("/estudio", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // Si ya está abierta solo se trae al frente: navegar podría cortar un repaso o un simulacro.
+      return open ? open.focus() : self.clients.openWindow(url);
+    })(),
+  );
 });
