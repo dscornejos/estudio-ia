@@ -5,7 +5,7 @@ description: Cómo se activan, cuándo salen y qué guarda Estudiora para los av
 tags: [web, avisos]
 status: draft
 generated: { by: claude-code/sonnet-5.6, at: 2026-12-30T17:10:00Z }
-stale_after: 2027-06-30
+stale_after: 2027-06-30T00:00:00Z
 sources:
   - { id: webkit-push, resource: "https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/", title: "Web Push for Web Apps on iOS and iPadOS" }
   - { id: web-push, resource: "https://github.com/web-push-libs/web-push", title: "web-push 4.0.0" }
@@ -42,3 +42,6 @@ Se usa el reloj de la base porque la tarea programada de Vercel en el plan gratu
 - Cuenta repasos vencidos y nuevas hasta la meta, como la portada; no lee el camino al examen.
 - Si la suscripción del navegador caduca, la pantalla muestra «Activar» de nuevo.
 - Sin probar en un iPhone real.
+
+[^webkit-push]: WebKit, Web Push for Web Apps on iOS and iPadOS.
+[^web-push]: Biblioteca web-push 4.0.0.
