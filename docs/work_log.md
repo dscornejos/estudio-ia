@@ -192,7 +192,8 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - `npm run nube` copia cuentas, material y avances desde la laptop, y pasa las claves a Vercel sin mostrarlas.
 - La extracción sigue en un proceso hijo sin secretos (`dist/sandbox-child.mjs`). En la nube no hay antivirus ni corte de red: aceptable mientras solo Diego suba material propio.
 - Verificado: 244 pruebas, lint, tipos, build, pruebas SQL; copia de datos entre dos bases Postgres (repetida, sin duplicar); extracción de un PDF solo con los archivos que viajan a la nube.
-- 2026-12-29: `npm run nube` copia también las imágenes de las láminas (almacén `laminas`). Sin probar contra la nube.
+- 2026-12-29: `npm run nube` copia también las imágenes de las láminas (almacén `laminas`).
+- 2026-12-30: copia hecha desde la laptop de Diego; las cifras de cada tabla coinciden. Corregido: la clave de Supabase venía en el campo `keys` de la CLI.
 - No verificado al fusionar: el recorrido en la nube con datos y modelo reales.
 
 ## 2026-12-28 — Tutor del curso (DU-07)
