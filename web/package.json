@@ -12,6 +12,7 @@
     "db": "supabase",
     "e2e": "node e2e/run.mjs",
     "nube": "node scripts/nube.mjs",
+    "respaldo": "tsx scripts/respaldo.ts",
     "worker": "tsx --conditions=react-server worker/ingest.ts"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "@tesseract.js-data/spa": "1.0.0",
+    "@vercel/blob": "3.0.1",
     "@vercel/sandbox": "5.4.1",
     "fflate": "0.8.4",
     "fzstd": "^0.1.1",

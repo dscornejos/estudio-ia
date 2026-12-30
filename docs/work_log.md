@@ -413,3 +413,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: iPhone o Android reales, VoiceOver/TalkBack, seleccionar texto manteniendo el dedo, instalar en la pantalla de inicio, cámara, muesca en horizontal.
 - Riesgos residuales: el recorrido de fotos en iPhone falló una vez (ver abajo).
 - Después: se reprodujo 1 vez en 30. Era de la prueba: el clic llegaba mientras la página aún se desplazaba con suavidad y no se enviaba nada. Las pruebas piden ahora movimiento reducido; 150 repeticiones limpias, 50 de ellas con la máquina cargada.
+
+## 2026-12-30 · Respaldos automáticos (RES-3012)
+
+- Producido: respaldo diario de la base y los archivos en un almacén privado de Vercel, cifrado (`web/lib/respaldo/`, `/api/respaldos/run`), `npm run respaldo` para activar, comprobar, bajar y restaurar, y el último respaldo en «Mi cuenta». Migración `20261230100000_respaldos.sql` (+ reversión y tests). Diseño en `design_docs/respaldos.md`.
+- Dependencia nueva: `@vercel/blob`.
+- Verificado con Supabase local: datos de 12 recorridos (585 filas, 4 archivos), respaldo, base borrada entera y restauración. Las 24 tablas, las cuentas y los archivos quedaron idénticos por huella, y se entra con la contraseña de antes. También: reponer solo una materia borrada, repetir sin cambios y rechazar otra clave.
+- Corregido por ese ensayo: la API de Supabase rechazaba la copia (borrado sin condición) y el registro de auditoría se reponía incompleto sin avisar.
+- No verificado: el almacén real de Vercel y Supabase en línea; se comprueba al activarlo.
+- Riesgo residual: si Vercel y la laptop se pierden a la vez, se pierden los respaldos y la clave. Supabase seguiría intacto.
