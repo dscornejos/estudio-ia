@@ -26,6 +26,8 @@ export default defineConfig({
     baseURL: process.env.E2E_URL,
     locale: "es-PE",
     timezoneId: "America/Lima",
+    // Sin desplazamiento suave: un clic dado mientras la página aún se mueve cae fuera del botón y se pierde.
+    contextOptions: { reducedMotion: "reduce" },
     actionTimeout: 10_000,
     screenshot: "only-on-failure",
     launchOptions: { args: ["--no-proxy-server"] },
