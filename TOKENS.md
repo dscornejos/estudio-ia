@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
+generated: { by: process:abm-tokens, at: 2026-12-30T17:08:09Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,727,292 tokens (entrada 2,045,469 · salida 681,823) en 29 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 29 eventos.
+- **Total:** 2,784,872 tokens (entrada 2,088,654 · salida 696,218) en 30 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 30 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 29 | 2,045,469 | 681,823 | n/d |
+| build | 30 | 2,088,654 | 696,218 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -42,6 +42,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
 | MAT-2912 | 1 | 60,894 | 20,298 | n/d |
 | OCR-2912 | 1 | 51,324 | 17,108 | n/d |
 | FU-06 | 1 | 46,023 | 15,341 | n/d |
+| RES-3012 | 1 | 43,185 | 14,395 | n/d |
 | E2E-2912 | 1 | 32,832 | 10,944 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
 | ENC-2912 | 1 | 32,115 | 10,705 | n/d |
@@ -55,13 +56,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 29 | 2,045,469 | 681,823 | n/d |
+| — | 30 | 2,088,654 | 696,218 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,727,292 | 3000000 | 6000000 | ok |
+| total | 2,784,872 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -88,3 +89,4 @@ generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
 | unit:OCR-2912 | 68,432 | 200000 | 800000 | ok |
 | unit:ENC-2912 | 42,820 | 200000 | 800000 | ok |
 | unit:MOV-2912 | 6,904 | 200000 | 800000 | ok |
+| unit:RES-3012 | 57,580 | 200000 | 800000 | ok |

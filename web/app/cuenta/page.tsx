@@ -11,6 +11,7 @@ import { EmailsConsentForm, ProfileForm } from "./account-forms";
 import { PreferencesForm } from "./preferences-form";
 import { LogoutButton } from "@/components/offline/logout-button";
 import { OfflineToggle } from "@/components/offline/toggle";
+import { BackupStatus, type LastBackup } from "./backup-status";
 import { ThemeChoice } from "./theme-choice";
 
 export const metadata: Metadata = { title: "Mi cuenta · Estudiora" };
@@ -22,9 +23,10 @@ async function Account() {
   if (!user) redirect("/entrar");
   const userId = user.id;
 
-  const [{ data: profile }, { data: consent }] = await Promise.all([
+  const [{ data: profile }, { data: consent }, { data: backup }] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     supabase.from("current_consents").select("granted").eq("owner_id", userId).eq("purpose", "product_emails").maybeSingle(),
+    (supabase as unknown as SupabaseClient).rpc("last_backup").maybeSingle(),
   ]);
   if (!profile) redirect("/entrar");
   const prefs = await studyPreferences(supabase as unknown as SupabaseClient);
@@ -58,6 +60,7 @@ async function Account() {
         <a href="/actualizar-clave" className={`${linkBtn} w-fit`}>Cambiar contraseña</a>
         <LogoutButton userId={userId} logout={logout} />
       </section>
+      <BackupStatus backup={backup as LastBackup | null} />
     </>
   );
 }

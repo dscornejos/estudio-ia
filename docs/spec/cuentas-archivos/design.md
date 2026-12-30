@@ -98,7 +98,7 @@ Plazos asumidos (A), a confirmar con asesoría legal. Cada plazo tiene un job y 
 | `audit_log` | 2 años; seudonimizado si se borra la cuenta | Seguridad y rendición de cuentas |
 | Avisos de infracción y hash de correo | 12 meses tras cerrar el caso | Reincidencia (REQ-034) |
 | `claimant_contact` | Hasta cerrar el caso + 12 meses (no-verificado) | Defensa ante reclamaciones |
-| Copias de respaldo | Rotación de 35 días | Continuidad |
+| Copias de respaldo | Rotación de 30 días, tope de 35 ([respaldos](../../../design_docs/respaldos.md)) | Continuidad |
 
 ## Interfaces
 

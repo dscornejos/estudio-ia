@@ -28,6 +28,17 @@ La app privada de Diego corre en <https://estudiora-kappa.vercel.app> (Vercel Ho
 - `SIGNUPS=closed` oculta el registro; la base además rechaza cualquier correo fuera de `signup_allowlist`.
 - El nivel gratuito de Gemini puede usar lo enviado: solo material propio (P-051).
 
+### Respaldos
+
+La app publicada guarda cada día, cifrados y fuera de Supabase, la base entera y los archivos subidos (`../design_docs/respaldos.md`). «Mi cuenta» dice cuándo fue el último. Desde la laptop:
+
+- `npm run respaldo -- activar`: una sola vez. Crea el almacén privado y la clave en Vercel; empieza con la siguiente publicación.
+- `npm run respaldo -- lista` y `npm run respaldo -- comprobar`: qué hay guardado, y si todo se puede abrir. No cambian nada.
+- `npm run respaldo -- restaurar --en=local` (o `--en=<ref de Supabase>`): repone lo que falta desde el último respaldo; `--fecha=2026-12-30` elige otro día. No borra ni pisa nada, y también devuelve lo que se haya borrado a propósito desde entonces. En un proyecto nuevo, aplica antes las migraciones.
+- `npm run respaldo -- bajar <carpeta>`: copia todo, cifrado, a la computadora. Con `--desde=<carpeta>` las demás órdenes leen de ahí, sin Vercel.
+
+`BACKUP_KEY` está en Vercel y en `web/.env.local`. Si se pierde en los dos sitios, los respaldos no se pueden abrir.
+
 ## Verificar
 
 `npm run lint` · `npm run typecheck` · `npm test` · `npm run build` (lo mismo que corre CI).
