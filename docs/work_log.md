@@ -413,3 +413,12 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - No verificado: iPhone o Android reales, VoiceOver/TalkBack, seleccionar texto manteniendo el dedo, instalar en la pantalla de inicio, cámara, muesca en horizontal.
 - Riesgos residuales: el recorrido de fotos en iPhone falló una vez (ver abajo).
 - Después: se reprodujo 1 vez en 30. Era de la prueba: el clic llegaba mientras la página aún se desplazaba con suavidad y no se enviaba nada. Las pruebas piden ahora movimiento reducido; 150 repeticiones limpias, 50 de ellas con la máquina cargada.
+
+## 2026-12-30 · Repasar escuchando en camino (AUD-01)
+
+- Alcance: el «Repaso por audio» ya existía en Técnicas; se adapta a ir en camino.
+- Producido: «Modo bolsillo» (pantalla en negro y encendida, se sale manteniendo pulsado); en iPhone se pausa al bloquear o salir de la app; se evitan las voces robóticas de iPhone; se dicen los signos sueltos (↑, ≠, ±, m², iones); «Escuchar» en Flashcards y en la pantalla sin conexión. Sin migraciones.
+- Verificado: lint, tipos, tests, build y recorridos de `npm run e2e` (incluye accesibilidad y audio con una voz simulada). Revisión independiente: 7 hallazgos, corregidos.
+- No verificado: sonido, voces, wake lock y modo silencio en un iPhone real.
+- Límite: con la pantalla bloqueada la voz del navegador no suena en iPhone. Hacerlo pediría audio generado (servidor o un motor de voz descargado al teléfono); no se construyó.
+- Fuentes: <https://listenmore.app/guides/listen-to-articles-with-your-screen-locked> y <https://developer.apple.com/forums/thread/764438> (voces).

@@ -13,15 +13,28 @@ export function detectLang(text: string): Lang {
   return count(EN) > count(ES) ? "en" : "es";
 }
 
-type VoiceLike = { lang: string; localService: boolean };
+type VoiceLike = { lang: string; localService: boolean; voiceURI?: string };
 
-/** Español latino antes que otros; a igualdad, la voz instalada en el equipo (funciona sin red). */
-export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang): V | null {
+/**
+ * El iPhone ofrece en es-MX voces robóticas o de broma (Eloquence: Eddy, Grandma, Rocko…) junto a las
+ * naturales (Paulina, Mónica): se usan solo si no hay otra. Las descargadas en mejor calidad ganan.
+ */
+function quality(v: VoiceLike): number {
+  const uri = v.voiceURI?.toLowerCase() ?? "";
+  if (/com\.apple\.(eloquence|speech\.synthesis)\./.test(uri)) return 2;
+  return /premium|enhanced/.test(uri) ? 0 : 1;
+}
+
+/** Primero la calidad; luego español latino antes que otros y, a igualdad, la voz instalada en el equipo (funciona sin red). */
+export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang, offline = false): V | null {
   const order = lang === "es" ? ["es-pe", "es-419", "es-mx", "es-us", "es-co", "es-ar", "es-cl"] : ["en-us", "en-gb"];
   // Android usa es_ES en vez de es-ES.
   const tag = (v: V) => v.lang.toLowerCase().replace("_", "-");
-  const rank = (v: V) => (order.includes(tag(v)) ? order.indexOf(tag(v)) : order.length) * 2 + (v.localService ? 0 : 1);
-  return voices.filter((v) => tag(v).split("-")[0] === lang).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  const rank = (v: V) => quality(v) * 100 + (order.includes(tag(v)) ? order.indexOf(tag(v)) : order.length) * 2 + (v.localService ? 0 : 1);
+  const mine = voices.filter((v) => tag(v).split("-")[0] === lang);
+  // Sin red una voz remota no suena: si hay alguna instalada, se usa esa.
+  const local = mine.filter((v) => v.localService);
+  return (offline && local.length ? local : mine).sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
 const GREEK: Record<string, string> = {
@@ -67,13 +80,37 @@ export function texToWords(tex: string): string | null {
   return s.replace(/\s+/g, " ").trim();
 }
 
+/** Signos sueltos fuera de fórmulas que las voces se saltan o leen mal. */
+const SYMBOLS: [RegExp, string, string][] = [
+  [/\s*(?:→|⇒|->)\s*/g, ", ", ", "],
+  [/≥/g, " mayor o igual que ", " at least "],
+  [/≤/g, " menor o igual que ", " at most "],
+  [/≠/g, " distinto de ", " not equal to "],
+  [/≈/g, " aproximadamente ", " approximately "],
+  [/±/g, " más menos ", " plus or minus "],
+  [/×/g, " por ", " times "],
+  [/÷/g, " entre ", " divided by "],
+  [/√/g, " raíz de ", " square root of "],
+  [/↑/g, " aumenta ", " increased "],
+  [/↓/g, " disminuye ", " decreased "],
+  // Cargas de iones antes que las potencias: "Ca²⁺" no es "Ca al cuadrado".
+  [/²⁺/g, " dos más ", " two plus "],
+  [/²⁻/g, " dos menos ", " two minus "],
+  [/³⁺/g, " tres más ", " three plus "],
+  [/³⁻/g, " tres menos ", " three minus "],
+  [/⁺/g, " más ", " plus "],
+  [/⁻(?![¹²³⁰-⁹])/g, " menos ", " minus "],
+  [/²/g, " al cuadrado ", " squared "],
+  [/³/g, " al cubo ", " cubed "],
+];
+
 /** Texto listo para leer, o null si tiene código o una fórmula que no se puede decir. */
 export function speakable(text: string, lang: Lang): string | null {
   if (text.includes("```")) return null;
   const out: string[] = [];
   for (const p of splitMath(text)) {
     if (!p.math) {
-      out.push(p.value.replace(/[`*#]/g, " ").replace(/\s*(?:→|⇒|->)\s*/g, ", ").replace(/≥/g, lang === "es" ? " mayor o igual que " : " at least ").replace(/≤/g, lang === "es" ? " menor o igual que " : " at most "));
+      out.push(SYMBOLS.reduce((t, [sign, es, en]) => t.replace(sign, lang === "es" ? es : en), p.value.replace(/[`*#]/g, " ")));
       continue;
     }
     // Las palabras de las fórmulas están en español: en inglés solo pasa lo que se lee tal cual.
@@ -99,7 +136,19 @@ export function chunkSpeech(text: string, max = 140): string[] {
   return out;
 }
 
-export type AudioCard = { item: TechniqueItem; front: string; back: string; frontLang: Lang; backLang: Lang };
+export type Spoken = { front: string; back: string; frontLang: Lang; backLang: Lang };
+
+/** Las dos caras listas para leer, o null si alguna no se puede decir. */
+export function spokenCard(front: string, back: string): Spoken | null {
+  const frontLang = detectLang(front);
+  // Una respuesta de una o dos palabras no delata su idioma: se usa el de la pregunta.
+  const backLang = (back.match(/\p{L}+/gu) ?? []).length < 3 ? frontLang : detectLang(back);
+  const f = speakable(front, frontLang);
+  const b = speakable(back, backLang);
+  return f && b ? { front: f, back: b, frontLang, backLang } : null;
+}
+
+export type AudioCard = Spoken & { item: TechniqueItem };
 
 /** Tarjetas que se pueden escuchar, de la menos a la más firme, y cuántas quedaron fuera. */
 export function audioQueue(items: TechniqueItem[]): { cards: AudioCard[]; excluded: number } {
@@ -108,13 +157,8 @@ export function audioQueue(items: TechniqueItem[]): { cards: AudioCard[]; exclud
   const cards = all
     .sort((a, b) => firmness(a) - firmness(b))
     .flatMap((item) => {
-      const back0 = item.back ?? "";
-      const frontLang = detectLang(item.front);
-      // Una respuesta de una o dos palabras no delata su idioma: se usa el de la pregunta.
-      const backLang = (back0.match(/\p{L}+/gu) ?? []).length < 3 ? frontLang : detectLang(back0);
-      const front = speakable(item.front, frontLang);
-      const back = speakable(back0, backLang);
-      return front && back ? [{ item, front, back, frontLang, backLang }] : [];
+      const spoken = spokenCard(item.front, item.back ?? "");
+      return spoken ? [{ item, ...spoken }] : [];
     });
   return { cards, excluded: all.length - cards.length };
 }
