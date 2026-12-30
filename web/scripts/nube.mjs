@@ -62,7 +62,7 @@ function rowsOf(out) {
   const start = out.search(/[[{]/);
   if (start < 0) return [];
   const v = JSON.parse(out.slice(start));
-  const rows = Array.isArray(v) ? v : (v.rows ?? v.result ?? v.data ?? []);
+  const rows = Array.isArray(v) ? v : (v.rows ?? v.result ?? v.data ?? v.keys ?? []);
   return Array.isArray(rows) ? rows : [];
 }
 /** Una sola columna JSON: así no importa cómo dé formato la CLI a cada tipo. */
