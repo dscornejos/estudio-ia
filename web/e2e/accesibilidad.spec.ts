@@ -17,7 +17,7 @@ for (const [name, options] of [["computadora, claro", { colorScheme: "light" }],
     const page = await context.newPage();
     await signIn(page, ana);
     const found: string[] = [];
-    const sections = ["material", "plan", "flashcards", "flashcards/mazo", "flashcards/importar", "ejercicios", "tecnicas", "tecnicas/recuerdo-libre", "tecnicas/imagenes", "tecnicas/mapa", "simulacro", "tutor", "progreso", "perfil", "subrayados", `archivos/${course.uploadId}`];
+    const sections = ["material", "plan", "flashcards", "flashcards/mazo", "flashcards/importar", "ejercicios", "tecnicas", "tecnicas/recuerdo-libre", "tecnicas/audio", "tecnicas/imagenes", "tecnicas/mapa", "simulacro", "tutor", "progreso", "perfil", "subrayados", `archivos/${course.uploadId}`];
     for (const url of ["/estudio", "/cuenta", "/sin-conexion", ...sections.map((s) => `/estudio/${course.id}/${s}`)]) {
       await page.goto(url);
       await expect(main(page).getByRole("heading").first()).toBeVisible();

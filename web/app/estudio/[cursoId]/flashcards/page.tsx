@@ -59,7 +59,14 @@ async function Due({ params, searchParams }: { params: Promise<{ cursoId: string
   }));
   return (
     <>
-      <Heading courseId={cursoId}>{cards.length > 0 && <FocusMode />}</Heading>
+      <Heading courseId={cursoId}>
+        {(owned || cards.length > 0) && (
+          <div data-chrome className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link href={`/estudio/${cursoId}/tecnicas/audio`} className={`${linkBtn} inline-flex min-h-11 items-center`}>Escuchar</Link>
+            {cards.length > 0 && <FocusMode />}
+          </div>
+        )}
+      </Heading>
       {cards.length === 0 ? (
         owned ? (
           <EmptyState

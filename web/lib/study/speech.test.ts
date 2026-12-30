@@ -34,6 +34,23 @@ it("elige voz del idioma, latina y local primero", () => {
   expect(pickVoice([v("fr-FR")], "es")).toBeNull();
 });
 
+it("en iPhone prefiere una voz natural a las robóticas, aunque sean más cercanas", () => {
+  const v = (voiceURI: string, lang: string) => ({ voiceURI, lang, localService: true });
+  const eddy = v("com.apple.eloquence.es-MX.Eddy", "es-MX");
+  const monica = v("com.apple.voice.compact.es-ES.Monica", "es-ES");
+  const paulina = v("com.apple.voice.compact.es-MX.Paulina", "es-MX");
+  const mejorada = v("com.apple.voice.enhanced.es-ES.Monica", "es-ES");
+  expect(pickVoice([eddy, monica], "es")).toBe(monica);
+  expect(pickVoice([eddy, monica, paulina], "es")).toBe(paulina);
+  expect(pickVoice([eddy, paulina, mejorada], "es")).toBe(mejorada);
+  expect(pickVoice([eddy], "es")).toBe(eddy);
+});
+
+it("dice los signos sueltos en vez de saltárselos", () => {
+  expect(speakable("PaO₂ ↓ y área en m² ≠ 1,73 ± 2", "es")).toBe("PaO₂ disminuye y área en m al cuadrado distinto de 1,73 más menos 2");
+  expect(speakable("Heart rate ↑ → output × 2", "en")).toBe("Heart rate increased, output times 2");
+});
+
 it("trocea sin perder texto ni pasar del largo", () => {
   const text = `${"Una frase corta que se lee bien. ".repeat(6)}${"palabra ".repeat(40)}${"x".repeat(300)}`.trim();
   const parts = chunkSpeech(text);
