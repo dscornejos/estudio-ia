@@ -51,6 +51,13 @@ it("dice los signos sueltos en vez de saltárselos", () => {
   expect(speakable("Heart rate ↑ → output × 2", "en")).toBe("Heart rate increased, output times 2");
 });
 
+it("sin red usa la voz instalada, y los iones no son potencias", () => {
+  const v = (lang: string, localService: boolean) => ({ lang, localService });
+  expect(pickVoice([v("es-US", false), v("es-ES", true)], "es", true)).toEqual(v("es-ES", true));
+  expect(pickVoice([v("es-US", false)], "es", true)).toEqual(v("es-US", false));
+  expect(speakable("Ca²⁺ y Na⁺", "es")).toBe("Ca dos más y Na más");
+});
+
 it("trocea sin perder texto ni pasar del largo", () => {
   const text = `${"Una frase corta que se lee bien. ".repeat(6)}${"palabra ".repeat(40)}${"x".repeat(300)}`.trim();
   const parts = chunkSpeech(text);

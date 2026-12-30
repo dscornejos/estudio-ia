@@ -48,7 +48,19 @@ test("escuchar las tarjetas, con modo bolsillo", async ({ page, ana }) => {
   await expect(pocket).toBeHidden();
 
   await main(page).getByRole("button", { name: "Terminar" }).first().click();
-  await expect(main(page).getByRole("button", { name: "Escuchar otra vez" })).toBeVisible();
+  const before = await said(page);
+  await main(page).getByRole("button", { name: "Escuchar otra vez" }).click();
+  await expect.poll(() => said(page)).toBeGreaterThan(before);
+});
+
+test("al acabar en el bolsillo, la pantalla sigue tapada", async ({ page, ana }) => {
+  const course = await newCourse(ana);
+  await fakeVoice(page);
+  await page.goto(`/estudio/${course.id}/tecnicas/audio`);
+  await main(page).getByRole("button", { name: "Escuchar" }).click();
+  for (let i = 1; i < 9; i++) await main(page).getByRole("button", { name: "Siguiente" }).click();
+  await main(page).getByRole("button", { name: "Modo bolsillo" }).click();
+  await expect(page.getByRole("dialog", { name: "Modo bolsillo" })).toContainText("Terminó el repaso", { timeout: 20_000 });
 });
 
 test("en iPhone, al bloquear la pantalla se pausa y se puede seguir", async ({ ana, browser, browserName }) => {

@@ -26,12 +26,15 @@ function quality(v: VoiceLike): number {
 }
 
 /** Primero la calidad; luego español latino antes que otros y, a igualdad, la voz instalada en el equipo (funciona sin red). */
-export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang): V | null {
+export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang, offline = false): V | null {
   const order = lang === "es" ? ["es-pe", "es-419", "es-mx", "es-us", "es-co", "es-ar", "es-cl"] : ["en-us", "en-gb"];
   // Android usa es_ES en vez de es-ES.
   const tag = (v: V) => v.lang.toLowerCase().replace("_", "-");
   const rank = (v: V) => quality(v) * 100 + (order.includes(tag(v)) ? order.indexOf(tag(v)) : order.length) * 2 + (v.localService ? 0 : 1);
-  return voices.filter((v) => tag(v).split("-")[0] === lang).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  const mine = voices.filter((v) => tag(v).split("-")[0] === lang);
+  // Sin red una voz remota no suena: si hay alguna instalada, se usa esa.
+  const local = mine.filter((v) => v.localService);
+  return (offline && local.length ? local : mine).sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
 const GREEK: Record<string, string> = {
@@ -90,6 +93,13 @@ const SYMBOLS: [RegExp, string, string][] = [
   [/√/g, " raíz de ", " square root of "],
   [/↑/g, " aumenta ", " increased "],
   [/↓/g, " disminuye ", " decreased "],
+  // Cargas de iones antes que las potencias: "Ca²⁺" no es "Ca al cuadrado".
+  [/²⁺/g, " dos más ", " two plus "],
+  [/²⁻/g, " dos menos ", " two minus "],
+  [/³⁺/g, " tres más ", " three plus "],
+  [/³⁻/g, " tres menos ", " three minus "],
+  [/⁺/g, " más ", " plus "],
+  [/⁻(?![¹²³⁰-⁹])/g, " menos ", " minus "],
   [/²/g, " al cuadrado ", " squared "],
   [/³/g, " al cubo ", " cubed "],
 ];

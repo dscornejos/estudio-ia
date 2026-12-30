@@ -62,20 +62,21 @@ export function Listen({ cards: all, excluded, courseId, onStart, onFinish, end:
   }, [rate, pause, voices]);
   const playBtn = useRef<HTMLButtonElement>(null);
 
-  const noLock = useWakeLock(playing || pocket);
+  // En pausa o sin sonido no se retiene la pantalla: en el bolsillo gastaría batería sin que se note.
+  const noLock = useWakeLock(playing);
 
   const stop = useCallback(() => {
     run.current++;
     if (canSpeak()) window.speechSynthesis.cancel();
   }, []);
   // Al volver atrás la pantalla puede conservar su estado: que no diga «Pausa» sin sonar.
-  useEffect(() => () => { stop(); setPlaying(false); }, [stop]);
+  useEffect(() => () => { stop(); setPlaying(false); setPocket(false); }, [stop]);
 
   /** Lee un trozo. true si sonó; false si el navegador no pudo o se detuvo. */
   const say = useCallback((text: string, lang: Lang) => new Promise<boolean>((resolve) => {
     const s = settings.current;
     const u = new SpeechSynthesisUtterance(text);
-    const voice = pickVoice(s.voices ?? window.speechSynthesis.getVoices(), lang);
+    const voice = pickVoice(s.voices ?? window.speechSynthesis.getVoices(), lang, !navigator.onLine);
     if (voice) u.voice = voice;
     u.lang = voice?.lang.replace("_", "-") ?? (lang === "es" ? "es-419" : "en-US");
     u.rate = s.rate;
@@ -98,7 +99,6 @@ export function Listen({ cards: all, excluded, courseId, onStart, onFinish, end:
   const close = useCallback(() => {
     stop();
     setPlaying(false);
-    setPocket(false);
     onFinish?.(heardIds.current.size);
     setHeard(heardIds.current.size);
     setStage("fin");
@@ -244,7 +244,17 @@ export function Listen({ cards: all, excluded, courseId, onStart, onFinish, end:
     );
   }
 
-  if (stage === "fin") return ending(heard, () => setStage("inicio"));
+  if (stage === "fin") {
+    return (
+      <>
+        {/* start solo se llama al tocar «Escuchar otra vez», nunca al dibujar. */}
+        {/* eslint-disable-next-line react-hooks/refs */}
+        {ending(heard, start)}
+        {/* En el bolsillo la pantalla sigue tapada: si no, quedarían botones a un roce. */}
+        {pocket && <Pocket status="Terminó el repaso" warn={false} done onExit={() => setPocket(false)} />}
+      </>
+    );
+  }
 
   const c = cards[at];
   const big = "min-h-16 px-4";

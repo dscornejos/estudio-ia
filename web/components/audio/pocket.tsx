@@ -9,7 +9,7 @@ const HOLD_MS = 1200;
  * Pantalla en negro para guardar el celular en el bolsillo sin bloquearlo: la voz sigue y los toques no
  * hacen nada. Se sale manteniendo pulsado el botón; con teclado, con Escape o Enter.
  */
-export function Pocket({ status, warn, onExit }: { status: string; warn: boolean; onExit: () => void }) {
+export function Pocket({ status, warn, done = false, onExit }: { status: string; warn: boolean; done?: boolean; onExit: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const release = () => {
@@ -38,7 +38,7 @@ export function Pocket({ status, warn, onExit }: { status: string; warn: boolean
       <div className="flex h-full flex-col items-center justify-between gap-6 px-6 pt-[max(4rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))] text-center">
         <div className="flex flex-col gap-3">
           <p role="status" className="text-lg font-semibold">{status}</p>
-          <p>La pantalla sigue encendida: no la bloquees.</p>
+          {!done && <p>La pantalla sigue encendida mientras suena: no la bloquees.</p>}
           {warn && <p>Este celular no deja mantenerla encendida. Pon el bloqueo automático en «Nunca» mientras escuchas.</p>}
         </div>
         <button

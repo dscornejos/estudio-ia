@@ -79,6 +79,7 @@ export function OfflineHome() {
           <button type="button" className={btnSecondary} onClick={() => setListening(null)}>Salir</button>
         </div>
         <ListenDeck deck={listening} />
+        <OfflineAgent />
       </section>
     );
   }

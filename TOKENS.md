@@ -4,21 +4,21 @@ title: Reporte de tokens
 description: Consumo de tokens y costo del ADS (construcción y operación), generado desde el ledger.
 tags: [tokens, finops]
 status: stable
-generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
+generated: { by: process:abm-tokens, at: 2026-12-30T17:05:06Z }
 ---
 
 # Reporte de tokens
 
 <!-- Generado por `abm tokens report`. No editar a mano. -->
 
-- **Total:** 2,727,292 tokens (entrada 2,045,469 · salida 681,823) en 29 eventos.
-- **Estimados** (caracteres/4, sin telemetría): 29 eventos.
+- **Total:** 2,760,936 tokens (entrada 2,070,702 · salida 690,234) en 30 eventos.
+- **Estimados** (caracteres/4, sin telemetría): 30 eventos.
 
 ## Por fase
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| build | 29 | 2,045,469 | 681,823 | n/d |
+| build | 30 | 2,070,702 | 690,234 | n/d |
 
 ## Por unidad (FU/DU/WU)
 
@@ -45,6 +45,7 @@ generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
 | E2E-2912 | 1 | 32,832 | 10,944 | n/d |
 | FU-02 | 1 | 32,439 | 10,813 | n/d |
 | ENC-2912 | 1 | 32,115 | 10,705 | n/d |
+| AUD-01 | 1 | 25,233 | 8,411 | n/d |
 | FU-01 | 1 | 16,437 | 5,479 | n/d |
 | init-project | 1 | 13,560 | 4,520 | n/d |
 | SEG-3 | 1 | 11,661 | 3,887 | n/d |
@@ -55,13 +56,13 @@ generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
 
 | Clave | Eventos | Entrada | Salida | Costo USD |
 |---|---|---|---|---|
-| — | 29 | 2,045,469 | 681,823 | n/d |
+| — | 30 | 2,070,702 | 690,234 | n/d |
 
 ## Presupuestos
 
 | Alcance | Usado | Blando | Duro | Estado |
 |---|---|---|---|---|
-| total | 2,727,292 | 3000000 | 6000000 | ok |
+| total | 2,760,936 | 3000000 | 6000000 | ok |
 | unit:init-project | 18,080 | 200000 | 800000 | ok |
 | unit:FU-01 | 21,916 | 200000 | 800000 | ok |
 | unit:FU-02 | 43,252 | 200000 | 800000 | ok |
@@ -88,3 +89,4 @@ generated: { by: process:abm-tokens, at: 2026-12-29T20:48:36Z }
 | unit:OCR-2912 | 68,432 | 200000 | 800000 | ok |
 | unit:ENC-2912 | 42,820 | 200000 | 800000 | ok |
 | unit:MOV-2912 | 6,904 | 200000 | 800000 | ok |
+| unit:AUD-01 | 33,644 | 200000 | 800000 | ok |
