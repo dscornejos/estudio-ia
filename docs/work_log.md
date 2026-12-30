@@ -421,4 +421,4 @@ generated: { by: process:abm-migration, at: 2026-09-27T23:31:11Z }
 - Verificado: lint, tipos, tests, build y recorridos de `npm run e2e` (incluye accesibilidad y audio con una voz simulada). Revisión independiente: 7 hallazgos, corregidos.
 - No verificado: sonido, voces, wake lock y modo silencio en un iPhone real.
 - Límite: con la pantalla bloqueada la voz del navegador no suena en iPhone. Hacerlo pediría audio generado (servidor o un motor de voz descargado al teléfono); no se construyó.
-- Fuentes: https://listenmore.app/guides/listen-to-articles-with-your-screen-locked y https://developer.apple.com/forums/thread/764438 (voces).
+- Fuentes: <https://listenmore.app/guides/listen-to-articles-with-your-screen-locked> y <https://developer.apple.com/forums/thread/764438> (voces).
